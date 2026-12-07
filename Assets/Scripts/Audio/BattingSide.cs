@@ -4,7 +4,7 @@ using UnityEngine;
 /// The batting side's team-mates, watching from the boundary in front of the pavilion (2026-11-08:
 /// "have them actually be in the dugout or something and watching, and they can also clap from that
 /// distance"). Five of them stand between the rope and the pavilion - at the club ground in front of
-/// its pavilion, at the stadium in front of the stand on the same side - facing the middle, in the
+/// its pavilion; at the stadium they sit in its dugout (Dugout, SeatedPose) - facing the middle, in the
 /// side's kit, one padded up and in his helmet as the next man in. TeamTalk has them clap and call
 /// out a good shot; each claps with his own hands (PlayerClap) and calls in his own voice.
 ///
@@ -49,6 +49,10 @@ public class BattingSide : MonoBehaviour
 
     private void Start()
     {
+        // The stadium has a dugout: they sit in it. (Hidden with the stadium at the club ground,
+        // where they stand in front of the pavilion.)
+        if (GameObject.Find(Dugout.ObjectName) != null)
+            SitInDugout();
         int kit = KitIndex();
         for (int i = 0; i < members.Length; i++)
         {
@@ -57,6 +61,15 @@ public class BattingSide : MonoBehaviour
             kits[i].Apply(kit);
             reaches[i].look = true;
             reaches[i].lookTarget = new Vector3(BallDelivery.BatsmanStumpsX, 1.4f, 0f);
+        }
+    }
+
+    private void SitInDugout()
+    {
+        for (int i = 0; i < members.Length; i++)
+        {
+            members[i].SetPositionAndRotation(Dugout.Seat(i, members.Length), Quaternion.LookRotation(-Dugout.Out, Vector3.up));
+            members[i].gameObject.AddComponent<SeatedPose>().Sit(Dugout.SeatHeight);
         }
     }
 

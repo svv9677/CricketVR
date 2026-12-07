@@ -45,6 +45,7 @@ public static class ClubGroundVenue
         if (club == null)
             return null;
         HideStadium(scene);
+        ScreenToItsFrame(scene);
         HideDisplays(scene);
         SwitchOffProbe(scene);
         UnbakePitch(scene);
@@ -73,6 +74,17 @@ public static class ClubGroundVenue
         }
         club.gameObject.SetActive(true);
         return club;
+    }
+
+    /// The sightscreen back into the club's frame: at the stadium it stands forward of the boards.
+    private static void ScreenToItsFrame(Scene scene)
+    {
+        GameObject screen = Root(scene, "SightScreen");
+        if (screen == null)
+            return;
+        Vector3 at = screen.transform.position;
+        at.x = ClubGroundLayout.SightscreenFrame.pos.x;
+        screen.transform.position = at;
     }
 
     private static void HideStadium(Scene scene)
