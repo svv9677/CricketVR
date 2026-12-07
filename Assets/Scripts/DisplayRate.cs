@@ -34,10 +34,11 @@ public static class DisplayRate
     /// The rates tried, best first (those the headset supports): 120 since 2026-11-09 ("the ball
     /// is a little bit choppy ... make it as high frame rate as possible").
     private static readonly float[] Ladder = { 120f, 90f, 72f };
-    /// Fixed foveation level, 0 (off) to 1 (strongest).
-    private const float Foveation = 0.75f;
+    /// Fixed foveation, 0 (off) to 1. The runtime has steps, not a slider (VrApi's Fov=0-3): 0.75 was
+    /// logged as 3, the strongest, and its blur was plainly seen (2026-12-07); 0.5 is the step below.
+    private const float Foveation = 0.5f;
     /// Let a load and its shader warm-up pass before judging, then judge over windows this long.
-    private const float SettleSeconds = 6f, JudgeSeconds = 3f;
+    private const float SettleSeconds = 6f, JudgeSeconds = 3f, AfterReplaySeconds = 1f;
     /// Averaging below this share of the rate over a window counts as not holding it.
     private const float Holding = 0.955f;
     /// So does this share of the window's frames each taking longer than Late frame times. An
@@ -111,6 +112,14 @@ public static class DisplayRate
         if (level < 0 || level >= Ladder.Length - 1)
             return;                     // at the lowest rate (or none could be set): nothing to judge
         float now = Time.realtimeSinceStartup;
+        // A replay on its screen films the ground a second time: a passing load the player asked
+        // for, not a rate the match cannot hold. It left the rest of one match at 72 (2026-12-07).
+        if (CameraReplay.Instance != null && CameraReplay.Instance.IsShowing)
+        {
+            Restart();
+            judgeFrom = now + AfterReplaySeconds;
+            return;
+        }
         if (now < judgeFrom)
             return;
         float rate = Ladder[level];

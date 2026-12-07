@@ -1195,7 +1195,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   targetMat: {fileID: 2100000, guid: 43f26118050c9453da0477304d277103, type: 2}
   view: {fileID: 8400000, guid: c0ad2afeddc80493abcfcf52a3764eef, type: 2}
-  renderRate: 30
+  renderRate: 36
   leadIn: 1.2
   loopPause: 1
   overlay: {fileID: 4784820786834032941}

@@ -36,7 +36,7 @@ public sealed class ReplayOverlay : MonoBehaviour
         canvas.enabled = true;
     }
 
-    [Tooltip("The six's distance card over the held last frame (SixCard).")]
+    [Tooltip("The six's distance card over the end of the replay (SixCard).")]
     [SerializeField]
     private SixCard sixCard;
 

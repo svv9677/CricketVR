@@ -28,6 +28,13 @@ public sealed class ReplayActors
     private readonly List<SkinnedMeshRenderer> skins = new List<SkinnedMeshRenderer>();
     private bool[] liveWasOff;
     private GameObject stage;
+    public const string StageName = "Replay Stage";
+    /// The stand-ins' mesh (PersonLodTable: under a fifth of the triangles). They are skinned on
+    /// the CPU for every frame filmed, and at 800 x 600 a person is some 100-200 pixels tall.
+    private const int StandLod = 2;
+    /// Round a stand-in's root bone (m): in the lens's view if any of this is.
+    private const float PersonRadius = 1.3f;
+    private readonly Plane[] lensPlanes = new Plane[6];
     private Transform ballStand, batStand;
     private Vector3 batStandScale = Vector3.one;
     private Transform headStand;        // the batter's helmet, posed from the recorded head
@@ -50,7 +57,7 @@ public sealed class ReplayActors
 
     private void Create(Main main)
     {
-        stage = new GameObject("Replay Stage");
+        stage = new GameObject(StageName);
         var players = new List<Animator>();
         foreach (Animator animator in Object.FindObjectsByType<Animator>(FindObjectsSortMode.None))
             if (animator.isHuman && animator.GetComponentInChildren<SkinnedMeshRenderer>() != null)
@@ -185,7 +192,23 @@ public sealed class ReplayActors
         ReplayStandIns.CopyRenderers(source, map, live, stand, looks);
         for (int i = from; i < stand.Count; i++)
             if (stand[i] is SkinnedMeshRenderer skin)
+            {
+                Lighten(skin);
                 skins.Add(skin);
+            }
+    }
+
+    private PersonLodTable lods;
+
+    private void Lighten(SkinnedMeshRenderer skin)
+    {
+        if (lods == null)
+            lods = Resources.Load<PersonLodTable>(PersonLodTable.ResourceName);
+        int at = lods != null ? lods.Find(skin.sharedMesh) : -1;
+        if (at < 0)
+            return;
+        skin.sharedMesh = StandLod >= 2 ? lods.far[at] : lods.mid[at];
+        skin.quality = SkinQuality.Bone2;
     }
 
     /// Loose things the ball can knock about: a body with its own mesh (the stumps and bails),
@@ -369,10 +392,21 @@ public sealed class ReplayActors
 
     /// Skin the stand-ins this frame. Only for frames the replay camera films: a stand-in is never
     /// visible to the eyes' camera, so without this it would not be skinned in time to be filmed.
-    public void SkinThisFrame(bool on)
+    /// With `lens`, only those it can see - down the pitch on its long lens that is a few of them.
+    public void SkinThisFrame(bool on, Camera lens = null)
     {
+        if (on && lens != null)
+            GeometryUtility.CalculateFrustumPlanes(lens, lensPlanes);
         foreach (SkinnedMeshRenderer skin in skins)
-            skin.updateWhenOffscreen = on;
+        {
+            bool seen = on;
+            if (seen && lens != null)
+            {
+                Transform at = skin.rootBone != null ? skin.rootBone : skin.transform;
+                seen = GeometryUtility.TestPlanesAABB(lensPlanes, new Bounds(at.position, Vector3.one * (2f * PersonRadius)));
+            }
+            skin.updateWhenOffscreen = seen;
+        }
     }
 
     /// For the replay camera's render only: the stand-ins in, the live actors (and HideAlso) out.

@@ -11,8 +11,10 @@ using UnityEngine;
 /// and facing the bowler there are about fourteen of them against three or four behind ("only
 /// when I look forward, at the bowler, it becomes very laggy"). The crowd stands are ~7k.
 ///
-/// Distance is from the nearest camera drawing the scene; a zoomed one (a replay's broadcast
-/// camera) counts as nearer by its zoom. Each step back to a heavier mesh waits until Return metres
+/// Distance is from the nearest camera drawing the scene; a zoomed one counts as nearer by its
+/// zoom. Not the replay's camera (ReplayLens): its long lens made everyone "near", the live players
+/// too, and as it is on only for the frames it films, the meshes swapped back and forth many times a
+/// second. Its stand-ins keep one light mesh (ReplayActors) and are left alone. Each step back to a heavier mesh waits until Return metres
 /// nearer than the step out, so someone standing at the line does not flick between the two.
 /// Only the mesh changes: bones, materials and animation are the renderer's own.
 ///
@@ -47,6 +49,9 @@ public class PersonLod : MonoBehaviour
         public Mesh[] meshes;       // full, mid, far, tiny
         public int distance, zone;
     }
+
+    /// The replay's camera (CameraReplay): it has no say in anyone's mesh.
+    public static Camera ReplayLens;
 
     [Tooltip("Resources/" + PersonLodTable.ResourceName + ": each person mesh with its lighter ones.")]
     [SerializeField] private PersonLodTable table;
@@ -122,7 +127,7 @@ public class PersonLod : MonoBehaviour
         for (int c = 0; c < count; c++)
         {
             Camera cam = cameras[c];
-            if (cam == null || !cam.isActiveAndEnabled)
+            if (cam == null || cam == ReplayLens || !cam.isActiveAndEnabled)
                 continue;
             Vector3 to = at - cam.transform.position;
             float d = to.magnitude;
@@ -139,7 +144,7 @@ public class PersonLod : MonoBehaviour
         known.RemoveWhere(s => s == null);
         foreach (SkinnedMeshRenderer skin in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
         {
-            if (known.Contains(skin))
+            if (known.Contains(skin) || skin.transform.root.name == ReplayActors.StageName)
                 continue;
             // Lashes cast nothing anyone can see: one draw less a person in the shadow map.
             if (skin.sharedMesh != null && skin.sharedMesh.name.EndsWith("Eyelashes"))

@@ -29,9 +29,9 @@ public partial class CameraReplay : MonoBehaviour
     [Tooltip("What the replay camera renders into and the screen shows (a RenderTexture asset).")]
     [SerializeField]
     private RenderTexture view;
-    [Tooltip("Replay frames rendered per second while the replay plays. The camera is off otherwise.")]
+    [Tooltip("At most this many replay frames a second, on every Nth display frame (FramesPerRender). The camera is off otherwise.")]
     [SerializeField]
-    private float renderRate = 30f;
+    private float renderRate = 36f;
     [Tooltip("Seconds of the bowler's run-up shown before the release.")]
     [SerializeField]
     private float leadIn = 1.2f;
@@ -65,10 +65,11 @@ public partial class CameraReplay : MonoBehaviour
     private float endAt;                    // when that was (the replay runs up to it)
     private bool wanted;                    // the player has asked to see it
     private float sixMetres;                // 0 unless this replay is of a six
-    private SixCard.Phase card;
+    private float cardFrom;                 // playTime at which the six's card comes up
     private ShotRecording shot;
     private ShotRecording loaded;           // ShowRecording's clip, until the next ball
-    private float playFrom, playTo, playTime, holdLeft, nextRender;
+    private float playFrom, playTo, playTime, holdLeft;
+    private int sinceRender;
 
     public bool IsShowing => displaying;
     /// The player's choice for this ball: the screen asked for (Show) or not (Hide, and the next ball).
@@ -93,6 +94,7 @@ public partial class CameraReplay : MonoBehaviour
         myCamera.enabled = false;               // on only for the frames a replay frame is filmed
         myCamera.targetTexture = view;
         myCamera.stereoTargetEye = StereoTargetEyeMask.None;
+        PersonLod.ReplayLens = myCamera;
         int ui = LayerMask.NameToLayer("UI");
         if (ui >= 0)
             myCamera.cullingMask &= ~(1 << ui);
@@ -197,6 +199,8 @@ public partial class CameraReplay : MonoBehaviour
 
     public void StopDisplaying()
     {
+        if (displaying)
+            Debug.Log("[Replay] hidden");
         displaying = false;
         shot = null;
         if (myCamera != null)
@@ -230,7 +234,7 @@ public partial class CameraReplay : MonoBehaviour
             actors.Apply(shot, playTime);
             broadcast.Apply();
             trail?.Apply(shot, playTime, shot.ReleaseTime, shot.HasContact ? shot.ContactTime : float.MaxValue, myCamera);
-            actors.SkinThisFrame(true);
+            actors.SkinThisFrame(true, myCamera);
         }
         if (myCamera.enabled != film)
             myCamera.enabled = film;
@@ -271,13 +275,14 @@ public partial class CameraReplay : MonoBehaviour
         playTo = loaded != null ? shot.Duration : Mathf.Min(shot.Duration, endAt - shot.StartedAt);
         if (playTo <= playFrom)
             return;
+        ShotDistance six = ShotDistance.Instance;
+        sixMetres = loaded == null && six != null && overlay != null && overlay.HasSixCard ? six.SixMetres : 0f;
+        cardFrom = SixCard.From(playFrom, playTo);
         Restart();
-        nextRender = 0f;
+        sinceRender = int.MaxValue - 1;
         screenLit = false;
         displaying = true;
-        ShotDistance six = ShotDistance.Instance;
-        sixMetres = loaded == null && six != null ? six.SixMetres : 0f;
-        card = new SixCard.Phase();
+        Debug.Log($"[Replay] shown, {playTo - playFrom:F1} s");
         if (overlay != null)
         {
             overlay.Show(ReleaseSpeedKmh(shot));
@@ -290,17 +295,15 @@ public partial class CameraReplay : MonoBehaviour
     {
         playTime = playFrom;
         holdLeft = 0f;
-        card.Stop();
         overlay?.PoseSix(-1f);
         broadcast.Reset();
         broadcast.Step(shot, playTime, 0f);
     }
 
-    /// Moves the replay on by `dt`; true when this frame should be filmed.
+    /// Moves the replay on by `dt` of real time, however often it is filmed; true when this frame
+    /// should be filmed.
     private bool Advance(float dt)
     {
-        if (card.Running)
-            return AdvanceCard(dt);
         if (holdLeft > 0f)
         {
             holdLeft -= dt;     // the screen keeps showing the last frame: nothing to render
@@ -311,43 +314,32 @@ public partial class CameraReplay : MonoBehaviour
         }
         playTime = Mathf.Min(playTime + dt, playTo);
         broadcast.Step(shot, playTime, dt);
+        // The six's distance over the last second, the replay playing on under it.
+        if (sixMetres > 0f)
+            overlay.PoseSix(playTime - cardFrom);
         if (playTime >= playTo)
         {
-            if (sixMetres > 0f && overlay != null && overlay.HasSixCard)
-            {
-                card.Start();       // the distance over the last frame, then the replay loops
-                return true;
-            }
-            holdLeft = Mathf.Max(loopPause, 1e-3f);
+            holdLeft = Mathf.Max(sixMetres > 0f ? SixCard.HoldSeconds : loopPause, 1e-3f);
             return true;        // the last frame, to hold
         }
         return Paced();
     }
 
-    /// The six's distance card over the held last frame: filmed only while it animates in.
-    private bool AdvanceCard(float dt)
-    {
-        bool animating = card.Step(dt, out float time, out bool over);
-        if (over)
-        {
-            Restart();
-            return Paced();
-        }
-        overlay.PoseSix(time);
-        return animating && (Paced() || time >= SixCard.AnimateSeconds);
-    }
-
-    /// `renderRate` frames a second, give or take half a frame.
+    /// Every Nth display frame, so each replay frame is on screen for the same time: a plain
+    /// 30 a second against 72 Hz alternated two and three frames, which judders.
     private bool Paced()
     {
-        float interval = 1f / Mathf.Max(1f, renderRate);
-        if (Time.time < nextRender - 0.5f * Time.deltaTime)
+        float refresh = UnityEngine.XR.XRDevice.refreshRate;
+        if (refresh < 1f)
+            refresh = 72f;
+        if (++sinceRender < FramesPerRender(refresh, renderRate))
             return false;
-        nextRender += interval;
-        if (nextRender < Time.time)
-            nextRender = Time.time + interval;
+        sinceRender = 0;
         return true;
     }
+
+    public static int FramesPerRender(float refresh, float atMost) =>
+        Mathf.Max(1, Mathf.CeilToInt(refresh / Mathf.Max(1f, atMost) - 0.01f));
 
     /// No replay frames for a screen the player is not looking at: the replay plays on unseen
     /// and is filmed again the moment it comes back into view.

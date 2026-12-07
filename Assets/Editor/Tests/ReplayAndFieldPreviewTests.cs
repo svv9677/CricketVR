@@ -20,17 +20,20 @@ public class ReplayAndFieldPreviewTests
     }
 
     [Test]
-    public void CardMovesThenHoldsThenIsOver()
+    public void TheCardComesUpAboutASecondBeforeTheReplayEnds()
     {
-        var phase = new SixCard.Phase();
-        phase.Start();
-        Assert.IsTrue(phase.Step(SixCard.AnimateSeconds, out float at, out bool over));
-        Assert.AreEqual(SixCard.AnimateSeconds, at);
-        Assert.IsFalse(over);
-        Assert.IsFalse(phase.Step(0.1f, out _, out over), "no filming while it holds");
-        Assert.IsFalse(over);
-        phase.Step(SixCard.HoldSeconds, out _, out over);
-        Assert.IsTrue(over);
+        Assert.AreEqual(8f - SixCard.LeadSeconds, SixCard.From(1f, 8f), 1e-4f);
+        Assert.AreEqual(1f, SixCard.From(1f, 1.5f), "a very short replay: from its start");
+        Assert.That(SixCard.LeadSeconds, Is.InRange(0.8f, 1.5f));
+        Assert.Greater(SixCard.LeadSeconds, SixCard.AnimateSeconds, "it has arrived before the picture stops");
+    }
+
+    [TestCase(72f, 2)]
+    [TestCase(90f, 3)]
+    [TestCase(120f, 4)]
+    public void ReplayFramesAreEvenlySpacedOnTheDisplay(float refresh, int every)
+    {
+        Assert.AreEqual(every, CameraReplay.FramesPerRender(refresh, 36f));
     }
 
     [Test]

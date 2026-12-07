@@ -3,16 +3,17 @@ using TMPro;
 using UnityEngine;
 
 /// <summary>
-/// The six's distance, as television highlights show it: over the replay's held last frame a card
-/// slides up with a "SIX" strap, the distance in whole metres, the batter's name and an accent bar
+/// The six's distance, as television highlights show it: over the last second of the replay, which
+/// plays on underneath, a card slides up with a "SIX" strap, the distance in whole metres, the batter's name and an accent bar
 /// that wipes across. Part of the ReplayOverlay prefab (SixCardBuilder), so it is drawn into the
-/// replay's picture and nowhere else. CameraReplay drives it (Phase, Pose): the replay camera films
-/// only while it animates, and the screen then holds that frame.
+/// replay's picture and nowhere else. CameraReplay drives it (From, Pose); it stays up through a short
+/// hold on the last frame before the replay loops.
 /// </summary>
 public sealed class SixCard : MonoBehaviour
 {
-    /// Seconds to animate in, and how long the card is up before the replay loops.
-    public const float AnimateSeconds = 0.6f, HoldSeconds = 3.5f;
+    /// Seconds to animate in; how long before the replay's end it starts; and how long the last
+    /// frame holds, card up, before the replay loops.
+    public const float AnimateSeconds = 0.6f, LeadSeconds = 1.1f, HoldSeconds = 1.8f;
     private const float Rise = 60f;
 
     [SerializeField] private CanvasGroup group;
@@ -58,28 +59,6 @@ public sealed class SixCard : MonoBehaviour
         return 1f - u * u * u;
     }
 
-    /// The card's turn at the end of a replay: Start, then Step each frame until `over`.
-    public struct Phase
-    {
-        private float time;
-        public bool Running { get; private set; }
-
-        public void Start()
-        {
-            time = 0f;
-            Running = true;
-        }
-
-        public void Stop() => Running = false;
-
-        /// True while the card still moves (the frame it arrives included).
-        public bool Step(float dt, out float at, out bool over)
-        {
-            bool moving = time < AnimateSeconds;
-            time += dt;
-            at = Mathf.Min(time, AnimateSeconds);
-            over = time >= HoldSeconds;
-            return moving;
-        }
-    }
+    /// The play time at which the card comes up, in a replay running from `playFrom` to `playTo`.
+    public static float From(float playFrom, float playTo) => Math.Max(playFrom, playTo - LeadSeconds);
 }
