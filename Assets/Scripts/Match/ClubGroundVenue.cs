@@ -19,15 +19,13 @@ using UnityEngine.SceneManagement;
 ///     code is not changed).
 ///   * Main/Displays (all but the Replay Display): drawn off (forceRenderingOff, so nothing can turn
 ///     them back on), their canvases off and their solid colliders off (the scorecard's floats 28 m
-///     up). The objects stay active: HUD keeps the score on its canvas's GameObject, and
-///     BoundaryCollider reports sixes to ShotDistance on the Distance Display.
+///     up). The objects stay active: HUD keeps the score on its canvas's GameObject.
 ///   * ReflectionProbe_Pitch: its baked cubemap is of the stands. Off, reflections come from the sky.
 ///   * Main/Pitch leaves its lightmaps: they were baked with the stands blocking the sky, and the
 ///     club's outfield is lit in realtime, so the pitch's edge would show as a seam.
 ///   * Main/Pitch/Pitch Base gets the club's edge (ClubPitchSurface): a neat 3.05 m strip on its
 ///     edge lines instead of the stadium's metre-wide frayed fade, which at the club fell on grass.
-/// The replay screen's ClubReplayScreen (placed switched off) is switched on: no screen in the sky,
-/// the replay comes to the player.
+/// The replay screen needs nothing here: it is drawn only when the player asks for it (CameraReplay).
 ///
 /// The club ground itself is in the scene already, switched off (CricketVR > Scene Objects > Place
 /// Club Ground); Dress switches it on. (Until 2026-11-15 it was instantiated from Resources here.)
@@ -52,7 +50,6 @@ public static class ClubGroundVenue
         UnbakePitch(scene);
         PrepareStrip();
         CrowdAudio(scene, club, crowd);
-        GuardReplayScreen(scene);
         club.SetClubName(VenueRules.ClubName(CareerMatchSession.Active, CareerMatchSession.Plan?.yourTeamName));
         club.ShowCrowd(crowd);
         return club;
@@ -167,17 +164,6 @@ public static class ClubGroundVenue
             source.volume = level.ambience;
             source.Play();
         }
-    }
-
-    private static void GuardReplayScreen(Scene scene)
-    {
-        Transform displays = Child(scene, "Main", "Displays");
-        Transform screen = displays != null ? displays.Find(ReplayDisplay) : null;
-        ClubReplayScreen guard = screen != null ? screen.GetComponent<ClubReplayScreen>() : null;
-        if (guard != null)
-            guard.enabled = true;       // placed switched off, by Place Club Ground
-        else if (screen != null)
-            Debug.LogWarning("[ClubGround] The Replay Display has no ClubReplayScreen (run CricketVR > Scene Objects > Place Club Ground): its screen hangs in the sky.");
     }
 
     /// A root object of the loaded scene by name (active or not: GameObject.Find sees only active

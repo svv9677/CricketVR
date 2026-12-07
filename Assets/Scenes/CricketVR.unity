@@ -2963,24 +2963,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1560606703}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &1573299930 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 1132030255284187157, guid: 48c44a5df4f054ae88d712ce8478e2b4,
-    type: 3}
-  m_PrefabInstance: {fileID: 5919041503537946315}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1573299934
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1573299930}
-  m_Enabled: 0
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ecf51a8579c2f4f62831170d4656e47a, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ClubReplayScreen
 --- !u!1 &1593629458
 GameObject:
   m_ObjectHideFlags: 0
@@ -14396,10 +14378,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 924296394}
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 1132030255284187157, guid: 48c44a5df4f054ae88d712ce8478e2b4,
-        type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1573299934}
     - targetCorrespondingSourceObject: {fileID: 5150202577908716847, guid: 48c44a5df4f054ae88d712ce8478e2b4,
         type: 3}
       insertIndex: -1

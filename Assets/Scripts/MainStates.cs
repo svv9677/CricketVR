@@ -47,8 +47,7 @@ public partial class Main
                 // Each ball starts from the normal gap; a boundary or a keeper's miss sets its own.
                 resetDelay = NextBallDelay;
                 CameraReplay.Instance.ResetForNextBall();
-                ShotDistance.Instance.setText("");
-                BallSpeed.Instance.setText("");
+                ShotDistance.Instance.Clear();
                 // TODO: Move bowling machine
 
                 // For now, switch directly to loop state
@@ -303,7 +302,6 @@ public partial class Main
         theBallScript.wide = false;
         theBatScript.hasHitBall = false;
 
-        StartCoroutine(BallSpeed.Instance.updateBallSpeed());
         gameState = eGameState.InGame_DeliverBallLoop;
     }
 

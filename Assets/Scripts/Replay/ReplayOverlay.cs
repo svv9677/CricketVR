@@ -36,5 +36,18 @@ public sealed class ReplayOverlay : MonoBehaviour
         canvas.enabled = true;
     }
 
-    public void Hide() => canvas.enabled = false;
+    [Tooltip("The six's distance card over the held last frame (SixCard).")]
+    [SerializeField]
+    private SixCard sixCard;
+
+    public bool HasSixCard => sixCard != null;
+    public void SetSix(float metres, string batter) => sixCard?.Set(metres, batter);
+    /// Seconds into the card's animate-in; negative puts it away.
+    public void PoseSix(float time) => sixCard?.Pose(time);
+
+    public void Hide()
+    {
+        PoseSix(-1f);
+        canvas.enabled = false;
+    }
 }

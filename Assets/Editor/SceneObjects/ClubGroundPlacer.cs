@@ -3,15 +3,14 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Places the club ground in the match scene, switched off, and puts the club's replay screen guard
-/// on the Replay Display, switched off. Until 2026-11-15 the game instantiated
-/// Resources/Prefabs/ClubGround and added ClubReplayScreen in code when a club match loaded;
-/// ClubGroundVenue now only switches them on.
+/// Places the club ground in the match scene, switched off. Until 2026-11-15 the game instantiated
+/// Resources/Prefabs/ClubGround and set the club up in code when a club match loaded;
+/// ClubGroundVenue now only switches it on.
 ///
 /// The instance is a prefab instance of Assets/Resources/Prefabs/ClubGround.prefab at the prefab's
 /// own transform (as Instantiate placed it), named ClubGround and saved inactive. Build the prefab
 /// first (Tools > CricketVR > Build Club Ground). Run again: the instance is kept, only its active
-/// state and the guard are put right.
+/// state is put right.
 /// </summary>
 public static class ClubGroundPlacer
 {
@@ -22,12 +21,12 @@ public static class ClubGroundPlacer
         if (PlaceIn(scene) == null)
             return;
         SceneObjectAssets.Save(scene);
-        Debug.Log("[ClubGroundPlacer] ClubGround (inactive) and the Replay Display's ClubReplayScreen (off) placed in " + StadiumBuilderUtil.MatchScene);
+        Debug.Log("[ClubGroundPlacer] ClubGround (inactive) placed in " + StadiumBuilderUtil.MatchScene);
     }
 
     /// The club ground in `scene` (placed if not there, and left switched off), or null if the
-    /// prefab is missing. Also puts ClubReplayScreen, switched off, on the Replay Display. Does not
-    /// save the scene.
+    /// prefab is missing. Does not save
+    /// the scene.
     public static ClubGround PlaceIn(Scene scene)
     {
         ClubGround club = FindClub(scene);
@@ -46,7 +45,6 @@ public static class ClubGroundPlacer
             club = instance.GetComponent<ClubGround>();
         }
         club.gameObject.SetActive(false);
-        GuardReplayScreen(scene);
         return club;
     }
 
@@ -56,18 +54,5 @@ public static class ClubGroundPlacer
             if (root.TryGetComponent(out ClubGround club))
                 return club;
         return null;
-    }
-
-    private static void GuardReplayScreen(Scene scene)
-    {
-        Transform screen = StadiumBuilderUtil.Find(scene, "Main", "Displays/Replay Display");
-        if (screen == null)
-        {
-            Debug.LogWarning("[ClubGroundPlacer] Main/Displays/Replay Display is not in the scene: no ClubReplayScreen placed.");
-            return;
-        }
-        ClubReplayScreen guard = StadiumBuilderUtil.Ensure<ClubReplayScreen>(screen.gameObject);
-        guard.enabled = false;
-        EditorUtility.SetDirty(guard);
     }
 }

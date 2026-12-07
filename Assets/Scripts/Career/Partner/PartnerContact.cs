@@ -129,8 +129,6 @@ public class PartnerContact : MonoBehaviour
         inst.theBatScript.hasHitBall = true;
         inst.gameState = eGameState.InGame_BallHit;
         ShotInfo info = Info(plan, incoming, centre);
-        if (BallSpeed.Instance != null)
-            BallSpeed.Instance.updateBatAndFinalSpeed(info.batSpeed, info.exitSpeed);
         BatSounds sounds = inst.theBat != null ? inst.theBat.GetComponent<BatSounds>() : null;
         if (sounds != null)
             sounds.Play(plan.kind, info.impactSpeed, centre, info.quality);

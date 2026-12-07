@@ -5,7 +5,7 @@ using UnityEngine.UI;
 
 /// <summary>
 /// CricketVR > Scene Objects > Place Replay Overlay. Makes the broadcast graphics over the replay
-/// (the "REPLAY" tag and the score bar) as the prefab Assets/Prefabs/Scene/ReplayOverlay.prefab,
+/// (the "REPLAY" tag, the score bar and the six's distance card) as the prefab Assets/Prefabs/Scene/ReplayOverlay.prefab,
 /// and places it under the replay camera (the object with CameraReplay) in Main.prefab, with the
 /// canvas pointed at that camera and CameraReplay's `overlay` field set. Until 2026-11-15
 /// ReplayOverlay built all of this in code when the replay started.
@@ -33,12 +33,9 @@ public static class ReplayOverlayBuilder
                 Debug.LogError("[ReplayOverlayBuilder] No CameraReplay with a Camera in " + MainPrefab);
                 return;
             }
-            foreach (Transform old in replay.GetComponentsInChildren<Transform>(true))
-                if (old != replay.transform && old.name == RootName)
-                {
-                    Object.DestroyImmediate(old.gameObject);
-                    break;
-                }
+            // By component: the placed copy takes the prefab's file name, not RootName.
+            foreach (ReplayOverlay old in replay.GetComponentsInChildren<ReplayOverlay>(true))
+                Object.DestroyImmediate(old.gameObject);
             var placed = (GameObject)PrefabUtility.InstantiatePrefab(prefab, replay.transform);
             var canvas = placed.GetComponent<Canvas>();
             canvas.worldCamera = camera;
@@ -78,6 +75,7 @@ public static class ReplayOverlayBuilder
         replay.sizeDelta = new Vector2(120f, 34f);
         replay.anchoredPosition = new Vector2(24f + 60f, -24f - 17f);
         Text(replay, "Replay", 20f, TextAlignmentOptions.Center).text = "<b>REPLAY</b>";
+        SixCard six = SixCardBuilder.Build(root.transform);
         canvas.enabled = false;
 
         var so = new SerializedObject(root.GetComponent<ReplayOverlay>());
@@ -85,6 +83,7 @@ public static class ReplayOverlayBuilder
         so.FindProperty("score").objectReferenceValue = score;
         so.FindProperty("batters").objectReferenceValue = batters;
         so.FindProperty("bowler").objectReferenceValue = bowler;
+        so.FindProperty("sixCard").objectReferenceValue = six;
         so.ApplyModifiedPropertiesWithoutUndo();
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);

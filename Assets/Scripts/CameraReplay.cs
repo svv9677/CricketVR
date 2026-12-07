@@ -2,7 +2,9 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
-/// The replay on the big screen. Nothing is filmed while the ball is live: ShotRecorder records
+/// The broadcast-camera replay, on a screen the player calls up in front of him (SetShown) and puts
+/// away again. Nothing plays by itself and nothing is filmed while it is hidden; Show starts it from
+/// the beginning, and the next ball hides it. Nothing is filmed while the ball is live: ShotRecorder records
 /// the delivery once, as data - the ball, the bat, every player's bones, the stumps - the same
 /// recording the holographic ShotReplay plays. Once the ball is dead, the replay rebuilds the
 /// delivery on stand-ins (ReplayActors) standing in the real stadium, and the replay camera
@@ -59,11 +61,22 @@ public partial class CameraReplay : MonoBehaviour
     private float waitUntil, waitThen;
     private bool displaying;
     private bool screenLit;
+    private bool ready;                     // the play is recorded to its end: Show can start it
+    private float endAt;                    // when that was (the replay runs up to it)
+    private bool wanted;                    // the player has asked to see it
+    private float sixMetres;                // 0 unless this replay is of a six
+    private SixCard.Phase card;
     private ShotRecording shot;
     private ShotRecording loaded;           // ShowRecording's clip, until the next ball
     private float playFrom, playTo, playTime, holdLeft, nextRender;
 
     public bool IsShowing => displaying;
+    /// The player's choice for this ball: the screen asked for (Show) or not (Hide, and the next ball).
+    public bool Shown => wanted;
+    /// A delivery to show: recorded, or still being recorded to its end.
+    public bool HasReplay => ready || pending || waitFor != null || loaded != null;
+    /// Raised when Shown changes.
+    public event System.Action ShownChanged;
     /// Warmed up, with the stand-ins to pose: a clip can be shown (ShowRecording).
     public bool Ready => warmed;
 
@@ -74,6 +87,7 @@ public partial class CameraReplay : MonoBehaviour
         InitScreen();
         UseRuntimeMaterial();
         screenRenderer = screen != null ? screen.GetComponent<Renderer>() : null;
+        UpdateScreenVisibility();
 
         myCamera = GetComponent<Camera>();
         myCamera.enabled = false;               // on only for the frames a replay frame is filmed
@@ -103,16 +117,35 @@ public partial class CameraReplay : MonoBehaviour
 
     // ---- The game's calls ----------------------------------------------------------------------
 
-    /// The ball is dead: show the replay `delay` seconds from now - it runs up to then. A later
+    /// Show the replay in front of the player, from the beginning, or put it away. Asked for before
+    /// the play has finished recording, it starts the moment it has.
+    public void SetShown(bool show)
+    {
+        if (wanted == show)
+            return;
+        wanted = show;
+        if (!show)
+            StopDisplaying();
+        else
+        {
+            PlaceScreen();
+            if (ready)
+                BeginDisplay();
+        }
+        ShownChanged?.Invoke();
+    }
+
+    /// The ball is dead: the replay is ready `delay` seconds from now - it runs up to then. A later
     /// call replaces one still waiting (a wide that beats the keeper is played on, then fielded).
     public void ShowReplayIn(float delay) => ShowReplayWhen(null, delay, 0f);
 
-    /// Show the replay `delay` seconds after `done` comes true (the keeper has the wide; the six
+    /// Ready `delay` seconds after `done` comes true (the keeper has the wide; the six
     /// has come down), or after `maxWait` if it never does.
     public void ShowReplayWhen(System.Func<bool> done, float delay, float maxWait)
     {
         if (displaying)
             return;
+        ready = false;
         waitFor = done;
         waitThen = delay;
         waitUntil = Time.time + maxWait;
@@ -144,15 +177,21 @@ public partial class CameraReplay : MonoBehaviour
         pending = false;
         waitFor = null;
         displaying = false;
-        BeginDisplay();
+        ready = true;
+        if (wanted)
+            BeginDisplay();         // already up: this clip from its start
+        else
+            SetShown(true);         // the replay theatre asked to watch it
     }
 
-    /// The next ball: the screen off.
+    /// The next ball: the screen away.
     public void ResetForNextBall()
     {
         loaded = null;
         pending = false;
         waitFor = null;
+        ready = false;
+        SetShown(false);
         StopDisplaying();
     }
 
@@ -164,8 +203,9 @@ public partial class CameraReplay : MonoBehaviour
             myCamera.enabled = false;
         if (targetMat != null)
             targetMat.SetFloat(OnId, 0f);
+        screenLit = false;
         overlay?.Hide();
-        UpdateScreenPlacement();
+        UpdateScreenVisibility();
     }
 
     // ---- Playback ------------------------------------------------------------------------------
@@ -179,7 +219,10 @@ public partial class CameraReplay : MonoBehaviour
         if (pending && Time.time >= showAt)
         {
             pending = false;
-            BeginDisplay();
+            ready = true;
+            endAt = showAt;
+            if (wanted)
+                BeginDisplay();
         }
         bool film = displaying && Advance(Time.deltaTime) && ScreenInView();
         if (film)
@@ -225,21 +268,30 @@ public partial class CameraReplay : MonoBehaviour
         HideOthersOnce();
         // From the bowler's last strides to the end of the play (ShowReplayWhen).
         playFrom = Mathf.Max(0f, shot.ReleaseTime - leadIn);
-        playTo = loaded != null ? shot.Duration : Mathf.Min(shot.Duration, showAt - shot.StartedAt);
+        playTo = loaded != null ? shot.Duration : Mathf.Min(shot.Duration, endAt - shot.StartedAt);
         if (playTo <= playFrom)
             return;
         Restart();
         nextRender = 0f;
         screenLit = false;
         displaying = true;
+        ShotDistance six = ShotDistance.Instance;
+        sixMetres = loaded == null && six != null ? six.SixMetres : 0f;
+        card = new SixCard.Phase();
         if (overlay != null)
+        {
             overlay.Show(ReleaseSpeedKmh(shot));
+            if (sixMetres > 0f)
+                overlay.SetSix(sixMetres, six.SixBatter);
+        }
     }
 
     private void Restart()
     {
         playTime = playFrom;
         holdLeft = 0f;
+        card.Stop();
+        overlay?.PoseSix(-1f);
         broadcast.Reset();
         broadcast.Step(shot, playTime, 0f);
     }
@@ -247,6 +299,8 @@ public partial class CameraReplay : MonoBehaviour
     /// Moves the replay on by `dt`; true when this frame should be filmed.
     private bool Advance(float dt)
     {
+        if (card.Running)
+            return AdvanceCard(dt);
         if (holdLeft > 0f)
         {
             holdLeft -= dt;     // the screen keeps showing the last frame: nothing to render
@@ -259,10 +313,28 @@ public partial class CameraReplay : MonoBehaviour
         broadcast.Step(shot, playTime, dt);
         if (playTime >= playTo)
         {
+            if (sixMetres > 0f && overlay != null && overlay.HasSixCard)
+            {
+                card.Start();       // the distance over the last frame, then the replay loops
+                return true;
+            }
             holdLeft = Mathf.Max(loopPause, 1e-3f);
             return true;        // the last frame, to hold
         }
         return Paced();
+    }
+
+    /// The six's distance card over the held last frame: filmed only while it animates in.
+    private bool AdvanceCard(float dt)
+    {
+        bool animating = card.Step(dt, out float time, out bool over);
+        if (over)
+        {
+            Restart();
+            return Paced();
+        }
+        overlay.PoseSix(time);
+        return animating && (Paced() || time >= SixCard.AnimateSeconds);
     }
 
     /// `renderRate` frames a second, give or take half a frame.
@@ -356,7 +428,7 @@ public partial class CameraReplay : MonoBehaviour
         {
             targetMat.SetFloat(OnId, 1f);   // only now: before its first frame `view` holds the last replay
             screenLit = true;
-            UpdateScreenPlacement();        // and only now in front of the player, if he wants it there
+            UpdateScreenVisibility();       // and only now on show: never a black screen
         }
     }
 }

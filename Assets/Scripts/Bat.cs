@@ -206,7 +206,6 @@ public partial class Bat : MonoBehaviour
     {
         hasHitBall = true;
         inst.gameState = eGameState.InGame_BallHit;
-        BallSpeed.Instance.updateBatAndFinalSpeed(batSpeed, outgoing.magnitude);
 
         if (sounds == null)
             sounds = GetComponent<BatSounds>();

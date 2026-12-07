@@ -115,8 +115,6 @@ public static class BackdropBaker
         // the sweep above walks straight past it. It is the exact thing that spoils the baseline
         // renders in Docs/Baseline.
         HideAll<TMPro.TextMeshPro>();
-        HideAll<ShotDistance>();
-        HideAll<BallSpeed>();
         return hidden;
     }
 

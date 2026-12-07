@@ -168,7 +168,7 @@ public class ShotCard : MonoBehaviour
     public void SetDistance(float metres, bool six)
     {
         Set(distanceCaption, six ? "Six" : "Carry");
-        Set(distance, UIFormat.WithUnit(Mathf.RoundToInt(metres).ToString(), "m"));
+        Set(distance, UIFormat.WithUnit(SixCard.Metres(metres).ToString(), "m"));
     }
 
     public void SetScore(int runs, int wickets, int completedOvers, int balls, IReadOnlyList<string> bowled)
