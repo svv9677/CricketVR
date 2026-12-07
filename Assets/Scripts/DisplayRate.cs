@@ -35,8 +35,9 @@ public static class DisplayRate
     /// is a little bit choppy ... make it as high frame rate as possible").
     private static readonly float[] Ladder = { 120f, 90f, 72f };
     /// Fixed foveation, 0 (off) to 1. The runtime has steps, not a slider (VrApi's Fov=0-3): 0.75 was
-    /// logged as 3, the strongest, and its blur was plainly seen (2026-12-07); 0.5 is the step below.
-    private const float Foveation = 0.5f;
+    /// logged as 3, the strongest, and its blur was plainly seen (2026-12-07); 0.5 (Fov=2) still came
+    /// into view; 0.25 (Fov=1) keeps the full-resolution middle widest short of off.
+    private const float Foveation = 0.25f;
     /// Let a load and its shader warm-up pass before judging, then judge over windows this long.
     private const float SettleSeconds = 6f, JudgeSeconds = 3f, AfterReplaySeconds = 1f;
     /// Averaging below this share of the rate over a window counts as not holding it.
