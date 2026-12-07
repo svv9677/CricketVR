@@ -92,6 +92,7 @@ public static class GameSfx
             SoundRange.Apply(s, minDistance, spread);
         else
             SoundRange.ApplyNear(s, minDistance, maxDistance);
+        SoundRange.Air(s);
         s.priority = priority;
         return Start(s, clip, channel, volume, pitch);
     }
@@ -104,6 +105,7 @@ public static class GameSfx
         AudioSource s = Voice();
         s.spatialBlend = 0f;
         s.priority = 128;
+        if (s.GetComponent<AudioLowPassFilter>() is AudioLowPassFilter air) air.enabled = false;
         return Start(s, clip, channel, volume, pitch);
     }
 

@@ -101,6 +101,7 @@ public static class GameAudio
         SoundRange.Apply(source, within, spread);
         source.volume = volume;
         Route(source, c);
+        SoundRange.Air(source);
         source.Play();
         Object.Destroy(go, clip.length * (Time.timeScale < 0.01f ? 0.01f : Time.timeScale) + 0.1f);
     }

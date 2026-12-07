@@ -2,10 +2,13 @@ using UnityEngine;
 using UnityEngine.Audio;
 
 /// <summary>
-/// The very slight echo of an open ground (2026-12-07), longer at the stadium than at the village
-/// ground. One reverb for the whole game: the Echo group of GameMixer, which the Bat, Stumps and
-/// Fielders groups send to (built by Tools > CricketVR > Add Outdoor Echo). The crowd recordings
-/// carry their own air and are not sent, and there is no echo in the menus or the nets.
+/// What a ground gives back (2026-12-07: "it should simulate natural echo and natural sound
+/// physics"). Out of doors there is no room to ring: the sky takes nearly everything. All that comes
+/// back is from far surfaces, so late, quiet and dull. At the village ground that is a faint one off
+/// the pavilion (50-60 m, ~0.3 s); at the stadium a soft diffuse wash off the stands all round
+/// (60-90 m, 0.3-0.5 s), their crowd soaking up the top. One reverb for the whole game: the Echo
+/// group of GameMixer, which the Bat, Stumps and Fielders groups send to (Tools > CricketVR > Add
+/// Outdoor Echo). The crowd recordings carry their own air and are not sent; none in menus or nets.
 /// </summary>
 public static class OutdoorEcho
 {
@@ -17,9 +20,9 @@ public static class OutdoorEcho
         public float db, decay, delay;
     }
 
-    public static readonly Setting Off = new Setting { db = -80f, decay = 0.8f, delay = 0.12f };
-    public static readonly Setting Village = new Setting { db = -15f, decay = 0.8f, delay = 0.12f };
-    public static readonly Setting Stadium = new Setting { db = -12f, decay = 1.6f, delay = 0.2f };
+    public static readonly Setting Off = new Setting { db = -80f, decay = 0.3f, delay = 0.3f };
+    public static readonly Setting Village = new Setting { db = -32f, decay = 0.3f, delay = 0.3f };
+    public static readonly Setting Stadium = new Setting { db = -24f, decay = 1.1f, delay = 0.3f };
 
     public static void Apply(Setting s)
     {

@@ -35,6 +35,28 @@ public static class SoundRange
         source.spread = spread;
     }
 
+    /// Air takes the top off a sound as it travels (about 6 dB at 8 kHz over 60 m): clear within
+    /// AirFrom metres, then a low-pass corner (Hz) falling with distance.
+    public const float AirFrom = 15f;
+    public static float AirCorner(float distance) =>
+        distance <= AirFrom ? 22000f : 22000f * Mathf.Pow(AirFrom / distance, 0.65f);
+
+    /// Puts the air between `source` and the listener's head (a filter only where it is needed).
+    public static void Air(AudioSource source)
+    {
+        Camera cam = Camera.main;
+        float d = cam != null ? Vector3.Distance(cam.transform.position, source.transform.position) : 0f;
+        var filter = source.GetComponent<AudioLowPassFilter>();
+        if (filter == null)
+        {
+            if (d <= AirFrom)
+                return;
+            filter = source.gameObject.AddComponent<AudioLowPassFilter>();
+        }
+        filter.enabled = d > AirFrom;
+        filter.cutoffFrequency = AirCorner(d);
+    }
+
     /// The close-in sounds (footsteps), which should die away: Unity's inverse falloff.
     public static void ApplyNear(AudioSource source, float within, float max)
     {

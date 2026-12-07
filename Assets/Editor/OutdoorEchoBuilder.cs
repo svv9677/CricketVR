@@ -7,13 +7,15 @@ using UnityEngine;
 /// <summary>
 /// Tools > CricketVR > Add Outdoor Echo. Adds to GameMixer one Echo group (Receive, then SFX Reverb,
 /// wet only) and a Send to it from the Bat, Stumps and Fielders groups, with the echo's level, decay
-/// and delay exposed for OutdoorEcho. By reflection, as AudioMixerBuilder is. Does nothing if the
-/// group is already there.
+/// and delay exposed for OutdoorEcho. By reflection, as AudioMixerBuilder is. Run again on a mixer that
+/// has the group, it only sets the reverb's sound and the sends.
 /// </summary>
 public static class OutdoorEchoBuilder
 {
     private const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
-    private const float SendDb = -4f;
+    /// How much of each group goes to the echo (dB): voices less, so a call is not doubled.
+    private const float SendDb = -4f, VoiceSendDb = -12f;
+    private static readonly GameAudio.Channel[] Sent = { GameAudio.Channel.Bat, GameAudio.Channel.Stumps, GameAudio.Channel.Fielders };
 
     private static Type EditorType(string name) => typeof(Editor).Assembly.GetType("UnityEditor.Audio." + name);
     private static object Call(object on, string method, params object[] args) =>
@@ -24,9 +26,14 @@ public static class OutdoorEchoBuilder
     public static void Build()
     {
         var mixer = AssetDatabase.LoadAssetAtPath<UnityEngine.Audio.AudioMixer>(AudioMixerBuilder.MixerPath);
-        if (mixer == null || mixer.FindMatchingGroups("Master/Echo").Length > 0)
+        if (mixer == null)
         {
-            Debug.Log("[OutdoorEchoBuilder] No mixer, or it already has the echo.");
+            Debug.LogError("[OutdoorEchoBuilder] No mixer.");
+            return;
+        }
+        if (mixer.FindMatchingGroups("Master/Echo").Length > 0)
+        {
+            Tune(mixer);
             return;
         }
         object snapshot = Get(mixer, "TargetSnapshot");
@@ -36,21 +43,13 @@ public static class OutdoorEchoBuilder
 
         object receive = AddEffect(mixer, echo, "Receive", 0);
         object reverb = AddEffect(mixer, echo, "SFX Reverb", 1);
-        foreach (var (name, value) in new[]
-        {
-            ("Dry Level", -10000f), ("Room", 0f), ("Room HF", -1500f), ("Decay Time", 0.8f), ("Decay HF Ratio", 0.5f),
-            ("Reflections", -600f), ("Reflect Delay", 0.12f), ("Reverb", -400f), ("Reverb Delay", 0.05f),
-            ("Diffusion", 70f), ("Density", 70f),
-        })
-            Call(reverb, "SetValueForParameter", mixer, snapshot, name, value);
         Call(echo, "SetValueForVolume", mixer, snapshot, OutdoorEcho.Off.db);
 
-        foreach (GameAudio.Channel channel in new[] { GameAudio.Channel.Bat, GameAudio.Channel.Stumps, GameAudio.Channel.Fielders })
+        foreach (GameAudio.Channel channel in Sent)
         {
             object group = mixer.FindMatchingGroups("Master/" + channel)[0];
             object send = AddEffect(mixer, group, "Send", ((Array)Get(group, "effects")).Length);
             send.GetType().GetProperty("sendTarget", Any).SetValue(send, receive);
-            Call(send, "SetValueForMixLevel", mixer, snapshot, SendDb);
         }
 
         Expose(mixer, Activator.CreateInstance(EditorType("AudioGroupParameterPath"), echo, Call(echo, "GetGUIDForVolume")),
@@ -61,10 +60,31 @@ public static class OutdoorEchoBuilder
             Expose(mixer, Activator.CreateInstance(EditorType("AudioEffectParameterPath"), echo, reverb, guid), guid, exposed);
         }
 
+        Tune(mixer);
+    }
+
+    /// The reverb's sound (wet only; the tail dull and diffuse, no early slap) and the sends.
+    private static void Tune(UnityEngine.Audio.AudioMixer mixer)
+    {
+        object snapshot = Get(mixer, "TargetSnapshot");
+        object reverb = Effect(mixer.FindMatchingGroups("Master/Echo")[0], "SFX Reverb");
+        foreach (var (name, value) in new[]
+        {
+            ("Dry Level", -10000f), ("Room", 0f), ("Room HF", -3500f), ("Decay Time", OutdoorEcho.Off.decay),
+            ("Decay HF Ratio", 0.3f), ("Reflections", -1400f), ("Reflect Delay", OutdoorEcho.Off.delay),
+            ("Reverb", -600f), ("Reverb Delay", 0.1f), ("Diffusion", 100f), ("Density", 100f),
+        })
+            Call(reverb, "SetValueForParameter", mixer, snapshot, name, value);
+        foreach (GameAudio.Channel channel in Sent)
+            Call(Effect(mixer.FindMatchingGroups("Master/" + channel)[0], "Send"), "SetValueForMixLevel", mixer, snapshot,
+                 channel == GameAudio.Channel.Fielders ? VoiceSendDb : SendDb);
         EditorUtility.SetDirty(mixer);
         AssetDatabase.SaveAssets();
-        Debug.Log("[OutdoorEchoBuilder] Echo added to " + AudioMixerBuilder.MixerPath);
+        Debug.Log("[OutdoorEchoBuilder] Echo set in " + AudioMixerBuilder.MixerPath);
     }
+
+    private static object Effect(object group, string name) =>
+        ((Array)Get(group, "effects")).Cast<object>().First(e => (string)Get(e, "effectName") == name);
 
     private static object AddEffect(UnityEngine.Object mixer, object group, string name, int index)
     {
