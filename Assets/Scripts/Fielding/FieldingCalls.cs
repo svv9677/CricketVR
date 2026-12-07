@@ -1,10 +1,9 @@
 using UnityEngine;
 
 /// <summary>
-/// The call: the fielder going for the ball shouts for it - "Mine!", or "Keeper's!" from the
-/// keeper - so everyone else, and the batter, knows whose it is. Clips are in
-/// Resources/Sounds/Calls (mine_*, keeper_*), rendered with the macOS voices by
-/// Tools/render_calls.sh.
+/// The call: the fielder who will take it shouts for it - "Mine!", or "Keeper's!" from the keeper -
+/// when it is a catch, or a ground ball two of them are going for (CallDecision). Clips are in
+/// Resources/Sounds/Calls (mine_*, keeper_*), made by Tools/voices/build_calls.py (Chatterbox).
 /// </summary>
 public static class FieldingCalls
 {
@@ -24,6 +23,7 @@ public static class FieldingCalls
         if (takes.Length == 0)
             return;
         // Rare - one call a shot - so a one-off source is fine. At head height, where a voice is.
-        GameAudio.PlayAt(takes[Random.Range(0, takes.Length)], c.transform.position + Vector3.up * 1.6f, GameAudio.Channel.Fielders);
+        GameAudio.PlayAt(takes[Random.Range(0, takes.Length)], c.transform.position + Vector3.up * 1.6f, GameAudio.Channel.Fielders,
+                         who.IsKeeper ? SoundRange.KeeperTrim : 1f, SoundRange.VoiceWithin, SoundRange.VoiceSpread);
     }
 }

@@ -28,7 +28,7 @@ public class TeamTalk : MonoBehaviour
     /// The voices rendered (build_voices.py VOICES).
     public const int Voices = 5;
     /// A shout is at full loudness within this; the batting side's from the boundary within more.
-    private const float ShoutWithin = 7f, BoundaryShoutWithin = 16f, ClapWithin = 5f, BoundaryClapWithin = 14f;
+    private const float ShoutWithin = SoundRange.VoiceWithin, BoundaryShoutWithin = 12f, ClapWithin = 5f, BoundaryClapWithin = 14f;
     /// Close in: the keeper's and slips' ring, and how near the ball a stop is judged hard.
     private const float CloseIn = 22f, HardHit = 22f, StopSeconds = 2.5f;
     /// No chatter within this long of the last line (wickets and boundaries are always answered).
@@ -133,9 +133,13 @@ public class TeamTalk : MonoBehaviour
             Line l = lines[i];
             lines.RemoveAt(i);
             if (l.head != null)
-                GameSfx.Play($"{l.group}_v{l.voice}", l.head.position, GameAudio.Channel.Fielders, 1f, l.pitch, l.within, 150f, 40);
+                GameSfx.Play($"{l.group}_v{l.voice}", l.head.position, GameAudio.Channel.Fielders, VolumeOf(l.head), l.pitch,
+                             l.within, SoundRange.Far, 40, spread: SoundRange.VoiceSpread);
         }
     }
+
+    /// The keeper is right behind the batter, so his lines are turned down.
+    private float VolumeOf(Transform head) => keeper != null && head == keeper.head ? SoundRange.KeeperTrim : 1f;
 
     /// Past the bat close to the stumps (beaten), and where a struck ball was first stopped.
     private void Watch()

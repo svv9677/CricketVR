@@ -67,16 +67,17 @@ public static class GameSfx
             v.transform.SetParent(poolRoot, false);
             var s = v.AddComponent<AudioSource>();
             s.playOnAwake = false;
-            s.rolloffMode = AudioRolloffMode.Logarithmic;
             pool[i] = s;
         }
     }
 
-    /// Play one of `group` at `position` (3D) on `channel`. minDistance: full volume within it.
+    /// Play one of `group` at `position` (3D) on `channel`. minDistance: full volume within it;
+    /// beyond it SoundRange's falloff (or, with `carries` off, the steeper inverse one: footsteps).
     /// priority: Unity's, 0 most important to 256 least; a voice is kept over a footstep when more
     /// sounds play than there are real voices. Quietly does nothing for a group that is not there.
     public static AudioSource Play(string group, Vector3 position, GameAudio.Channel channel, float volume = 1f,
-                                   float pitch = 1f, float minDistance = 1.5f, float maxDistance = 70f, int priority = 128)
+                                   float pitch = 1f, float minDistance = 1.5f, float maxDistance = SoundRange.Far, int priority = 128,
+                                   bool carries = true, float spread = SoundRange.ImpactSpread)
     {
         AudioClip clip = Pick(group);
         if (clip == null || volume <= 0.001f) return null;
@@ -87,8 +88,10 @@ public static class GameSfx
         AudioSource s = Voice();
         s.transform.position = position;
         s.spatialBlend = 1f;
-        s.minDistance = minDistance;
-        s.maxDistance = maxDistance;
+        if (carries)
+            SoundRange.Apply(s, minDistance, spread);
+        else
+            SoundRange.ApplyNear(s, minDistance, maxDistance);
         s.priority = priority;
         return Start(s, clip, channel, volume, pitch);
     }

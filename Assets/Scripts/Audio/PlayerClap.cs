@@ -95,7 +95,7 @@ public class PlayerClap : MonoBehaviour
             ? 0.5f * (reach.LeftHandBone.position + reach.RightHandBone.position)
             : reach.handTarget;
         GameSfx.Play("clap", at, GameAudio.Channel.Fielders, loudness * Random.Range(0.8f, 1f),
-                     Random.Range(0.94f, 1.06f), minDistance, 140f, 150);
+                     Random.Range(0.94f, 1.06f), minDistance, SoundRange.Far, 150);
     }
 
     /// Our weight off again once the IK pass has used it, so next frame's check sees only the owner's.

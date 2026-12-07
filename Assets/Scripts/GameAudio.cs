@@ -87,7 +87,8 @@ public static class GameAudio
     }
 
     /// AudioSource.PlayClipAtPoint, but through the channel's group.
-    public static void PlayAt(AudioClip clip, Vector3 position, Channel c, float volume = 1f)
+    public static void PlayAt(AudioClip clip, Vector3 position, Channel c, float volume = 1f,
+                              float within = SoundRange.ImpactWithin, float spread = SoundRange.ImpactSpread)
     {
         if (clip == null)
             return;
@@ -95,10 +96,9 @@ public static class GameAudio
         go.transform.position = position;
         var source = go.AddComponent<AudioSource>();
         source.clip = clip;
-        // Heard from where it happened: fully 3D (Unity's own panning and distance falloff).
+        // Heard from where it happened: fully 3D, on the game's distance model (SoundRange).
         source.spatialBlend = 1f;
-        source.minDistance = 2f;
-        source.maxDistance = 120f;
+        SoundRange.Apply(source, within, spread);
         source.volume = volume;
         Route(source, c);
         source.Play();
