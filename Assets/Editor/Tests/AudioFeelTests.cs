@@ -9,10 +9,39 @@ public class AudioFeelTests
     public void DoublingTheImpactSpeedIsSixDecibelsLouder()
     {
         Assert.AreEqual(2f, ImpactCurves.HitVolume(20f) / ImpactCurves.HitVolume(10f), 1e-4f);
-        Assert.AreEqual(2f, ImpactCurves.TapVolume(3f) / ImpactCurves.TapVolume(1.5f), 1e-4f);
         Assert.AreEqual(ImpactCurves.HitCeiling, ImpactCurves.HitVolume(80f), 1e-4f, "never past the ceiling");
-        Assert.Less(ImpactCurves.HitVolume(5f), 0.2f, "a soft block is quiet");
-        Assert.Less(ImpactCurves.TapVolume(0.4f), 0.1f, "a soft tap is quiet");
+        Assert.AreEqual(ImpactCurves.HitFloor, ImpactCurves.HitVolume(2f), 1e-4f, "a soft block is still heard");
+    }
+
+    [Test]
+    public void TheSoftestTouchOnTheGroundIsHeardAndFelt()
+    {
+        Assert.GreaterOrEqual(ImpactCurves.TapVolume(0f, 0f), 0.4f);
+        ImpactCurves.TapHaptics(0f, 0f, out float strength, out float seconds);
+        Assert.GreaterOrEqual(strength, 0.5f);
+        Assert.GreaterOrEqual(seconds, 0.06f);
+        Assert.Greater(ImpactCurves.TapVolume(2f, 0f), ImpactCurves.TapVolume(0.2f, 0f));
+        Assert.Greater(ImpactCurves.TapVolume(0.2f, 0.1f), ImpactCurves.TapVolume(0.2f, 0f), "pushed in");
+        ImpactCurves.TapHaptics(0f, 0.1f, out float pushed, out _);
+        Assert.Greater(pushed, strength);
+        ImpactCurves.HitHaptics(1f, true, out float block, out float blockSeconds);
+        Assert.GreaterOrEqual(block, 0.4f);
+        Assert.GreaterOrEqual(blockSeconds, 0.07f);
+    }
+
+    [Test]
+    public void ABatRestingOnTheGroundKnocksOnceAndAgainOnlyWhenPushedOrLifted()
+    {
+        var touch = new GroundTouch();
+        Assert.IsTrue(touch.Step(0.008f, 1f), "the softest touch");
+        for (int i = 1; i < 100; i++)
+            Assert.IsFalse(touch.Step(i % 2 == 0 ? 0.015f : -0.01f, 1f + i * 0.014f), "resting with a trembling hand");
+        Assert.IsTrue(touch.Step(-0.08f, 3f), "the hand pushes on");
+        Assert.IsFalse(touch.Step(-0.08f, 3.5f), "held there");
+        Assert.IsFalse(touch.Step(-0.01f, 4f), "eased off");
+        Assert.IsTrue(touch.Step(-0.1f, 4.5f), "pushed again");
+        Assert.IsFalse(touch.Step(0.1f, 5f));
+        Assert.IsTrue(touch.Step(0f, 5.2f), "lifted and put down");
     }
 
     [Test]
@@ -27,7 +56,7 @@ public class AudioFeelTests
         Assert.Greater(off, clean);
         Assert.Greater(offSeconds, cleanSeconds);
         ImpactCurves.HitHaptics(3f, true, out float soft, out _);
-        Assert.Less(soft, 0.25f, "haptics have a real range");
+        Assert.Less(soft, 0.45f, "haptics have a real range above the floor");
     }
 
     [Test]
@@ -53,23 +82,39 @@ public class AudioFeelTests
         new CallDecision.Ball { airborne = airborne, meetHeight = 1.4f, secondsToTake = seconds, takerRun = run };
 
     [Test]
-    public void ACatchIsCalledButAReflexOneIsNot()
+    public void OnlyAHighCatchIsShouted()
     {
-        Assert.IsTrue(CallDecision.ShouldCall(Ball(true), false));
-        Assert.IsFalse(CallDecision.ShouldCall(Ball(true, 0.3f), false));
+        CallDecision.Ball skier = Ball(true), flat = Ball(true);
+        skier.apex = 15f;
+        flat.apex = 3f;
+        Assert.AreEqual(CallDecision.Shout.Loud, CallDecision.Decide(skier, false));
+        Assert.AreEqual(CallDecision.Shout.Moderate, CallDecision.Decide(flat, true));
+        Assert.AreEqual(CallDecision.Shout.None, CallDecision.Decide(Ball(true, 0.3f), false), "a reflex catch");
+        FieldingCalls.Level(CallDecision.Shout.Loud, out float loud, out float far);
+        FieldingCalls.Level(CallDecision.Shout.Moderate, out float moderate, out _);
+        FieldingCalls.Level(CallDecision.Shout.Soft, out float soft, out float near);
+        Assert.Greater(loud, 1.8f * moderate);
+        Assert.Greater(moderate, 1.5f * soft);
+        Assert.Greater(far, near);
     }
 
     [Test]
-    public void AGroundBallIsCalledOnlyWhenTwoConverge()
+    public void AGroundBallIsCalledSoftlyOnlyWhenTwoCloseByConverge()
     {
         CallDecision.Ball ground = Ball(false);
-        Assert.IsFalse(CallDecision.ShouldCall(ground, false));
-        var near = new CallDecision.Rival { secondsBehind = 0.3f, meetGap = 3f, run = 8f };
+        Assert.AreEqual(CallDecision.Shout.None, CallDecision.Decide(ground, false));
+        var near = new CallDecision.Rival { secondsBehind = 0.3f, meetGap = 3f, run = 8f, apart = 9f };
         Assert.IsTrue(CallDecision.Converging(ground, near));
-        Assert.IsTrue(CallDecision.ShouldCall(ground, true));
-        Assert.IsFalse(CallDecision.Converging(ground, new CallDecision.Rival { secondsBehind = 2f, meetGap = 3f, run = 8f }));
-        Assert.IsFalse(CallDecision.Converging(ground, new CallDecision.Rival { secondsBehind = 0.3f, meetGap = 20f, run = 8f }));
-        Assert.IsFalse(CallDecision.Converging(ground, new CallDecision.Rival { secondsBehind = 0.3f, meetGap = 3f, run = 1f }));
+        Assert.AreEqual(CallDecision.Shout.Soft, CallDecision.Decide(ground, true));
+        CallDecision.Rival r = near;
+        r.apart = 30f;
+        Assert.IsFalse(CallDecision.Converging(ground, r), "nowhere near him");
+        r = near; r.secondsBehind = 2f;
+        Assert.IsFalse(CallDecision.Converging(ground, r));
+        r = near; r.meetGap = 20f;
+        Assert.IsFalse(CallDecision.Converging(ground, r));
+        r = near; r.run = 1f;
+        Assert.IsFalse(CallDecision.Converging(ground, r));
         Assert.IsFalse(CallDecision.Converging(Ball(false, 2f, 1f), near), "the taker is not running at it");
     }
 

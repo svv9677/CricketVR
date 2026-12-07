@@ -11,8 +11,8 @@ using UnityEngine;
 /// with the ball low enough to reach - CatchHeight in the air, which makes it a catch if it has
 /// not bounced, anything on the ground otherwise.
 ///
-/// One man goes. He calls for it ("Mine!", "Keeper's!") only if it is a catch or someone else is
-/// going for it too, once a ball (CallDecision), and keeps it
+/// One man goes. He calls for it ("Mine!", "Keeper's!") only if it is a catch or a team-mate close
+/// by is going for it too, once a ball, as loud as the ball asks (CallDecision), and keeps it
 /// unless someone else could get there SwitchMargin sooner - re-picking the earliest every 0.1 s
 /// swapped the runner back and forth, and the old plan also sent the second-earliest to the very
 /// same point, so two or three converged on every catch. A backup now only goes to back up: to the
@@ -224,10 +224,14 @@ public class AnimatedFielderManagement : MonoBehaviour
             return;
         bool reaches = first == caller ? EarliestMeet(first, out _, out _) : firstTime < float.MaxValue;
         caller = first;
-        if (!called && reaches && ShouldCall(first, firstIndex))
+        if (!called && reaches)
         {
-            called = true;
-            FieldingCalls.Call(first);
+            CallDecision.Shout shout = ShoutFor(first, firstIndex);
+            if (shout != CallDecision.Shout.None)
+            {
+                called = true;
+                FieldingCalls.Call(first, shout);
+            }
         }
 
         IFielder backup = Backup(first, firstIndex, out Vector3 backupPoint);
@@ -239,9 +243,9 @@ public class AnimatedFielderManagement : MonoBehaviour
         }
     }
 
-    /// Is this one to shout for? What the decision (CallDecision) needs to know about the taker and
-    /// whoever else could get there.
-    private bool ShouldCall(IFielder taker, int index)
+    /// Is this one to call for, and how loud? What the decision (CallDecision) needs to know about
+    /// the ball, the taker and whoever else could get there.
+    private CallDecision.Shout ShoutFor(IFielder taker, int index)
     {
         BallFlight.Sample meet = path[index];
         var ball = new CallDecision.Ball
@@ -250,6 +254,7 @@ public class AnimatedFielderManagement : MonoBehaviour
             meetHeight = meet.position.y - BallFlight.GroundY(meet.position),
             secondsToTake = meet.time - (Time.time - planTime),
             takerRun = Flat(meet.position - taker.Position),
+            apex = Apex(index),
         };
         foreach (IFielder f in team)
         {
@@ -260,11 +265,21 @@ public class AnimatedFielderManagement : MonoBehaviour
                 secondsBehind = t - meet.time,
                 meetGap = Flat(path[i].position - meet.position),
                 run = Flat(path[i].position - f.Position),
+                apart = Flat(f.Position - taker.Position),
             };
             if (CallDecision.Converging(ball, rival))
-                return CallDecision.ShouldCall(ball, true);
+                return CallDecision.Decide(ball, true);
         }
-        return CallDecision.ShouldCall(ball, false);
+        return CallDecision.Decide(ball, false);
+    }
+
+    /// The highest the ball is, over the ground, from now until it is met.
+    private float Apex(int index)
+    {
+        float apex = 0f;
+        for (int i = 0; i <= index; i++)
+            apex = Mathf.Max(apex, path[i].position.y - BallFlight.GroundY(path[i].position));
+        return apex;
     }
 
     /// Someone to back up the caller: whoever gets soonest to the path BackupBehind beyond the

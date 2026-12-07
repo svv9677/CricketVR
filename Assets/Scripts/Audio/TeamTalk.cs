@@ -34,7 +34,11 @@ public class TeamTalk : MonoBehaviour
     /// No chatter within this long of the last line (wickets and boundaries are always answered).
     private const float Quiet = 7f;
 
-    private struct Line { public float at; public string group; public Transform head; public int voice; public float within, pitch; }
+    /// The fielding side's lines, under a high catch's call: talk, not shouting (2026-12-07: "fielders
+    /// are too loud"). The batting side by the rope, further off, keeps BattingLevel.
+    public const float FieldingLevel = 0.5f, BattingLevel = 0.8f;
+
+    private struct Line { public float at; public string group; public Transform head; public int voice; public float within, pitch, level; }
 
     private readonly List<Line> lines = new List<Line>();
     private readonly List<Speaker> fielders = new List<Speaker>();
@@ -133,7 +137,7 @@ public class TeamTalk : MonoBehaviour
             Line l = lines[i];
             lines.RemoveAt(i);
             if (l.head != null)
-                GameSfx.Play($"{l.group}_v{l.voice}", l.head.position, GameAudio.Channel.Fielders, VolumeOf(l.head), l.pitch,
+                GameSfx.Play($"{l.group}_v{l.voice}", l.head.position, GameAudio.Channel.Fielders, l.level * VolumeOf(l.head), l.pitch,
                              l.within, SoundRange.Far, 40, spread: SoundRange.VoiceSpread);
         }
     }
@@ -264,13 +268,13 @@ public class TeamTalk : MonoBehaviour
             {
                 int who = (i * 2 + Random.Range(0, 2)) % side.Members.Count;
                 Transform head = HeadOf(side.Members[who]);
-                Queue(six && i == 0 ? "six" : "shot", head, (who + 2) % Voices, BoundaryShoutWithin, 1f, 0.3f + 0.5f * i);
+                Queue(six && i == 0 ? "six" : "shot", head, (who + 2) % Voices, BoundaryShoutWithin, 1f, 0.3f + 0.5f * i, BattingLevel);
             }
         }
         // The partner backing up, for the player's shot (not for his own: then the player is there).
         PartnerBatter partner = PartnerBatter.Instance;
         if (partner != null && partner.Ready && partner.Head != null && !PlayerEnd.NonStriker && !quiet && Random.value < 0.6f)
-            Queue("shot", partner.Head, 3, ShoutWithin, 1.03f, 0.5f);
+            Queue("shot", partner.Head, 3, ShoutWithin, 1.03f, 0.5f, BattingLevel);
     }
 
     // ---- Who ------------------------------------------------------------------------------------
@@ -285,16 +289,16 @@ public class TeamTalk : MonoBehaviour
     {
         if (s == null)
             return;
-        Queue(group, s.head, s.voice, ShoutWithin, s.pitch, delay);
+        Queue(group, s.head, s.voice, ShoutWithin, s.pitch, delay, FieldingLevel);
     }
 
-    private void Queue(string group, Transform head, int voice, float within, float pitch, float delay)
+    private void Queue(string group, Transform head, int voice, float within, float pitch, float delay, float level)
     {
         // One line at a time from one mouth.
         foreach (Line l in lines)
             if (l.head == head)
                 return;
-        lines.Add(new Line { at = Time.time + delay, group = group, head = head, voice = voice, within = within, pitch = pitch });
+        lines.Add(new Line { at = Time.time + delay, group = group, head = head, voice = voice, within = within, pitch = pitch, level = level });
         lastLineAt = Time.time + delay;
     }
 

@@ -40,42 +40,32 @@ public partial class Bat
 
     // ---- The bat touching down: a knock you can hear and feel -------------------------------------
 
-    /// Within this of the ground counts as on it (so resting there does not re-trigger); slower
-    /// than this coming down makes no sound; not again for this long.
-    private const float TouchBand = 0.01f, MinTapSpeed = 0.25f, TapGap = 0.15f;
-    private float groundDepth, groundGap = 1f, nextTap;
+    private GroundTouch groundTouch;
+    private float groundDepth, groundGap = 1f;
     /// The lowest corner's height over the last few frames, for how fast it came down.
     private readonly float[] gaps = new float[4], gapTimes = new float[4];
     private int gapCount;
     /// Where the lowest corner meets the ground: where the knock is heard.
     private Vector3 groundPoint;
-    private bool onGround;
 
-    /// After the simulated pose each frame (LateUpdate): touching down is a knock.
+    /// After the simulated pose each frame (LateUpdate): touching down, or pushing on into the
+    /// ground, is a knock (GroundTouch).
     private void CheckGroundTap()
     {
-        // Twice the band to let go once down, so a bat resting on the ground with a trembling hand
-        // does not count as touching down again and again.
-        bool touching = groundDepth > 0f || groundGap < (onGround ? 2f * TouchBand : TouchBand);
         RememberGap();
-        if (touching && !onGround && Time.time >= nextTap)
-        {
-            // How fast it came down, over the last two or three frames (ImpactCurves.TapSpeed).
-            float speed = ImpactCurves.TapSpeed(gaps, gapTimes, gapCount);
-            if (speed >= MinTapSpeed)
-            {
-                nextTap = Time.time + TapGap;
-                // Heard where it touched, louder the harder it comes down (BatSounds.PlayGround).
-                if (sounds == null)
-                    sounds = GetComponent<BatSounds>();
-                if (sounds != null)
-                    sounds.PlayGround(groundPoint, speed);
-                // Felt in the hand, harder and longer the harder it comes down.
-                ImpactCurves.TapHaptics(speed, out float strength, out float seconds);
-                XRInput.SendHaptics(attachParent == leftHandParent, strength, seconds);
-            }
-        }
-        onGround = touching;
+        if (!groundTouch.Step(groundGap, Time.time))
+            return;
+        // How fast it came down, over the last two or three frames (ImpactCurves.TapSpeed), and how
+        // far the hand holds it into the ground: the softest touch still has the floor of both.
+        float speed = ImpactCurves.TapSpeed(gaps, gapTimes, gapCount);
+        // Heard where it touched (BatSounds.PlayGround).
+        if (sounds == null)
+            sounds = GetComponent<BatSounds>();
+        if (sounds != null)
+            sounds.PlayGround(groundPoint, speed, groundDepth);
+        // Felt in the hand, harder and longer the harder it comes down or is pushed.
+        ImpactCurves.TapHaptics(speed, groundDepth, out float strength, out float seconds);
+        XRInput.SendHaptics(attachParent == leftHandParent, strength, seconds);
     }
 
     private void RememberGap()

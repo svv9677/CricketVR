@@ -88,15 +88,16 @@ public class BatSounds : MonoBehaviour
         source.PlayOneShot(clip, volume * ImpactCurves.HitVolume(impactSpeed));
     }
 
-    /// The bat knocking the ground at `point`, coming down at `speed` m/s.
-    public void PlayGround(Vector3 point, float speed)
+    /// The bat knocking the ground at `point`, coming down at `speed` m/s, the hand `depth` metres
+    /// into it.
+    public void PlayGround(Vector3 point, float speed, float depth)
     {
         if (ground == null || tapSource == null || tapTone == null)
             return;
         tapSource.transform.position = point;
         tapSource.pitch = Random.Range(0.95f, 1.05f);
         tapTone.cutoffFrequency = ImpactCurves.TapCorner(speed);
-        tapSource.PlayOneShot(ground, ImpactCurves.TapVolume(speed));
+        tapSource.PlayOneShot(ground, ImpactCurves.TapVolume(speed, depth));
     }
 
     private AudioClip ClipFor(BatContact.ContactKind kind, out float volume)
