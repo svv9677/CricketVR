@@ -113,7 +113,9 @@ public class PauseModeAdapter : MonoBehaviour
             return;
         ePlayMode m = ModeMenus.Current;
         if (leaveLabel != null) leaveLabel.text = ModeMenus.LeaveLabel(m);
-        if (question != null) question.text = ModeMenus.LeaveQuestion(m);
+        if (question != null)
+            // A local match is not kept in a Quick Play slot (QuickPlayAutosave).
+            question.text = CricketVR.LocalMatch.LocalMatchSession.Active ? "Leave the local match?" : ModeMenus.LeaveQuestion(m);
         if (!ModeMenus.IsCareerNets(m) || wired)
             return;
         // The career nets: our handlers in place of PauseScreen's own (its OnMainMenu would go

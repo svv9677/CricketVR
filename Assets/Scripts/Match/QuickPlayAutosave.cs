@@ -11,7 +11,8 @@ using UnityEngine.SceneManagement;
 /// (one frame in). When the match is over the slot keeps
 /// its result line and no match, so the screen offers a new one.
 ///
-/// Built with the match scene; not in a career match (the career keeps its own) or the nets.
+/// Built with the match scene; not in a career match (the career keeps its own) or the nets. A
+/// local match and the replay theatre play in the same scene and never touch a slot.
 /// </summary>
 public class QuickPlayAutosave : MonoBehaviour
 {
@@ -20,8 +21,15 @@ public class QuickPlayAutosave : MonoBehaviour
     private bool subscribed, finished;
 
 
+    /// Whether this load of the match scene is a quick play match, to be kept in its slot.
+    public static bool Keeps(bool careerMatch, bool localMatch, bool replayTheatre) =>
+        !careerMatch && !localMatch && !replayTheatre;
+
     private IEnumerator Start()
     {
+        // Decided once: leaving a local match clears its session before the scene is gone.
+        if (!Keeps(CareerMatchSession.Active, CricketVR.LocalMatch.LocalMatchSession.Active, ReplayTheatre.Active))
+            yield break;
         HUD.BatterOut += OnOut;
         HUD.StrikeChanged += OnStrike;
         yield return null;          // HUD.Start (its Reset) and MatchFlow.Start have run
