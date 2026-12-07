@@ -149,6 +149,7 @@ public partial class AnimatedBowler : MonoBehaviour
         Main inst = Main.Instance;
 
         WidenArm();      // before the ball is put on the hand (AnimatedBowlerWide)
+        FollowArm(Time.deltaTime * animator.speed);
 
         // First, before anything below can fail: keep the ball on the hand. The old pin sat at the
         // bottom of LateUpdate, so any exception above it silently left the ball behind.

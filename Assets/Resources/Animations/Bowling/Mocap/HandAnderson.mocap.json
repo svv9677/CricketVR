@@ -21,6 +21,7 @@
   "left_back": 1.89,
   "arm_out_deg": 13,
   "crease_wide": 0.35,
+  "follow_arm": true,
   "medium_run_pace": 0.9,
   "medium_action_speed": 0.89,
   "medium_trim_forward": 0.67,

@@ -55,3 +55,24 @@ public class BatterViewTests
             Assert.Less(Mathf.Abs(AnimatedBowler.ArmOutShare(t + 0.01f) - AnimatedBowler.ArmOutShare(t)), 0.06f);
     }
 }
+
+/// HandAnderson's arm after the release (AnimatedBowlerFollow).
+public class FollowArmTests
+{
+    [Test]
+    public void TheArmComesDownOneWaySlowingAndIsHandedBackLate()
+    {
+        float last = 0f, lastStep = float.MaxValue;
+        for (int i = 1; i <= 12; i++)
+        {
+            float along = AnimatedBowler.FollowAlong(i * AnimatedBowler.FollowSweep / 12f);
+            Assert.Greater(along, last, "never back");
+            Assert.Less(along - last, lastStep, "always slowing");
+            lastStep = along - last;
+            last = along;
+        }
+        Assert.AreEqual(1f, last, 1e-4f);
+        Assert.AreEqual(1f, AnimatedBowler.FollowShare(1f), "still held while the follow-through clip plays");
+        Assert.AreEqual(0f, AnimatedBowler.FollowShare(2f), 1e-4f);
+    }
+}

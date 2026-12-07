@@ -38,6 +38,9 @@ public static class MocapDelivery
         /// The bowling arm turned this much further from the head around the release
         /// (AnimatedBowlerWide), from the sidecar's <c>arm_out_deg</c>.
         public float armOutDegrees;
+        /// The bowling arm swung down across him in one sweep after the release, in code, over the
+        /// clip's own follow-through (AnimatedBowlerFollow), from the sidecar's <c>follow_arm</c>.
+        public bool followArm;
         /// His mark this much further out from the stumps (metres; the sidecar's <c>crease_wide</c>,
         /// applied by <see cref="Wider"/>).
         public float creaseWide;
@@ -79,6 +82,7 @@ public static class MocapDelivery
         public float mark_forward, mark_wide, run_pace = 1f;
         public float trim_forward, trim_wide, left_back;
         public float arm_out_deg, crease_wide;
+        public bool follow_arm;
         public int priority;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
@@ -102,7 +106,7 @@ public static class MocapDelivery
                 state = t.name.Substring(0, t.name.Length - ".mocap".Length), action = s.action,
                 markForward = s.mark_forward + s.trim_forward, markWide = s.mark_wide + s.trim_wide,
                 leftBack = s.left_back, runPace = s.run_pace > 0f ? s.run_pace : 1f, actionSpeed = 1f,
-                armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide,
+                armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide, followArm = s.follow_arm,
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
