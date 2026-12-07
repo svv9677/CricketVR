@@ -13,8 +13,10 @@ using UnityEngine.XR.OpenXR.Features.Meta;
 /// degrees: both read as stutter however smoothly they are simulated (the ball is already
 /// interpolated). 90 Hz shortens every step by a fifth, 120 by 40%. The game is only asked to hold
 /// a rate it can: after each scene settles, and every few seconds from then on, if the average
-/// frame misses the rate it steps down one (120, 90, 72) for the rest of the session rather than
-/// stutter worse at a rate it cannot hold.
+/// frame misses the rate it steps down one (120, 90, 72) rather than stutter worse at a rate it
+/// cannot hold. It never steps up during play (that would hunt up and down); each new scene - a
+/// match, the menu, the nets - is tried from the top again (2026-12-07: one heavy match left every
+/// later one at 72).
 ///
 /// The physics clock follows the display: one step a frame at 120 and 90 Hz, two at 72. It ran at 100 Hz
 /// against either, so most frames got one step and every ninth or tenth got two (at 90 Hz) or a
@@ -44,7 +46,7 @@ public static class DisplayRate
     /// partly each way averaged near the rate while every look forward stuttered (2026-11-11).
     private const float LateShare = 0.03f, Late = 1.5f;
 
-    private static bool requested;
+    private static bool requested, fromTop;
     private static int level = -1;
     private static float judgeFrom, sum;
     private static int frames, late;
@@ -63,7 +65,11 @@ public static class DisplayRate
     /// A new scene: judged afresh once it has settled. The rate was judged once, in the menu, which
     /// is far lighter than a match: a rate the menu held, the match could not, and every dropped
     /// frame showed as the ball jumping on its way in.
-    private static void OnLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Restart();
+    private static void OnLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        fromTop |= mode == UnityEngine.SceneManagement.LoadSceneMode.Single;
+        Restart();
+    }
 
     private static void Restart()
     {
@@ -83,11 +89,23 @@ public static class DisplayRate
             requested = true;
             // Fixed foveated rendering: full resolution where the lenses are sharp, less toward
             // their edges where nobody looks - the biggest GPU saving there is on Quest.
+            // (Does nothing unless the OpenXR Foveated Rendering feature is on for Android with the
+            // SRP Foveation API: both were off, and the headset logged Fov=0, until 2026-12-07.)
             display.foveatedRenderingLevel = Foveation;
             display.foveatedRenderingFlags = XRDisplaySubsystem.FoveatedRenderingFlags.None;
             Debug.Log($"[DisplayRate] Foveation {display.foveatedRenderingLevel:F2}");
             StepTo(display, 0);
             Restart();
+            return;
+        }
+        if (fromTop)
+        {
+            fromTop = false;
+            if (level != 0)
+            {
+                StepTo(display, 0);
+                Restart();
+            }
             return;
         }
         if (level < 0 || level >= Ladder.Length - 1)

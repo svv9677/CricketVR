@@ -12,7 +12,7 @@ public static class PerfLog
 {
     private const float LogEvery = 30f;
     private static float windowStart, worst, sum;
-    private static int frames, slow, gcAtStart;
+    private static int frames, slow, gcAtStart, spinFrames;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     private static void Install()
@@ -29,6 +29,7 @@ public static class PerfLog
     {
         float dt = Time.unscaledDeltaTime;
         frames++;
+        if (Main.Instance != null && FieldSets.IsSpin(Main.Instance.swingType)) spinFrames++;
         sum += dt;
         if (dt > worst) worst = dt;
         // Longer than one frame at 72 Hz with a little slack: a dropped frame.
@@ -40,10 +41,19 @@ public static class PerfLog
         Debug.Log($"[PerfLog] t={now:F0}s fps={frames / Mathf.Max(sum, 1e-3f):F1} worst={worst * 1000f:F0}ms " +
                   $"dropped={slow}/{frames} gc={gcs - gcAtStart} mono={Profiler.GetMonoUsedSizeLong() / 1048576f:F0}MB " +
                   $"heap={Profiler.GetMonoHeapSizeLong() / 1048576f:F0}MB total={Profiler.GetTotalAllocatedMemoryLong() / 1048576f:F0}MB " +
-                  $"objects={Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Length} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name}");
+                  $"objects={Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None).Length} scene={UnityEngine.SceneManagement.SceneManager.GetActiveScene().name} " +
+                  $"venue={Venue()} bowler={(Main.Instance != null ? Main.Instance.swingType.ToString() : "none")} " +
+                  $"spin={100f * spinFrames / frames:F0}%");
         windowStart = now;
         gcAtStart = gcs;
-        frames = slow = 0;
+        frames = slow = spinFrames = 0;
         sum = worst = 0f;
+    }
+
+    /// The ground in play: the match scene is the stadium unless the club ground is dressed on it.
+    private static string Venue()
+    {
+        if (Object.FindFirstObjectByType<ClubGround>() != null) return "village";
+        return UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "CricketVR" ? "stadium" : "none";
     }
 }
