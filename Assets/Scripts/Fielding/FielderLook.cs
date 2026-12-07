@@ -125,8 +125,38 @@ public class FielderLook : MonoBehaviour
             while (t.parent != null && t.parent != from.transform && !bones.ContainsKey(t.parent))
                 t = t.parent;
             if (t.parent != null && !skeleton.Contains(t) && bones.TryGetValue(t.parent, out Transform bone))
-                t.SetParent(bone, true);
+            {
+                if (t.name.StartsWith("Glove"))
+                    FitGlove(t, from, to, t.parent == from.GetBoneTransform(HumanBodyBones.LeftHand));
+                else
+                    t.SetParent(bone, true);
+            }
         }
+    }
+
+    /// A glove onto the copy's hand, sitting on it as it did on the original's. The two rigs' hands
+    /// stand differently in the bind pose (kept where it was, the glove sat beside the fingers,
+    /// which stuck out of it), so it is carried over in each hand's own frame, read from its knuckles.
+    /// The copy has no hand mesh under it (CricketVR > Scene Objects > Build Keeper Hands).
+    private static void FitGlove(Transform glove, Animator from, Animator to, bool left)
+    {
+        HumanBodyBones hand = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
+        Transform src = from.GetBoneTransform(hand), dst = to.GetBoneTransform(hand);
+        Quaternion a = HandFrame(from, left), b = HandFrame(to, left);
+        Quaternion turn = b * Quaternion.Inverse(a);
+        glove.SetPositionAndRotation(dst.position + turn * (glove.position - src.position), turn * glove.rotation);
+        glove.SetParent(dst, true);
+    }
+
+    /// Forward along the hand to the middle knuckle, up out of its flat (index to little finger).
+    public static Quaternion HandFrame(Animator a, bool left)
+    {
+        Transform Bone(HumanBodyBones l, HumanBodyBones r) => a.GetBoneTransform(left ? l : r);
+        Vector3 wrist = Bone(HumanBodyBones.LeftHand, HumanBodyBones.RightHand).position;
+        Vector3 along = Bone(HumanBodyBones.LeftMiddleProximal, HumanBodyBones.RightMiddleProximal).position - wrist;
+        Vector3 across = Bone(HumanBodyBones.LeftIndexProximal, HumanBodyBones.RightIndexProximal).position -
+                         Bone(HumanBodyBones.LeftLittleProximal, HumanBodyBones.RightLittleProximal).position;
+        return Quaternion.LookRotation(along, Vector3.Cross(along, across));
     }
 
     private void LateUpdate()
