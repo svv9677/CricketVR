@@ -21,6 +21,7 @@ public static class DugoutBuilder
         Scene scene = SceneObjectAssets.Open(StadiumBuilderUtil.MatchScene);
         GameObject stadium = SceneObjectAssets.Root(scene, "Stadium");
         CutBoard(stadium);
+        CutReplayBoard(stadium);
         Transform old = stadium.transform.Find(Dugout.ObjectName);
         if (old != null)
             Object.DestroyImmediate(old.gameObject);
@@ -43,9 +44,38 @@ public static class DugoutBuilder
         renderer.receiveShadows = false;
         renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
         renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
-        GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
+        // Not Batching Static: it turns with the ground at the change of ends (EndChange).
+        GameObjectUtility.SetStaticEditorFlags(go, 0);
         SceneObjectAssets.Save(scene);
         Debug.Log($"[DugoutBuilder] Dugout built at bearing {Dugout.Bearing}.");
+    }
+
+    /// The brown backing the replay screen used to stand on: its own 20 triangles of the banner mesh,
+    /// high on the stand, taken out of a copy of it.
+    private static void CutReplayBoard(GameObject stadium)
+    {
+        var where = new Bounds(new Vector3(32.4f, 31.8f, -71.5f), new Vector3(21f, 10.5f, 11f));
+        foreach (MeshFilter filter in stadium.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (filter.name != "NMD_stD_banner_0")
+                continue;
+            MeshFilter source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(filter);
+            Mesh original = source != null ? source.sharedMesh : filter.sharedMesh;
+            Mesh cut = Object.Instantiate(original);
+            Vector3[] v = original.vertices;
+            int[] t = original.triangles;
+            var keep = new List<int>();
+            // Where it stands with the ground not turned (the builder runs on the saved scene).
+            for (int i = 0; i < t.Length; i += 3)
+                if (!(where.Contains(filter.transform.TransformPoint(v[t[i]])) &&
+                      where.Contains(filter.transform.TransformPoint(v[t[i + 1]])) &&
+                      where.Contains(filter.transform.TransformPoint(v[t[i + 2]]))))
+                    keep.AddRange(new[] { t[i], t[i + 1], t[i + 2] });
+            cut.triangles = keep.ToArray();
+            cut.name = "StadiumBannerCut";
+            Debug.Log($"[DugoutBuilder] Took {(t.Length - keep.Count) / 3} triangles of replay board out.");
+            filter.sharedMesh = SceneObjectAssets.Save(cut, Folder + "/StadiumBannerCut.asset");
+        }
     }
 
     private static Material Flat(string name, Color colour)

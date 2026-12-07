@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 /// have to switch"). The game is played from one fixed pitch - the batter's stumps at +x, the
 /// bowler's at -x, the fielders, the ball and the rig all in that frame - so instead of moving all of
 /// that, the ground turns round it: at the end of every over, behind a short blink, the stadium (or
-/// the club ground), its crowd, the sun or the lights' glows go half a turn about the middle of
+/// the club ground), its crowd, the dugout and the batting side in it, the sun or the lights' glows go half a turn about the middle of
 /// the pitch, and the player is batting at the other end. The bowl is round and centred on the
 /// pitch (measured 2026-11-06: ground disc centred at the origin, stands within 1.2 m of it), so
 /// the boundary does not move.
@@ -103,6 +103,8 @@ public class EndChange : MonoBehaviour
         }
         if (GameObject.Find("Crowd") is GameObject crowd) TurnHalf(crowd.transform, turned);
         if (FindFirstObjectByType<ClubGround>() is ClubGround club) TurnHalf(club.transform, turned);
+        // The batting side go with their dugout (or the pavilion).
+        if (BattingSide.Instance != null) TurnHalf(BattingSide.Instance.transform, turned);
         if (GameObject.Find("Floodlight Glows") is GameObject glows && glows.transform.parent == null)
             TurnHalf(glows.transform, turned);
         // The sun (or the floodlights' key) comes from the other side too, as it would.

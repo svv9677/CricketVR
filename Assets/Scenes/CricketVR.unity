@@ -3018,7 +3018,7 @@ GameObject:
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 20
+  m_StaticEditorFlags: 0
   m_IsActive: 1
 --- !u!4 &1593508907
 Transform:
@@ -14335,6 +14335,11 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 13400000, guid: 327886f3d83b64aca8fd03064ab17bd0,
         type: 2}
+    - target: {fileID: 8895471708110859612, guid: 0c60afcf963c145429f599101ad1d3d7,
+        type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: a003d0051e3164ccaac99744bfe76103, type: 2}
     - target: {fileID: 9178052833406026265, guid: 0c60afcf963c145429f599101ad1d3d7,
         type: 3}
       propertyPath: m_LocalScale.z
