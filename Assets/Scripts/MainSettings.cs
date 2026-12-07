@@ -203,12 +203,6 @@ public partial class Main
             _resetDelay = resetDelay;
             PlayerPrefs.SetFloat(Constants.PP_ResetDelay, resetDelay);
         }
-        if (fielderSpeed != _fielderSpeed)
-        {
-            changed = refresh = true;
-            _fielderSpeed = fielderSpeed;
-            PlayerPrefs.SetFloat(Constants.PP_FielderSpeed, fielderSpeed);
-        }
         if (overlayVisible != _overlayVisible)
         {
             changed = refresh = true;
@@ -332,11 +326,6 @@ public partial class Main
     public void onResetDelay(float val)
     {
         resetDelay = val;
-        updateTweakables();
-    }
-    public void onFielderSpeed(float val)
-    {
-        fielderSpeed = val;
         updateTweakables();
     }
     public void onAmpMinChange(float val)

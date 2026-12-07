@@ -11,7 +11,9 @@ public static class Constants
 
     public const string PP_Overlay = "overlay";
     public const string PP_ResetDelay = "reset_delay";
-    public const string PP_FielderSpeed = "fielder_speed";
+    /// The fielders' run, throw and fetch speeds against their base. Fixed since 2026-12-07: it was a
+    /// Settings slider saved in PlayerPrefs ("fielder_speed"), which is no longer read.
+    public const float FielderSpeed = 1.1f;
     public const string PP_AmpMin = "amp_min";
     public const string PP_AmpMax = "amp_max";
     public const string PP_GripLeftPosition = "grip_left_pos";

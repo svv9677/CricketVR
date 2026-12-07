@@ -96,7 +96,7 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
     private Vector3 lastBall;
     private Vector3 takenAt, takenAlong;
 
-    public float RunSpeed => BaseRunSpeed * Mathf.Max(0.5f, Main.Instance != null ? Main.Instance.fielderSpeed : 1.5f);
+    public float RunSpeed => BaseRunSpeed * Constants.FielderSpeed;
     public bool HoldingBall => holdingBall;
     public float CurrentSpeed => speed;
     public Vector3 Target => target;

@@ -12,7 +12,7 @@ using UnityEngine;
 /// where there is no Main at all - as in a match.
 ///
 /// Every default here is the one Main already used, so a fresh install behaves exactly as
-/// before: difficulty Easy, batting right-handed, fielder speed 1.5, bat power realistic.
+/// before: difficulty Easy, batting right-handed, bat power realistic.
 ///
 /// Plain static C# on purpose: no MonoBehaviour, no scene, so it is unit-testable.
 /// </summary>
@@ -22,9 +22,6 @@ public static class GameSettings
     public const int MaxOvers = 50;   // a 50-over ODI (MatchFormat); was 20
     public const int DefaultOvers = 5;
 
-    /// Main's pre-existing defaults - see Main.Start's "Read Settings" block.
-    private const float DefaultFielderSpeed = 1.5f;
-
     /// Raised after any value actually changes. Never raised for a set to the same value:
     /// Main re-applies everything on this, and doing so mid-over is visible to the player.
     public static event Action Changed;
@@ -32,7 +29,6 @@ public static class GameSettings
     private static bool loaded;
     private static int overs;
     private static float batPower;
-    private static float fielderSpeed;
     private static eDifficulty difficulty;
     private static eBattingStyle battingStyle;
     private static eSwingType bowlerType;
@@ -64,19 +60,6 @@ public static class GameSettings
             if (Mathf.Approximately(value, batPower)) return;
             batPower = value;
             PlayerPrefs.SetFloat(Constants.PP_BatPower, value);
-            Save();
-        }
-    }
-
-    public static float FielderSpeed
-    {
-        get { Load(); return fielderSpeed; }
-        set
-        {
-            Load();
-            if (Mathf.Approximately(value, fielderSpeed)) return;
-            fielderSpeed = value;
-            PlayerPrefs.SetFloat(Constants.PP_FielderSpeed, value);
             Save();
         }
     }
@@ -180,7 +163,6 @@ public static class GameSettings
         loaded = true;   // set first: the reads below must not recurse
         overs = Mathf.Clamp(PlayerPrefs.GetInt(Constants.PP_Overs, DefaultOvers), MinOvers, MaxOvers);
         batPower = PlayerPrefs.GetFloat(Constants.PP_BatPower, Constants.BatPowerRealistic);
-        fielderSpeed = PlayerPrefs.GetFloat(Constants.PP_FielderSpeed, DefaultFielderSpeed);
         difficulty = (eDifficulty)PlayerPrefs.GetInt(Constants.PP_Difficulty, (int)eDifficulty.Easy);
         battingStyle = (eBattingStyle)PlayerPrefs.GetInt(Constants.PP_BattingStyle, (int)eBattingStyle.RightHanded);
         bowlerType = (eSwingType)PlayerPrefs.GetInt(Constants.PP_BowlerType, (int)eSwingType.Pace);

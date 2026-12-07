@@ -10,10 +10,8 @@ using UnityEngine.UI;
 /// The categories are the ones settings will keep growing into - a new setting goes on the page
 /// it belongs to, a new kind of setting gets a new page on the list:
 ///
-///   Batting        hand, difficulty, bat power, grip
+///   Batting        hand, controller, grip
 ///   Bowling        bowler type, arm, speed, swing/drift, turn/seam, line, reset  (in a match only)
-///   Fielding       fielder speed
-///   Match          overs
 ///   View & Comfort camera height (this session), recentre at the crease
 ///   Audio          volumes 0-200%: master, bat and ball, crowd, stumps, fielders' calls
 ///   Developer      debug overlay, restart the scene
@@ -62,10 +60,8 @@ public static class SettingsPanelBuilder
         var matchOnly = new List<GameObject>();
 
         Transform home = Page(card, SettingsPanel.HomePage, pages, names);
-        Category(home, "Batting", "Hand, controller, difficulty, grip", c.OnPageBatting);
+        Category(home, "Batting", "Hand, controller, grip", c.OnPageBatting);
         matchOnly.Add(Category(home, "Bowling", "Bowler, arm, speed, swing, turn, line", c.OnPageBowling).gameObject);
-        Category(home, "Fielding", "Fielder speed", c.OnPageFielding);
-        Category(home, "Match", "Overs", c.OnPageMatch);
         Category(home, "View & Comfort", "Camera height, recentre", c.OnPageView);
         Category(home, "Audio", "Master, bat, crowd, stumps, fielders", c.OnPageAudio);
         Category(home, "Developer", "Debug overlay, restart", c.OnPageDeveloper);
@@ -73,9 +69,6 @@ public static class SettingsPanelBuilder
         Transform batting = Page(card, "batting", pages, names);
         c.hand = UIControls.Segmented(InlineField(batting, "Hand"), new[] { "Left", "Right" }, c.OnHand);
         c.batController = UIControls.Segmented(InlineField(batting, "Controller"), new[] { "Left", "Right" }, c.OnBatController);
-        Transform difficulty = Group(batting);
-        c.difficultyHint = UIControls.LabelLine(difficulty, "Difficulty", "", out _);
-        c.difficultyLevel = UIControls.Segmented(difficulty, new[] { "Easy", "Medium", "Hard" }, c.OnDifficulty);
         // No bat power slider: it is fixed at Constants.BatPowerFixed.
         Transform grip = InlineField(batting, "Grip");
         UIControls.ActionButton(grip, "Calibrate", c.OnCalibrateGrip, false);
@@ -98,17 +91,6 @@ public static class SettingsPanelBuilder
         c.turnRange = UIControls.Range(bowling, "Turn", -0.1f, 1f, 0.01f, c.OnTurnRange);
         c.lineRange = UIControls.Range(bowling, "Line at the stumps", -DeliveryPicker.LineLimit, DeliveryPicker.LineLimit, 0.01f, c.OnLineRange);
         UIControls.ActionButton(bowling, "Reset bowling", c.OnResetBowling, false);
-
-        Transform fielding = Page(card, "fielding", pages, names);
-        c.fielderSpeedSlider = UIControls.ValueSlider(fielding, "Fielder speed", 0.5f, 2.5f, false, c.OnFielderSpeed);
-
-        Transform match = Page(card, "match", pages, names);
-        Transform overs = InlineField(match, "Overs");
-        UIControls.ActionButton(overs, "‹", c.OnFewerOvers, false, UIStyle.Control, 88f);
-        c.oversLabel = WorldPanelBuilder.Line(overs, "5 overs", UIStyle.LabelSize, FontStyles.Bold, UIStyle.Text,
-                                              UIStyle.Control, TextAlignmentOptions.Center, 200f);
-        UIControls.ActionButton(overs, "›", c.OnMoreOvers, false, UIStyle.Control, 88f);
-        Hint(match, "Applies to the next match.");
 
         Transform view = Page(card, "view", pages, names);
         c.cameraHeightSlider = UIControls.ValueSlider(view, "Camera height", GameSettings.MinCameraHeight,

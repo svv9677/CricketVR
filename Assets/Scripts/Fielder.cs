@@ -134,7 +134,7 @@ public class Fielder : MonoBehaviour
                 Vector3 pos = inst.theStumps.transform.position;
                 pos.y = transform.position.y;
                 args["position"] = StartPosition;
-                args["speed"] = inst.fielderSpeed;
+                args["speed"] = Constants.FielderSpeed;
                 args["looktarget"] = pos;
                 args["looktime"] = 1f;
                 args["oncomplete"] = "SetState";
@@ -154,7 +154,7 @@ public class Fielder : MonoBehaviour
                 Vector3 pos = transform.position + (transform.forward * 2f);
                 pos.y = transform.position.y;
                 args["position"] = pos;
-                args["speed"] = inst.fielderSpeed;
+                args["speed"] = Constants.FielderSpeed;
                 args["oncomplete"] = "SetState";
                 args["oncompleteparams"] = eFielderState.TakingStart;
                 iTween.MoveTo(this.gameObject, args);
@@ -174,7 +174,7 @@ public class Fielder : MonoBehaviour
                 pos.y = transform.position.y;
                 // MoveUpdate does not take speed, it only takes time,
                 //  so we need to convert our speed into time
-                float t = (pos - transform.position).magnitude / inst.fielderSpeed;
+                float t = (pos - transform.position).magnitude / Constants.FielderSpeed;
                 t = Mathf.Max(t, 1f);
                 args["position"] = pos;
                 args["looktarget"] = pos;

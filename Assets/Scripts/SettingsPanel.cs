@@ -9,9 +9,10 @@ using UnityEngine.UI;
 /// Refresh whenever a setting changes, and the panel mirrors Main without re-firing its handlers.
 /// This component sits on the always-active root; the `panel` child shows and hides.
 ///
-/// Only what a player changes between balls is up front: batting hand, difficulty (bat width)
-/// and grip (bat power is fixed: Constants.BatPowerFixed); bowler type, speed, swing and turn ranges; fielder speed. The delivery line
-/// and the debug overlay sit in a collapsed "Advanced" section.
+/// Only what a player changes between balls is up front: batting hand and grip (bat power is fixed:
+/// Constants.BatPowerFixed); bowler type, speed, swing and turn ranges. Difficulty (bat width) and
+/// overs are chosen per match (MatchSetupScreen), and the fielders' speed is fixed
+/// (Constants.FielderSpeed).
 /// </summary>
 public partial class SettingsPanel : MonoBehaviour
 {
@@ -35,8 +36,6 @@ public partial class SettingsPanel : MonoBehaviour
     [Header("Batting")]
     public SegmentedControl hand;              // Left, Right
     public SegmentedControl batController;     // Left, Right: the controller the bat is in
-    public SegmentedControl difficultyLevel;   // Easy, Medium, Hard
-    public TMP_Text difficultyHint;
 
     [Header("Bowling")]
     public SegmentedControl bowler;            // UIFormat.BowlerTypes
@@ -44,9 +43,6 @@ public partial class SettingsPanel : MonoBehaviour
     public RangeRow speedRange;                // km/h
     public RangeRow swingRange;                // 0..1 of the maximum swing
     public RangeRow turnRange;                 // 0..1 of BallFlight.MaxTurnDegrees
-
-    [Header("Fielding")]
-    public SliderRow fielderSpeedSlider;
 
     [Header("Match-only rows (hidden when there is no Main, i.e. in Splash)")]
     [Tooltip("Bowling ranges, Reset Bowling, grip calibration, Just Restart, debug overlay.")]
@@ -63,9 +59,6 @@ public partial class SettingsPanel : MonoBehaviour
     public GameObject[] pages;
     public string[] pageNames;
     public TMP_Text pageTitle;
-
-    [Header("Match")]
-    public TMP_Text oversLabel;
 
     [Header("View & Comfort")]
     public SliderRow cameraHeightSlider;
@@ -124,8 +117,7 @@ public partial class SettingsPanel : MonoBehaviour
     // ---- Pages -------------------------------------------------------------------------------------
     // Settings open on a list of categories; each opens its own page with a Back. One long card
     // held everything before, which grew with every setting added. The categories are the ones
-    // settings will keep growing into: Batting, Bowling, Fielding, Match, View & Comfort, Audio,
-    // Developer.
+    // settings will keep growing into: Batting, Bowling, View & Comfort, Audio, Developer.
 
     public const string HomePage = "home";
     private string currentPage = HomePage;
@@ -145,8 +137,6 @@ public partial class SettingsPanel : MonoBehaviour
     {
         "batting" => "Batting",
         "bowling" => "Bowling",
-        "fielding" => "Fielding",
-        "match" => "Match",
         "view" => "View & Comfort",
         "audio" => "Audio",
         "developer" => "Developer",
@@ -156,8 +146,6 @@ public partial class SettingsPanel : MonoBehaviour
     public void OnHome() => ShowPage(HomePage);
     public void OnPageBatting() => ShowPage("batting");
     public void OnPageBowling() => ShowPage("bowling");
-    public void OnPageFielding() => ShowPage("fielding");
-    public void OnPageMatch() => ShowPage("match");
     public void OnPageView() => ShowPage("view");
     public void OnPageAudio() => ShowPage("audio");
     public void OnPageDeveloper() => ShowPage("developer");
@@ -185,13 +173,8 @@ public partial class SettingsPanel : MonoBehaviour
             hand.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 0 : 1);
         if (batController != null)
             batController.SetValueWithoutNotify(GameSettings.BatInLeftHand(m != null ? m.BattingStyle : GameSettings.BattingStyle) ? 0 : 1);
-        if (difficultyLevel != null)
-            difficultyLevel.SetValueWithoutNotify(Mathf.Clamp((int)GameSettings.Difficulty - 1, 0, 2));
-        SetText(difficultyHint, DifficultyHint(GameSettings.Difficulty));
-        SetSlider(fielderSpeedSlider, GameSettings.FielderSpeed, $"{GameSettings.FielderSpeed:0.0}×");
         if (overlayToggle != null)
             overlayToggle.SetIsOnWithoutNotify(GameSettings.OverlayVisible);
-        SetText(oversLabel, MatchFormat.Label());
         if (bowlerArm != null)
             bowlerArm.SetValueWithoutNotify((int)BowlerArm.Setting);
         SetSlider(cameraHeightSlider, GameSettings.CameraHeight, $"{GameSettings.CameraHeight * 100f:+0;-0;0} cm");
@@ -214,9 +197,9 @@ public partial class SettingsPanel : MonoBehaviour
             RefreshBowling(m);
     }
 
-    /// The career plays to its own settings (hand and difficulty from the player's creation, the
-    /// rung's bowling, the match's overs: CareerSettingsGuard), so in a career match and the career
-    /// nets those rows, the Bowling, Fielding and Match pages and Restart are not offered at all.
+    /// The career plays to its own settings (hand from the player's creation, the rung's bowling:
+    /// CareerSettingsGuard), so in a career match and the career nets those rows, the Bowling page
+    /// and Restart are not offered at all.
     /// Grip, View & Comfort, Audio and the debug overlay stay.
     private void HideCareerRows(bool inMatch)
     {
@@ -227,8 +210,8 @@ public partial class SettingsPanel : MonoBehaviour
         foreach (GameObject row in careerRows)
         {
             bool matchOnlyRow = matchOnly != null && System.Array.IndexOf(matchOnly, row) >= 0;
-            // Quick play keeps the batting rows and Restart; the bowling, fielding and match pages
-            // are the free nets' (ModeMenus.ShowsMatchTuning).
+            // Quick play keeps the batting rows and Restart; the bowling page is the free nets'
+            // (ModeMenus.ShowsMatchTuning).
             bool tuning = tuningRows != null && tuningRows.Contains(row);
             bool on = !career && (!matchOnlyRow || inMatch) && (!tuning || ModeMenus.ShowsMatchTuning(mode));
             if (row != null && row.activeSelf != on)
@@ -245,12 +228,11 @@ public partial class SettingsPanel : MonoBehaviour
     {
         var rows = new System.Collections.Generic.List<GameObject>();
         if (hand != null) rows.Add(hand.transform.parent.gameObject);
-        if (difficultyLevel != null) rows.Add(difficultyLevel.transform.parent.gameObject);
         foreach (UnityEngine.UI.Button b in panel.GetComponentsInChildren<UnityEngine.UI.Button>(true))
         {
             TMP_Text label = b.GetComponentInChildren<TMP_Text>(true);
             string t = label != null ? label.text : "";
-            bool tuning = t.StartsWith("<b>Bowling</b>") || t.StartsWith("<b>Fielding</b>") || t.StartsWith("<b>Match</b>");
+            bool tuning = t.StartsWith("<b>Bowling</b>");
             if (tuning || b.name == "Restart the scene")
                 rows.Add(b.gameObject);
             if (tuning)
@@ -273,17 +255,6 @@ public partial class SettingsPanel : MonoBehaviour
         SetRange(turnRange, m.MinPitchTurn, m.MaxPitchTurn, spin ? "Turn" : "Seam movement",
                  UIFormat.Range(m.MinPitchTurn * deg, m.MaxPitchTurn * deg, "0.0", UIFormat.Degrees));
         SetRange(lineRange, m.MinZ, m.MaxZ, null, UIFormat.LineRange(m.MinZ, m.MaxZ));
-    }
-
-    private static string DifficultyHint(eDifficulty level)
-    {
-        switch (level)
-        {
-            case eDifficulty.Easy: return $"Bat {Constants.BatColliderMultiplierEasy:0}× wide";
-            case eDifficulty.Medium: return $"Bat {Constants.BatColliderMultiplierMedium:0}× wide";
-            case eDifficulty.Hard: return "Real bat width";
-            default: return "";
-        }
     }
 
     private static void SetSlider(SliderRow row, float value, string text)
@@ -332,12 +303,6 @@ public partial class SettingsPanel : MonoBehaviour
         Refresh();
     }
 
-    public void OnDifficulty(int index)
-    {
-        GameSettings.Difficulty = (eDifficulty)(index + 1);
-        Refresh();
-    }
-
     public void OnBowler(int index)
     {
         // Not while a ball is being bowled: the bowler's run-up is already under way.
@@ -378,11 +343,6 @@ public partial class SettingsPanel : MonoBehaviour
         M.reloadTweakables();
         M.ApplyTweaks();
     }
-
-    public void OnFielderSpeed(float v) => GameSettings.FielderSpeed = Mathf.Round(v * 10f) / 10f;
-
-    public void OnFewerOvers() { MatchFormat.Previous(); Refresh(); }
-    public void OnMoreOvers() { MatchFormat.Next(); Refresh(); }
 
     /// This session only (not saved): whole centimetres.
     public void OnCameraHeight(float v)
