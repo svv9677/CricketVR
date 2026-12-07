@@ -5,7 +5,10 @@ using UnityEngine;
 /// <c>arm_out_deg</c>; HandAnderson, 2026-12-07: "too straight, too close to the head - a high
 /// three-quarter arm"). The upper arm is turned outward over the Animator's pose, eased in before
 /// the release and out after it, so the clip, its timing and its ReleaseBall event are untouched.
-/// ReleaseBall applies it before reading the hand, so the ball leaves from where the arm is drawn.
+/// ReleaseBall applies it before reading the hand (that event runs before the frame's pose is on the
+/// bones, so this does not carry into what is drawn), and LateUpdate applies it to every frame. It
+/// used to skip LateUpdate after the event: the release frame was drawn without it, the arm jumping
+/// 13 degrees toward the head and back.
 /// A left-armer's mirrored arm turns the other way by itself: "out" is read from his shoulders.
 /// </summary>
 public partial class AnimatedBowler
@@ -13,16 +16,15 @@ public partial class AnimatedBowler
     /// The turn's share by the clip's normalized time: in by ArmFull, held past the release
     /// (0.833 on HandAnderson), gone by ArmGone (inside the blend to the follow-through).
     private const float ArmFrom = 0.45f, ArmFull = 0.8f, ArmHeld = 0.9f, ArmGone = 1.3f;
-    private int armFrame = -1;
 
     public static float ArmOutShare(float t) =>
         t < ArmHeld ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArmFrom, ArmFull, t))
                     : Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(ArmHeld, ArmGone, t));
 
-    /// Once a frame, after the Animator has posed him.
+    /// Over the Animator's pose: once a frame, and once from ReleaseBall for the release point.
     private void WidenArm()
     {
-        if (armFrame == Time.frameCount || animator == null || !animator.isHuman || Fielding)
+        if (animator == null || !animator.isHuman || Fielding)
             return;
         float degrees = 0f;
         AnimatorStateInfo now = animator.GetCurrentAnimatorStateInfo(0);
@@ -31,7 +33,6 @@ public partial class AnimatedBowler
                 degrees = d.armOutDegrees * ArmOutShare(now.normalizedTime);
         if (degrees == 0f)
             return;
-        armFrame = Time.frameCount;
         Transform upper = animator.GetBoneTransform(LeftArm ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm);
         Transform other = animator.GetBoneTransform(LeftArm ? HumanBodyBones.RightUpperArm : HumanBodyBones.LeftUpperArm);
         Transform end = animator.GetBoneTransform(LeftArm ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);

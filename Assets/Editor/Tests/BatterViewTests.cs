@@ -27,6 +27,25 @@ public class BatterViewTests
     }
 
     [Test]
+    public void TheBowlingForearmNeverTwistsFarEnoughToFlip()
+    {
+        float most = 0f, stretch = 0f;
+        foreach (Object o in UnityEditor.AssetDatabase.LoadAllAssetsAtPath(MocapBowlerImport.Folder + "HandAnderson.fbx"))
+            if (o is AnimationClip clip && !clip.name.StartsWith("__"))
+                foreach (var binding in UnityEditor.AnimationUtility.GetCurveBindings(clip))
+                    foreach (Keyframe k in UnityEditor.AnimationUtility.GetEditorCurve(clip, binding).keys)
+                    {
+                        if (binding.propertyName == "Right Forearm Twist In-Out")
+                            most = Mathf.Max(most, Mathf.Abs(k.value));
+                        if (binding.propertyName == "Right Forearm Stretch")
+                            stretch = Mathf.Max(stretch, k.value);
+                    }
+        Assert.Greater(most, 0.5f, "the curve was found");
+        Assert.LessOrEqual(most, MocapTwistLimit.TwistMost);
+        Assert.LessOrEqual(stretch, MocapTwistLimit.StretchMost);
+    }
+
+    [Test]
     public void TheArmWidensIntoTheReleaseAndLetsGoAfterItWithoutAJump()
     {
         Assert.AreEqual(0f, AnimatedBowler.ArmOutShare(0.3f));
