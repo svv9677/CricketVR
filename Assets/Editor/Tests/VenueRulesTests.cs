@@ -34,7 +34,7 @@ public class VenueRulesTests
             AssertReaction(VenueRules.ForSignal(eVenue.Stadium, c, UmpireSignal.Out), "crowd_wicket", 0.95f);
         }
         Assert.AreEqual(0.6f, VenueRules.OohVolume(eVenue.Stadium), 1e-6f);
-        Assert.AreEqual("boards", VenueRules.BoardsGroup(eVenue.Stadium, g => true));
+        Assert.AreEqual("stand_metal", VenueRules.BoardsGroup(eVenue.Stadium, g => true));
     }
 
     [Test]
@@ -71,9 +71,8 @@ public class VenueRulesTests
     [Test]
     public void TheFenceKnocksOnlyAtTheClubAndOnlyIfItsClipsExist()
     {
-        bool asked = false;
-        Assert.AreEqual("boards", VenueRules.BoardsGroup(eVenue.Stadium, g => { asked = true; return true; }));
-        Assert.IsFalse(asked, "the stadium never asks GameSfx (it would load every clip)");
+        Assert.AreEqual("stand_metal", VenueRules.BoardsGroup(eVenue.Stadium, g => g == "stand_metal"));
+        Assert.AreEqual("boards", VenueRules.BoardsGroup(eVenue.Stadium, g => false));
         Assert.AreEqual("fence", VenueRules.BoardsGroup(eVenue.ClubGround, g => g == "fence"));
         Assert.AreEqual("boards", VenueRules.BoardsGroup(eVenue.ClubGround, g => false));
         Assert.AreEqual("boards", VenueRules.BoardsGroup(eVenue.ClubGround, null));

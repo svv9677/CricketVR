@@ -67,10 +67,14 @@ public static class VenueRules
     /// The "ooh" when the batter is beaten: a stadium noise. 0 means do not play it.
     public static float OohVolume(eVenue v, eCrowd c = eCrowd.Half) => v == eVenue.Stadium && c != eCrowd.Empty ? 0.6f : 0f;
 
-    /// The sound of a ball into whatever is round the rope. "fence" only if those clips exist, so a
-    /// build without them still knocks on "boards". `has` is only asked at a club ground.
-    public static string BoardsGroup(eVenue v, System.Func<string, bool> has) =>
-        v == eVenue.ClubGround && has != null && has("fence") ? "fence" : "boards";
+    /// The sound of a ball into whatever is round the rope: the picket fence at a club ground, the
+    /// ring of metal off the stands at the stadium. Either only if its clips exist, so a build
+    /// without them still knocks on "boards".
+    public static string BoardsGroup(eVenue v, System.Func<string, bool> has)
+    {
+        string own = v == eVenue.ClubGround ? "fence" : "stand_metal";
+        return has != null && has(own) ? own : "boards";
+    }
 
     /// How many of the club's spectator groups (benches) are filled.
     public static int SpectatorGroups(eCrowd c) => c == eCrowd.Packed ? 3 : c == eCrowd.Half ? 2 : 1;
