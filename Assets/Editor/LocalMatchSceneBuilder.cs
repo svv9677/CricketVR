@@ -84,9 +84,12 @@ public static class LocalMatchSceneBuilder
         }
         fielderList.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
 
-        // Collect batsman-end stump/bail Rigidbodies before stripping physics.
+        // Collect both ends' stump/bail Rigidbodies before stripping physics, batting end first
+        // (the order the headset sends them in: LocalMatchVRBridge).
         var stumpList = new System.Collections.Generic.List<Transform>();
-        foreach (Stumps st in Object.FindObjectsByType<Stumps>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        Stumps[] ends = Object.FindObjectsByType<Stumps>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        System.Array.Sort(ends, (a, b) => b.transform.position.x.CompareTo(a.transform.position.x));
+        foreach (Stumps st in ends)
         {
             foreach (Rigidbody rb in st.GetComponentsInChildren<Rigidbody>(true))
                 if (stumpList.Count < LocalTelemetryFrame.MaxStumps)
@@ -733,6 +736,24 @@ public static class LocalMatchSceneBuilder
         return meter;
     }
 
+    private const float RadarSize = 400f, RadarLine = 2f;
+
+    /// A centred disc, or with unequal sides a stadium shape (straight sides, round ends): the
+    /// disc sprite 9-sliced so its corner radius is half the shorter side. One quad batch each.
+    private static RectTransform MakeShape(Transform parent, string name, Vector2 size, Color color, bool raycast = false)
+    {
+        RectTransform rt = MakeDot(parent, name, 1f, color, raycast);
+        rt.sizeDelta = size;
+        Image img = rt.GetComponent<Image>();
+        img.sprite = UIStyle.Disc;
+        if (!Mathf.Approximately(size.x, size.y))
+        {
+            img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = 128f / (Mathf.Min(size.x, size.y) * 0.5f);
+        }
+        return rt;
+    }
+
     private static WebFieldRadar BuildFieldRadar(Transform parent, WebMatchApp app)
     {
         AddVLayout(parent.gameObject, 8f, 14);
@@ -743,42 +764,35 @@ public static class LocalMatchSceneBuilder
         for (int i = 0; i < names.Length; i++)
             MakeIntBtn(presetRow, names[i], BgBtn, app.OnFieldPreset, i, 34f, 13f, out _);
 
-        var radarGo = new GameObject("GroundRadar");
-        radarGo.transform.SetParent(parent, false);
-        RectTransform radarRt = radarGo.AddComponent<RectTransform>();
-        var rle = radarGo.AddComponent<LayoutElement>();
-        rle.preferredHeight = 400f;
-        rle.preferredWidth = 400f;
-        Image grass = radarGo.AddComponent<Image>();
-        grass.color = GrassGreen;
+        // A fixed square inside its row (the layout stretches the row, never the ground), drawn to
+        // scale from above: the rope, the 30-yard circle (27.43 m from the line between the
+        // stumps) and the pitch, batter's end up (LocalFieldRules.WorldToRadar).
+        var holder = new GameObject("GroundHolder");
+        holder.transform.SetParent(parent, false);
+        holder.AddComponent<RectTransform>();
+        holder.AddComponent<LayoutElement>().preferredHeight = RadarSize;
+        RectTransform radarRt = MakeShape(holder.transform, "GroundRadar", Vector2.one * RadarSize, Color.white, raycast: true);
+        GameObject radarGo = radarRt.gameObject;
+        MakeShape(radarRt, "Grass", Vector2.one * (RadarSize - 2f * RadarLine), GrassGreen);
 
-        // 30-yard ring guide
-        var ring = new GameObject("InnerRing");
-        ring.transform.SetParent(radarGo.transform, false);
-        RectTransform ringRt = ring.AddComponent<RectTransform>();
-        ringRt.anchorMin = new Vector2(0.24f, 0.18f);
-        ringRt.anchorMax = new Vector2(0.76f, 0.82f);
-        ringRt.offsetMin = Vector2.zero;
-        ringRt.offsetMax = Vector2.zero;
-        Image ringImg = ring.AddComponent<Image>();
-        ringImg.color = new Color(1f, 1f, 1f, 0.14f);
-        ringImg.raycastTarget = false;
+        float pxPerMetre = RadarSize * 0.5f / LocalFieldRules.DefaultBoundary;
+        float stumps = BallDelivery.BatsmanStumpsX - BallDelivery.BowlerStumpsX;
+        var circle = new Vector2(2f * FieldSets.RingRadius, 2f * FieldSets.RingRadius + stumps) * pxPerMetre;
+        var middle = new Vector2(0f, (BallDelivery.BatsmanStumpsX + BallDelivery.BowlerStumpsX) * 0.5f * pxPerMetre);
+        MakeShape(radarRt, "InnerRing", circle, new Color(0.75f, 0.86f, 0.75f)).anchoredPosition = middle;
+        MakeShape(radarRt, "InnerGrass", circle - Vector2.one * (2f * RadarLine), GrassGreen).anchoredPosition = middle;
 
-        // Centre pitch strip
-        var pitch = new GameObject("CentrePitch");
-        pitch.transform.SetParent(radarGo.transform, false);
-        RectTransform pRt = pitch.AddComponent<RectTransform>();
-        pRt.anchorMin = new Vector2(0.47f, 0.34f);
-        pRt.anchorMax = new Vector2(0.53f, 0.66f);
-        pRt.offsetMin = Vector2.zero;
-        pRt.offsetMax = Vector2.zero;
-        Image pImg = pitch.AddComponent<Image>();
-        pImg.color = PitchGreen;
-        pImg.raycastTarget = false;
+        // 3.05 m wide, the stumps and the 1.22 m behind each.
+        RectTransform pitch = MakeDot(radarRt, "CentrePitch", 1f, PitchGreen);
+        pitch.sizeDelta = new Vector2(3.05f, stumps + 2.44f) * pxPerMetre;
+        pitch.anchoredPosition = middle;
 
         RectTransform[] dots = new RectTransform[LocalFieldRules.FielderCount];
         for (int i = 0; i < dots.Length; i++)
-            dots[i] = MakeDot(radarGo.transform, $"FielderDot_{i + 1}", 22f, new Color(0.22f, 0.74f, 0.97f), raycast: true);
+        {
+            dots[i] = MakeDot(radarRt, $"FielderDot_{i + 1}", 22f, new Color(0.22f, 0.74f, 0.97f), raycast: true);
+            dots[i].GetComponent<Image>().sprite = UIStyle.Disc;
+        }
 
         TextMeshProUGUI valLbl = MakeLabel(parent, "Legal Field", 15f, FontStyles.Bold, Color.white, 34f, TextAlignmentOptions.Center);
 

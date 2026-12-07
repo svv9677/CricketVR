@@ -177,7 +177,10 @@ namespace CricketVR.LocalMatch
             fielders.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
 
             stumpPieces.Clear();
-            foreach (Stumps stumps in FindObjectsByType<Stumps>(FindObjectsSortMode.None))
+            // Batting end first, as the browser's scene lists them (LocalMatchSceneBuilder).
+            Stumps[] ends = FindObjectsByType<Stumps>(FindObjectsSortMode.None);
+            System.Array.Sort(ends, (a, b) => b.transform.position.x.CompareTo(a.transform.position.x));
+            foreach (Stumps stumps in ends)
             {
                 foreach (Rigidbody rb in stumps.GetComponentsInChildren<Rigidbody>(true))
                     if (stumpPieces.Count < LocalTelemetryFrame.MaxStumps)
