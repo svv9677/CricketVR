@@ -11,7 +11,8 @@ using UnityEngine;
 /// with the ball low enough to reach - CatchHeight in the air, which makes it a catch if it has
 /// not bounced, anything on the ground otherwise.
 ///
-/// One man goes. The first to reach it calls it ("Mine!", "Keeper's!", FieldingCalls) and keeps it
+/// One man goes. He calls for it ("Mine!", "Keeper's!") only if it is a catch or someone else is
+/// going for it too, once a ball (CallDecision), and keeps it
 /// unless someone else could get there SwitchMargin sooner - re-picking the earliest every 0.1 s
 /// swapped the runner back and forth, and the old plan also sent the second-earliest to the very
 /// same point, so two or three converged on every catch. A backup now only goes to back up: to the
@@ -52,6 +53,8 @@ public class AnimatedFielderManagement : MonoBehaviour
 
     /// Someone else takes over the call only if he gets there this much sooner.
     private const float SwitchMargin = 0.35f;
+    /// ...and once he has shouted for it, it is his unless someone is much sooner.
+    private const float CalledMargin = 1.5f;
     /// The backup goes this far down the path beyond the caller, and not at all if that is closer
     /// than BackupMinGap to the caller's point (he would only be in the way).
     private const float BackupBehind = 8f, BackupMinGap = 6f;
@@ -65,8 +68,10 @@ public class AnimatedFielderManagement : MonoBehaviour
     public float BoundaryRadius => boundaryRadius;
     /// When the current path was simulated: path sample times count from here.
     private float planTime;
-    /// Whoever has called this ball.
+    /// Whoever is going for this ball.
     private IFielder caller;
+    /// Someone has shouted for it: nobody calls again, whoever ends up going.
+    private bool called;
     /// The ball's recent states, oldest first, for seeing it SeeingDelay late; and when it was hit.
     private readonly List<BallFlight.Sample> seen = new List<BallFlight.Sample>(64);
     private float hitAt;
@@ -124,6 +129,7 @@ public class AnimatedFielderManagement : MonoBehaviour
             hitAt = Time.time;
             nextPlan = 0f;
             caller = null;
+            called = false;
         }
         else if (state != eGameState.InGame_BallHitLoop)
         {
@@ -203,7 +209,8 @@ public class AnimatedFielderManagement : MonoBehaviour
             }
         }
         if (caller != null && caller != first && caller.Available &&
-            EarliestMeet(caller, out float callerTime, out int callerIndex) && callerTime <= firstTime + SwitchMargin)
+            EarliestMeet(caller, out float callerTime, out int callerIndex) &&
+            callerTime <= firstTime + (called ? CalledMargin : SwitchMargin))
         {
             first = caller; firstIndex = callerIndex;
         }
@@ -215,9 +222,11 @@ public class AnimatedFielderManagement : MonoBehaviour
             first = LeastLate(out firstPoint, out firstIndex);   // nobody beats the rope: cut it off
         if (first == null)
             return;
-        if (first != caller)
+        bool reaches = first == caller ? EarliestMeet(first, out _, out _) : firstTime < float.MaxValue;
+        caller = first;
+        if (!called && reaches && ShouldCall(first, firstIndex))
         {
-            caller = first;
+            called = true;
             FieldingCalls.Call(first);
         }
 
@@ -228,6 +237,34 @@ public class AnimatedFielderManagement : MonoBehaviour
             else if (f == backup) f.SetTarget(ShortOf(f, backupPoint));
             else f.Stop();
         }
+    }
+
+    /// Is this one to shout for? What the decision (CallDecision) needs to know about the taker and
+    /// whoever else could get there.
+    private bool ShouldCall(IFielder taker, int index)
+    {
+        BallFlight.Sample meet = path[index];
+        var ball = new CallDecision.Ball
+        {
+            airborne = !meet.bounced,
+            meetHeight = meet.position.y - BallFlight.GroundY(meet.position),
+            secondsToTake = meet.time - (Time.time - planTime),
+            takerRun = Flat(meet.position - taker.Position),
+        };
+        foreach (IFielder f in team)
+        {
+            if (f == taker || !f.Available || !EarliestMeet(f, out float t, out int i))
+                continue;
+            var rival = new CallDecision.Rival
+            {
+                secondsBehind = t - meet.time,
+                meetGap = Flat(path[i].position - meet.position),
+                run = Flat(path[i].position - f.Position),
+            };
+            if (CallDecision.Converging(ball, rival))
+                return CallDecision.ShouldCall(ball, true);
+        }
+        return CallDecision.ShouldCall(ball, false);
     }
 
     /// Someone to back up the caller: whoever gets soonest to the path BackupBehind beyond the
