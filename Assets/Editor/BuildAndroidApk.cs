@@ -11,6 +11,25 @@ public static class BuildAndroidApk
 
     public static void Build()
     {
+        BuildSummary summary = RunBuild();
+        EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+    }
+
+    [MenuItem("Tools/CricketVR/Build Quest APK")]
+    public static void BuildInEditor()
+    {
+        RunBuild();
+    }
+
+    private static BuildSummary RunBuild()
+    {
+        if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.Android)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+
+        // Ensure Meta Quest has Android INTERNET permission and allows local LAN ws:// relay connections.
+        PlayerSettings.Android.forceInternetPermission = true;
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+
         var scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray();
         Directory.CreateDirectory(Path.GetDirectoryName(OutputPath));
 
@@ -25,6 +44,6 @@ public static class BuildAndroidApk
 
         BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
         Debug.Log($"[BuildAndroidApk] {summary.result} -> {summary.outputPath} ({summary.totalSize} bytes, {summary.totalErrors} errors)");
-        EditorApplication.Exit(summary.result == BuildResult.Succeeded ? 0 : 1);
+        return summary;
     }
 }

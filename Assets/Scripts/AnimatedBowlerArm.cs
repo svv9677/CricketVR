@@ -26,6 +26,8 @@ public partial class AnimatedBowler
 
     /// He bowls left-arm this ball.
     public bool LeftArm { get; private set; }
+    /// Local pass-and-play: bowl round the wicket (shifted to the opposite side of the stumps).
+    public bool RoundTheWicket { get; set; }
 
     private AFInfo baseBowlerInfo;
     /// The nets: this spell's arm, swapped each time a pace bowler comes on (BowlerArm).
@@ -90,7 +92,11 @@ public partial class AnimatedBowler
         if (baseBowlerInfo == null)
             baseBowlerInfo = currentBowlerInfo;
         if (baseBowlerInfo != null)
+        {
             currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : baseBowlerInfo, left, animator, BowlerOn);
+            if (RoundTheWicket && currentBowlerInfo != null)
+                currentBowlerInfo = currentBowlerInfo.ShiftedCopy(new Vector3(0f, 0f, left ? 1.55f : -1.55f));
+        }
         ApplyMirror();
         MoveHand(left);
     }

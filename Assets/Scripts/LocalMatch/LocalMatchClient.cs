@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Concurrent;
+using System.Text;
+using UnityEngine;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#else
+using System.IO;
+using System.Net.WebSockets;
+using System.Threading;
+using System.Threading.Tasks;
+#endif
+
+namespace CricketVR.LocalMatch
+{
+    /// <summary>
+    /// Cross-platform WebSocket transport for Local Match:
+    /// - Meta Quest (Android IL2CPP) & Unity Editor: System.Net.WebSockets.ClientWebSocket
+    /// - Unity WebGL: browser WebSocket via Assets/Plugins/WebGL/LocalMatchWebSocket.jslib
+    /// Dispatches all callbacks on the Unity main thread and handles automatic reconnection.
+    /// </summary>
+    public sealed class LocalMatchClient : MonoBehaviour
+    {
+        public static LocalMatchClient Instance { get; private set; }
+
+        public event Action Connected;
+        public event Action Disconnected;
+        public event Action<LocalWireMessage> MessageReceived;
+        public event Action<byte[], int> BinaryReceived;
+
+        public bool IsConnected { get; private set; }
+        /// <summary>
+        /// While <see cref="BinaryReceived"/> is being raised: how long that message waited between
+        /// arriving and being read this frame. Always 0 outside the browser build.
+        /// </summary>
+        public float LastBinaryAgeSeconds { get; private set; }
+        public string ConnectedUrl { get; private set; }
+
+        private bool wantConnected;
+        private float reconnectAt;
+        private float nextPingAt;
+        private int reconnectAttempt;
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern void LMWS_Connect(string url);
+        [DllImport("__Internal")] private static extern void LMWS_Close();
+        [DllImport("__Internal")] private static extern int LMWS_GetState();
+        [DllImport("__Internal")] private static extern int LMWS_SendText(string text);
+        [DllImport("__Internal")] private static extern int LMWS_SendBinary(byte[] data, int length);
+        [DllImport("__Internal")] private static extern int LMWS_PopText(byte[] outBuf, int maxLen);
+        [DllImport("__Internal")] private static extern int LMWS_PopBinary(byte[] outBuf, int maxLen);
+        [DllImport("__Internal")] private static extern int LMWS_LastBinaryAgeMs();
+
+        private readonly byte[] textBuf = new byte[65536];
+        private readonly byte[] binBuf = new byte[16384];
+        private int lastWebState;
+#else
+        private ClientWebSocket socket;
+        private CancellationTokenSource cts;
+        private readonly ConcurrentQueue<string> incomingText = new ConcurrentQueue<string>();
+        private readonly ConcurrentQueue<byte[]> incomingBinary = new ConcurrentQueue<byte[]>();
+        private readonly ConcurrentQueue<bool> connectionEvents = new ConcurrentQueue<bool>();
+        private readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
+#endif
+
+        public static LocalMatchClient Ensure()
+        {
+            if (Instance != null)
+                return Instance;
+            var go = new GameObject("LocalMatchClient");
+            DontDestroyOnLoad(go);
+            Instance = go.AddComponent<LocalMatchClient>();
+            return Instance;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            Disconnect();
+            if (Instance == this)
+                Instance = null;
+        }
+
+        public void Connect(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+                url = LocalMatchSession.DefaultRelayUrl;
+            ConnectedUrl = url.Trim();
+            wantConnected = true;
+            reconnectAttempt = 0;
+            OpenSocket();
+        }
+
+        public void Disconnect()
+        {
+            wantConnected = false;
+            CloseSocket();
+            if (IsConnected)
+            {
+                IsConnected = false;
+                Disconnected?.Invoke();
+            }
+        }
+
+        public void Send(LocalWireMessage message)
+        {
+            if (message == null || !IsConnected)
+                return;
+            string json = JsonUtility.ToJson(message);
+            SendText(json);
+        }
+
+        public void SendText(string json)
+        {
+            if (!IsConnected || string.IsNullOrEmpty(json))
+                return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            LMWS_SendText(json);
+#else
+            byte[] bytes = Encoding.UTF8.GetBytes(json);
+            _ = SendNativeAsync(bytes, WebSocketMessageType.Text);
+#endif
+        }
+
+        public void SendBinary(byte[] data)
+        {
+            if (!IsConnected || data == null || data.Length == 0)
+                return;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            LMWS_SendBinary(data, data.Length);
+#else
+            _ = SendNativeAsync(data, WebSocketMessageType.Binary);
+#endif
+        }
+
+        private void Update()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            int state = LMWS_GetState();
+            if (state != lastWebState)
+            {
+                lastWebState = state;
+                if (state == 2)
+                {
+                    IsConnected = true;
+                    reconnectAttempt = 0;
+                    nextPingAt = Time.unscaledTime + 15f;
+                    Connected?.Invoke();
+                }
+                else if (state == 0 && IsConnected)
+                {
+                    IsConnected = false;
+                    ScheduleReconnect();
+                    Disconnected?.Invoke();
+                }
+                else if (state == 0 && wantConnected)
+                {
+                    ScheduleReconnect();
+                }
+            }
+
+            if (IsConnected)
+            {
+                int guard = 0;
+                while (guard++ < 32)
+                {
+                    int n = LMWS_PopText(textBuf, textBuf.Length);
+                    if (n <= 0) break;
+                    int len = Array.IndexOf(textBuf, (byte)0, 0, Math.Min(n, textBuf.Length));
+                    if (len < 0) len = n;
+                    DispatchText(Encoding.UTF8.GetString(textBuf, 0, len));
+                }
+                guard = 0;
+                while (guard++ < 24)
+                {
+                    int n = LMWS_PopBinary(binBuf, binBuf.Length);
+                    if (n <= 0) break;
+                    LastBinaryAgeSeconds = LMWS_LastBinaryAgeMs() * 0.001f;
+                    BinaryReceived?.Invoke(binBuf, n);
+                }
+            }
+#else
+            while (connectionEvents.TryDequeue(out bool opened))
+            {
+                if (opened)
+                {
+                    IsConnected = true;
+                    reconnectAttempt = 0;
+                    nextPingAt = Time.unscaledTime + 15f;
+                    Connected?.Invoke();
+                }
+                else
+                {
+                    bool was = IsConnected;
+                    IsConnected = false;
+                    if (wantConnected) ScheduleReconnect();
+                    if (was) Disconnected?.Invoke();
+                }
+            }
+
+            int count = 0;
+            while (count++ < 32 && incomingText.TryDequeue(out string txt))
+                DispatchText(txt);
+
+            count = 0;
+            while (count++ < 24 && incomingBinary.TryDequeue(out byte[] bin))
+                BinaryReceived?.Invoke(bin, bin.Length);
+#endif
+
+            if (IsConnected && Time.unscaledTime >= nextPingAt)
+            {
+                nextPingAt = Time.unscaledTime + 15f;
+                Send(new LocalWireMessage { type = "ping", t = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+            }
+
+            if (!IsConnected && wantConnected && reconnectAt > 0f && Time.unscaledTime >= reconnectAt)
+            {
+                reconnectAt = 0f;
+                OpenSocket();
+            }
+        }
+
+        private void DispatchText(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+                return;
+            try
+            {
+                LocalWireMessage msg = JsonUtility.FromJson<LocalWireMessage>(json);
+                if (msg != null && !string.IsNullOrEmpty(msg.type))
+                    MessageReceived?.Invoke(msg);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[LocalMatchClient] Failed to parse message: {ex.Message}");
+            }
+        }
+
+        private void ScheduleReconnect()
+        {
+            reconnectAttempt = Mathf.Min(reconnectAttempt + 1, 6);
+            float delay = Mathf.Min(10f, 1.0f * Mathf.Pow(1.6f, reconnectAttempt - 1));
+            reconnectAt = Time.unscaledTime + delay;
+        }
+
+        private void OpenSocket()
+        {
+            CloseSocket();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            lastWebState = 1;
+            LMWS_Connect(ConnectedUrl);
+#else
+            cts = new CancellationTokenSource();
+            CancellationToken token = cts.Token;
+            string url = ConnectedUrl;
+            _ = Task.Run(() => RunNativeLoopAsync(url, token), token);
+#endif
+        }
+
+        private void CloseSocket()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            LMWS_Close();
+            lastWebState = 0;
+#else
+            if (cts != null)
+            {
+                try { cts.Cancel(); } catch { }
+                cts.Dispose();
+                cts = null;
+            }
+            if (socket != null)
+            {
+                try { socket.Abort(); socket.Dispose(); } catch { }
+                socket = null;
+            }
+#endif
+        }
+
+#if !(UNITY_WEBGL && !UNITY_EDITOR)
+        private async Task RunNativeLoopAsync(string url, CancellationToken token)
+        {
+            var ws = new ClientWebSocket();
+            ws.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
+            socket = ws;
+            try
+            {
+                using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(token))
+                {
+                    connectCts.CancelAfter(TimeSpan.FromSeconds(6));
+                    await ws.ConnectAsync(new Uri(url), connectCts.Token);
+                }
+                connectionEvents.Enqueue(true);
+
+                var buffer = new byte[16384];
+                using var ms = new MemoryStream();
+                while (!token.IsCancellationRequested && ws.State == WebSocketState.Open)
+                {
+                    ms.SetLength(0);
+                    WebSocketReceiveResult result;
+                    do
+                    {
+                        result = await ws.ReceiveAsync(new ArraySegment<byte>(buffer), token);
+                        if (result.MessageType == WebSocketMessageType.Close)
+                            break;
+                        ms.Write(buffer, 0, result.Count);
+                    } while (!result.EndOfMessage);
+
+                    if (result.MessageType == WebSocketMessageType.Close)
+                        break;
+
+                    if (result.MessageType == WebSocketMessageType.Text)
+                    {
+                        incomingText.Enqueue(Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
+                    }
+                    else if (result.MessageType == WebSocketMessageType.Binary)
+                    {
+                        // Keep recent telemetry frames with burst headroom without unbounded latency.
+                        while (incomingBinary.Count >= 24 && incomingBinary.TryDequeue(out _)) { }
+                        incomingBinary.Enqueue(ms.ToArray());
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                if (!token.IsCancellationRequested)
+                    Debug.LogWarning($"[LocalMatchClient] Socket closed: {ex.Message}");
+            }
+            finally
+            {
+                if (socket == ws)
+                    socket = null;
+                try { ws.Dispose(); } catch { }
+                connectionEvents.Enqueue(false);
+            }
+        }
+
+        private async Task SendNativeAsync(byte[] payload, WebSocketMessageType kind)
+        {
+            ClientWebSocket ws = socket;
+            CancellationTokenSource localCts = cts;
+            if (ws == null || localCts == null || ws.State != WebSocketState.Open)
+                return;
+            await sendLock.WaitAsync();
+            try
+            {
+                if (ws.State == WebSocketState.Open && !localCts.IsCancellationRequested)
+                    await ws.SendAsync(new ArraySegment<byte>(payload), kind, true, localCts.Token);
+            }
+            catch
+            {
+                // Receive loop handles disconnect & reconnect.
+            }
+            finally
+            {
+                sendLock.Release();
+            }
+        }
+#endif
+    }
+}

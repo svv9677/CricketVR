@@ -71,13 +71,54 @@ public class NextBallMenu : MonoBehaviour
         // match is catching up on the partners' balls (MatchGate).
         bool want = inst != null && inst.gameState == eGameState.InGame_Ready &&
                     !inst.SettingsOpen && !inst.CalibratingGrip && !OverBreak.Showing && !MatchFlow.Over &&
-                    !MatchGate.Blocking && !NonStrikerView.Blinking;
+                    !MatchGate.Blocking && !NonStrikerView.Blinking &&
+                    !CricketVR.LocalMatch.LocalMatchSession.InningsSwapPending;
         if (want && !shown)
             Show();
         else if (!want && shown)
             Hide();
         if (shown)
+        {
             UpdateBowler(inst.theHUD);
+            UpdateLocalMatchPrompt();
+        }
+    }
+
+    private TMP_Text bowlButtonLabel;
+    private string lastLocalPrompt;
+
+    private void UpdateLocalMatchPrompt()
+    {
+        if (!CricketVR.LocalMatch.LocalMatchSession.Active)
+            return;
+        if (bowlButtonLabel == null && bowlerLabel != null && bowlerLabel.transform.parent != null)
+        {
+            foreach (Transform child in bowlerLabel.transform.parent)
+                if (child.name.StartsWith("Bowl"))
+                    bowlButtonLabel = child.GetComponentInChildren<TMP_Text>(true);
+        }
+        if (bowlButtonLabel == null)
+            return;
+        string prompt;
+        if (CricketVR.LocalMatch.LocalMatchSession.AiBowling)
+        {
+            prompt = "Next ball  <size=75%>(A)</size>";
+        }
+        else
+        {
+            bool batterReady = CricketVR.LocalMatch.LocalMatchSession.BatterReadyForBall;
+            bool bowlerLocked = CricketVR.LocalMatch.LocalMatchSession.BowlerLockedBall;
+            prompt = batterReady
+                ? "<color=#22C55E>Ready — waiting for bowler...</color>"
+                : bowlerLocked
+                    ? "<color=#F59E0B>Bowler ready — Press (A)</color>"
+                    : "Ready for ball  <size=75%>(A)</size>";
+        }
+        if (prompt != lastLocalPrompt)
+        {
+            lastLocalPrompt = prompt;
+            bowlButtonLabel.text = prompt;
+        }
     }
 
     /// Only when the bowler or the over changes: no string building per frame. Before the first
@@ -110,7 +151,7 @@ public class NextBallMenu : MonoBehaviour
     private void ApplyMode()
     {
         if (changeBowler != null)
-            changeBowler.SetActive(ModeMenus.CanChangeBowler(ModeMenus.Current));
+            changeBowler.SetActive(ModeMenus.CanChangeBowler(ModeMenus.Current) && !CricketVR.LocalMatch.LocalMatchSession.Active);
         // A Test: Declare beside it (MatchFlow.Declare). The button is in the prefab, hidden otherwise.
         if (declare != null)
             declare.SetActive(MatchFlow.CanDeclare);

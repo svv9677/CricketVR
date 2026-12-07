@@ -1,0 +1,161 @@
+using UnityEngine;
+
+namespace CricketVR.LocalMatch
+{
+    /// <summary>
+    /// Session-wide state for a Local Pass-and-Play match (VR Batter vs WebGL Laptop Bowler),
+    /// surviving scene transitions between Splash and CricketVR just like CareerMatchSession.
+    /// </summary>
+    public static class LocalMatchSession
+    {
+        public const string RelayUrlPref = "CricketVR_LocalRelayUrl";
+        public const string DefaultRelayUrl = "wss://cricketvr-local-match.cricketvr-cloudflare.workers.dev";
+
+        public static bool Active { get; private set; }
+        public static bool IsWebClient { get; private set; }
+        public static string RoomCode { get; private set; }
+        public static LocalMatchConfig Config { get; private set; }
+        public static LocalMatchStateMachine Machine { get; private set; }
+        public static LocalFieldUpdate PendingField { get; set; }
+        public static LocalDeliveryCommand PendingDelivery { get; set; }
+        public static bool BatterReadyForBall { get; set; }
+        public static bool BowlerLockedBall { get; set; }
+        public static bool RoundTheWicketNext { get; set; }
+        public static bool AiBowling { get; set; }
+        public static bool InningsSwapPending => Active && Machine != null &&
+            ((eLocalPhase)Machine.State.phase == eLocalPhase.InningsBreak ||
+             (eLocalPhase)Machine.State.phase == eLocalPhase.SuperOverBreak ||
+             (eLocalPhase)Machine.State.phase == eLocalPhase.MatchOver);
+
+        /// <summary>True when Main.StartNextBall should not fire directly on A press (handled by LocalMatchVRBridge).</summary>
+        public static bool InterceptStartBall => Active && !IsWebClient;
+
+        public static string RelayUrl
+        {
+            get
+            {
+                try
+                {
+                    string overridePath = System.IO.Path.Combine(Application.persistentDataPath, "relay_url.txt");
+                    if (System.IO.File.Exists(overridePath))
+                    {
+                        string fileUrl = System.IO.File.ReadAllText(overridePath).Trim();
+                        if (!string.IsNullOrWhiteSpace(fileUrl))
+                            return fileUrl;
+                    }
+                }
+                catch { }
+
+                string saved = PlayerPrefs.GetString(RelayUrlPref, DefaultRelayUrl);
+                if (string.IsNullOrWhiteSpace(saved) || saved == "ws://localhost:8080" || saved == "ws://10.6.50.68:9090" || saved.Contains(".trycloudflare.com"))
+                    return DefaultRelayUrl;
+                return saved;
+            }
+            set
+            {
+                string trimmed = string.IsNullOrWhiteSpace(value) ? DefaultRelayUrl : value.Trim();
+                PlayerPrefs.SetString(RelayUrlPref, trimmed);
+                PlayerPrefs.Save();
+            }
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Clear();
+
+        public static void StartVRSession(string roomCode, LocalMatchConfig config, LocalMatchState restoredState = null, LocalFieldUpdate lastField = null)
+        {
+            Active = true;
+            IsWebClient = false;
+            RoomCode = roomCode;
+            Config = config ?? new LocalMatchConfig();
+            Machine = new LocalMatchStateMachine(Config);
+            if (restoredState != null && restoredState.totalOvers > 0)
+            {
+                CopyState(restoredState, Machine.State);
+            }
+            PendingField = lastField;
+            PendingDelivery = null;
+            BatterReadyForBall = false;
+            BowlerLockedBall = false;
+            RoundTheWicketNext = false;
+            AiBowling = restoredState != null && restoredState.aiBowling;
+            ApplyConfigToGame();
+        }
+
+        public static void StartWebSession(string roomCode, LocalMatchConfig config)
+        {
+            Active = true;
+            IsWebClient = true;
+            RoomCode = roomCode;
+            Config = config ?? new LocalMatchConfig();
+            Machine = new LocalMatchStateMachine(Config);
+            PendingField = null;
+            PendingDelivery = null;
+            BatterReadyForBall = false;
+            BowlerLockedBall = false;
+            RoundTheWicketNext = false;
+            AiBowling = false;
+        }
+
+        /// <summary>Applies match config into CricketVR's global settings before loading CricketVR.unity.</summary>
+        public static void ApplyConfigToGame()
+        {
+            if (Config == null)
+                return;
+            int overs = Machine != null && Machine.State != null && Machine.State.totalOvers > 0
+                ? Machine.State.totalOvers
+                : Mathf.Max(1, Config.overs);
+
+            GameSettings.Overs = overs;
+            GameSettings.Difficulty = (eDifficulty)Mathf.Clamp(Config.batShield, (int)eDifficulty.Easy, (int)eDifficulty.Hard);
+            MatchSetup.Type = eMatchType.SetTotal;
+            MatchSetup.Venue = (eVenue)Config.venue;
+            MatchSetup.Pitch = (ePitch)Config.pitch;
+            MatchSetup.Crowd = (eCrowd)Config.crowd;
+            MatchSetup.TimeOfDay = (eTimeOfDay)Config.timeOfDay;
+            MatchFormat.Current = eMatchFormat.Five; // Never Test in local pass-and-play
+            MatchFlow.KeepHistory = false;
+            MatchFlow.YourName = Machine != null ? Machine.State.battingPlayer : Config.FirstBatter;
+            MatchFlow.OpponentName = Machine != null ? Machine.State.bowlingPlayer : Config.FirstBowler;
+        }
+
+        /// <summary>Notifies the relay room that we left, disconnects the client, and clears all Local Match state.</summary>
+        public static void LeaveAndClear()
+        {
+            LocalMatchClient client = LocalMatchClient.Instance;
+            if (client != null)
+            {
+                if (client.IsConnected && Active)
+                    client.Send(new LocalWireMessage { type = "leave_room" });
+                client.Disconnect();
+            }
+            Clear();
+        }
+
+        public static void Clear()
+        {
+            Active = false;
+            IsWebClient = false;
+            RoomCode = null;
+            Config = null;
+            Machine = null;
+            PendingField = null;
+            PendingDelivery = null;
+            BatterReadyForBall = false;
+            BowlerLockedBall = false;
+            RoundTheWicketNext = false;
+            AiBowling = false;
+            BowlingAttack.LocalDeliveryOverride = null;
+            NoBalls.ForceNext = false;
+            FieldCaptain.Suspended = false;
+            MatchFlow.ClearOverrides();
+        }
+
+        public static void CopyState(LocalMatchState src, LocalMatchState dst)
+        {
+            if (src == null || dst == null) return;
+            string json = JsonUtility.ToJson(src);
+            JsonUtility.FromJsonOverwrite(json, dst);
+        }
+    }
+}

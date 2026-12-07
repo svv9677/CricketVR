@@ -23,6 +23,8 @@ public class FielderLook : MonoBehaviour
 
     [SerializeField, Tooltip("The fielders' model drawn in place of this body: a sibling at the same parent's origin, saved in Main.prefab.")]
     private Transform look;
+    /// The visible copy posed every LateUpdate (used by LocalMatchVRBridge and LocalMatchSceneBuilder).
+    public Transform Look => look;
     [SerializeField, Tooltip("This body's own meshes, switched off in Main.prefab (back on outside the match scene).")]
     private SkinnedMeshRenderer[] bodySkins;
 

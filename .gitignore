@@ -57,3 +57,14 @@ Thumbs.db
 ehthumbs.db
 /.utmp
 .superpowers/
+
+# Local scratch and generated output (nothing in the project references these)
+/Captures/
+/Assets/Screenshots/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+/Assets/hellowhat.unity
+/Assets/hellowhat.unity.meta
+/Tools/mocap/handanim/*_before_*.blend
+*.blend1
+*.slnx

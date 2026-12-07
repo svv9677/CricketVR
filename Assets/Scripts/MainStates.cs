@@ -39,7 +39,9 @@ public partial class Main
             {
                 // Get current bowler from Score keeper
                 // Will he overstep? Is it a free hit? (NoBalls)
-                NoBalls.NewDelivery(() => UnityEngine.Random.value);
+                // In Local Match manual bowling, red-zone timing controls oversteps via NoBalls.ForceNext.
+                // When AI Bowling is toggled ON, restore normal Quick Play / Career AI no-ball logic.
+                NoBalls.NewDelivery(() => (CricketVR.LocalMatch.LocalMatchSession.Active && !CricketVR.LocalMatch.LocalMatchSession.AiBowling) ? 1f : UnityEngine.Random.value);
                 // The bowler's over plan: his stock ball or one of his variations (BowlingAttack).
                 currentBowlingConfig = BowlingAttack.Next(theHUD, bowlingProfileManager);
                 // Each ball starts from the normal gap; a boundary or a keeper's miss sets its own.
@@ -191,6 +193,12 @@ public partial class Main
         // the match is over (MatchFlow). Nor while a career match is catching up (MatchGate).
         if (gameState != eGameState.InGame_Ready || OverBreak.Blocking || MatchFlow.Over || MatchGate.Blocking)
             return;
+        if (CricketVR.LocalMatch.LocalMatchSession.InterceptStartBall &&
+            !CricketVR.LocalMatch.LocalMatchVRBridge.AllowStartBallNow)
+        {
+            CricketVR.LocalMatch.LocalMatchVRBridge.OnBatterPressedReady();
+            return;
+        }
         currentFielderName = "";
         Extras.Clear();
 

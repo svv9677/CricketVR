@@ -1,3 +1,4 @@
+#if !UNITY_WEBGL
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
@@ -165,3 +166,4 @@ public static class DisplayRate
         return found;
     }
 }
+#endif

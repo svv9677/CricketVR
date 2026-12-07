@@ -361,6 +361,17 @@ public partial class HUD : MonoBehaviour
         UpdateUI();
     }
 
+    /// Bring on a specific bowler by index (used by Local Pass-and-Play from the laptop bowler).
+    public void SelectBowlerByIndex(int index)
+    {
+        if (Bowlers == null || Bowlers.Count == 0)
+            return;
+        index = Mathf.Clamp(index, 0, Bowlers.Count - 1);
+        NextBowlerIndex = index;
+        SetBowler(index);
+        UpdateUI();
+    }
+
     /// Bring on the first bowler of this type (the settings panel's bowler selector). The usual
     /// rotation carries on from them at the end of the over.
     public void SelectBowlerOfType(eSwingType type)

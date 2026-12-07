@@ -27,6 +27,7 @@ public static class BowlingAttack
     {
         plan = null; planBowler = null; planOver = -1; lastWasBoundary = false;
         ForceShape = null;
+        LocalDeliveryOverride = null;
         overBowlers.Clear();
         if (subscribed) HUD.BallScored -= OnBallScored;
         subscribed = false;
@@ -50,9 +51,13 @@ public static class BowlingAttack
     public static eDelivery? ForceDelivery;
     /// The career's drills: the length band and line window for the next ball, once (DeliveryShape).
     public static DeliveryShape? ForceShape;
+    /// Local pass-and-play (VR Batter vs WebGL Bowler): returns the exact human-bowled delivery.
+    public static System.Func<HUD, BowlingProfileManager, BowlingParams> LocalDeliveryOverride;
 
     public static BowlingParams Next(HUD hud, BowlingProfileManager profiles)
     {
+        if (LocalDeliveryOverride != null)
+            return LocalDeliveryOverride(hud, profiles);
         DeliveryShape? shape = ForceShape;
         ForceShape = null;
         if (ForceDelivery.HasValue)
@@ -177,6 +182,34 @@ public static class BowlingAttack
         // The mystery spinner's pace is part of the mystery.
         if (kind == eBowlerKind.Mystery)
             p.speedX *= Random.Range(0.85f, 1.18f);
+        return p;
+    }
+
+    /// <summary>
+    /// Builds a human-directed delivery for Local Pass-and-Play, reusing the authentic physics
+    /// family and variation modifiers from MakeDelivery while applying exact pitch spot, line, and pace.
+    /// </summary>
+    public static BowlingParams MakeLocalDelivery(eBowlerKind kind, eDelivery d, float pitchX, float lineZ, float speedNorm, BowlingProfileManager profiles)
+    {
+        BowlingParams p = MakeDelivery(kind, d, profiles);
+        Vector2 range = SpeedRange(kind);
+        float chosenSpeed = Mathf.Lerp(range.x, range.y, Mathf.Clamp01(speedNorm));
+        // Preserve each variation's relative pace shift (e.g. slower ball, slider, flighted).
+        float baseMid = 0.5f * (range.x + range.y);
+        float variationFactor = baseMid > 0.01f ? Mathf.Clamp(p.speedX / baseMid, 0.65f, 1.25f) : 1f;
+        p.speedX = chosenSpeed * variationFactor;
+
+        float fullest = BallDelivery.BatsmanStumpsX - BallDelivery.PoppingCreaseDistance;
+        p.length = Mathf.Clamp(pitchX, BallDelivery.MinPitchX, fullest);
+        p.speedZ = Mathf.Clamp(lineZ, -1.6f, 1.8f);
+        p.overHead = false;
+
+        float dist = BallDelivery.BatsmanStumpsX - p.length;
+        p.lengthBand = dist < 2.2f ? eLengthBand.Yorker
+                     : dist < 5.0f ? eLengthBand.Full
+                     : dist < 7.8f ? eLengthBand.GoodLength
+                     : dist < 10.0f ? eLengthBand.BackOfALength
+                     : eLengthBand.Short;
         return p;
     }
 

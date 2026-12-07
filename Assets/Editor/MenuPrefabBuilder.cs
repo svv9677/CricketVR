@@ -79,6 +79,7 @@ public static class MenuPrefabBuilder
         MenuScreen[] more =
         {
             QuickPlayMenuBuilder.Build(panel.transform),
+            LocalMatchMenuBuilder.Build(panel.transform),
             BuildMatchSetup(panel.transform), BuildCustomise(panel.transform),
             CareerMenuBuilder.BuildSlots(panel.transform), CareerMenuBuilder.BuildCreatePlayer(panel.transform),
             CareerMenuBuilder.BuildCreateLook(panel.transform), CareerMenuBuilder2.BuildHub(panel.transform),
@@ -167,6 +168,7 @@ public static class MenuPrefabBuilder
         play.colors = UIStyle.MenuColors(true);
         Transform pair = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
         UIControls.ActionButton(pair, "Career", extras.OnCareer, false);
+        UIControls.ActionButton(pair, "Local Match", extras.OnLocalMatch, false);
         UIControls.ActionButton(pair, "Settings", screen.OnSettings, false);
         UIControls.Divider(column);
         TextMeshProUGUI last = WorldPanelBuilder.Line(column, "No matches played yet", UIStyle.LabelSize, FontStyles.Bold,

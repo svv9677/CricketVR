@@ -1,0 +1,918 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace CricketVR.LocalMatch
+{
+    /// <summary>
+    /// Root controller for LocalBowlerWeb.unity (the laptop Unity WebGL companion app).
+    /// Orchestrates room creation, match setup, live bowling/fielding dashboard, adaptive
+    /// full-screen BroadcastCamera transitions, innings role swaps, Super Over, and rematches.
+    /// </summary>
+    public sealed class WebMatchApp : MonoBehaviour
+    {
+        private static readonly int[] OverOptions = { 2, 5, 10, 20, 50 };
+        private static readonly int[] WicketOptions = { 3, 5, 10 };
+
+        [Header("Core References")]
+        [SerializeField] private WebLiveStage liveStage;
+        [SerializeField] private WebPitchMap pitchMap;
+        [SerializeField] private WebTimingMeter timingMeter;
+        [SerializeField] private WebFieldRadar fieldRadar;
+        [SerializeField] private TeamSheet teamSheet;
+
+        [Header("Screen Panels")]
+        [SerializeField] private GameObject setupPanel;
+        [SerializeField] private GameObject lobbyPanel;
+        [SerializeField] private GameObject topBar;
+        [SerializeField] private GameObject controlSidebar;
+        [SerializeField] private GameObject fieldRadarPanel;
+        [SerializeField] private GameObject ballResultBanner;
+        [SerializeField] private GameObject swapOverlay;
+        [SerializeField] private GameObject matchOverOverlay;
+
+        [Header("Setup Controls")]
+        [SerializeField] private TMP_InputField player1Input;
+        [SerializeField] private TMP_InputField player2Input;
+        [SerializeField] private TMP_InputField relayUrlInput;
+        [SerializeField] private TextMeshProUGUI batFirstLabel;
+        [SerializeField] private TextMeshProUGUI oversLabel;
+        [SerializeField] private TextMeshProUGUI wicketsLabel;
+        [SerializeField] private TextMeshProUGUI venueLabel;
+        [SerializeField] private TextMeshProUGUI pitchLabel;
+        [SerializeField] private TextMeshProUGUI crowdLabel;
+        [SerializeField] private TextMeshProUGUI timeLabel;
+        [SerializeField] private TextMeshProUGUI shieldLabel;
+        [SerializeField] private TextMeshProUGUI timingDiffLabel;
+        [SerializeField] private TextMeshProUGUI setupStatusLabel;
+
+        [Header("Lobby UI")]
+        [SerializeField] private TextMeshProUGUI lobbyCodeLabel;
+        [SerializeField] private TextMeshProUGUI lobbyPeerLabel;
+        [SerializeField] private TextMeshProUGUI lobbySummaryLabel;
+        [SerializeField] private Button lobbyStartButton;
+
+        [Header("Live Top Bar & Result")]
+        [SerializeField] private TextMeshProUGUI scoreLabel;
+        [SerializeField] private TextMeshProUGUI statusLineLabel;
+        [SerializeField] private TextMeshProUGUI roomPillLabel;
+        [SerializeField] private Button aiBowlingButton;
+        [SerializeField] private TextMeshProUGUI aiBowlingButtonLabel;
+        [SerializeField] private TextMeshProUGUI resultBannerText;
+        [SerializeField] private Button replayButton;
+
+        [Header("Bowling Controls")]
+        [SerializeField] private Button[] bowlerButtons = new Button[8];
+        [SerializeField] private TextMeshProUGUI[] bowlerButtonLabels = new TextMeshProUGUI[8];
+        [SerializeField] private TextMeshProUGUI activeBowlerLabel;
+        [SerializeField] private TextMeshProUGUI roundWicketLabel;
+        [SerializeField] private Slider paceSlider;
+        [SerializeField] private TextMeshProUGUI paceLabel;
+        [SerializeField] private Button[] deliveryButtons = new Button[6];
+        [SerializeField] private TextMeshProUGUI[] deliveryButtonLabels = new TextMeshProUGUI[6];
+        [SerializeField] private TextMeshProUGUI specialsLeftLabel;
+        [SerializeField] private Button bowlButton;
+        [SerializeField] private TextMeshProUGUI bowlButtonLabel;
+        [SerializeField] private TextMeshProUGUI readyHintLabel;
+
+        [Header("Swap & Match Over UI")]
+        [SerializeField] private TextMeshProUGUI swapHeading;
+        [SerializeField] private TextMeshProUGUI swapBody;
+        [SerializeField] private Button swapReadyButton;
+        [SerializeField] private TextMeshProUGUI swapReadyLabel;
+        [SerializeField] private Button superOverAcceptButton;
+        [SerializeField] private Button superOverDeclineButton;
+        [SerializeField] private TextMeshProUGUI matchOverHeading;
+        [SerializeField] private TextMeshProUGUI matchOverBody;
+
+        private readonly LocalMatchConfig config = new LocalMatchConfig();
+        private readonly SpecialBallTracker specialTracker = new SpecialBallTracker();
+        private LocalMatchClient client;
+        private LocalMatchState matchState = new LocalMatchState();
+
+        private int overOptIdx = 1;         // 5 overs
+        private int wicketOptIdx = 1;       // 5 wickets
+        private int selectedBowlerIdx;
+        private bool roundTheWicket;
+        private eDelivery selectedDelivery = eDelivery.Stock;
+        private int deliverySeq;
+        private bool peerConnected;
+        private bool ballLocked;
+        private bool ballInProgress;
+        private bool batterReady;
+        private bool needBowlerPickForNewOver;
+        private bool aiBowling;
+        private string roomCode = "";
+
+        private void Awake()
+        {
+            // Per Unity Web optimization guidance, let browser requestAnimationFrame drive frame rate.
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Application.targetFrameRate = -1;
+#endif
+            if (teamSheet == null)
+                teamSheet = Resources.Load<TeamSheet>("Data/QuickPlayTeams");
+        }
+
+        private void Start()
+        {
+            if (relayUrlInput != null)
+                relayUrlInput.text = DetectDefaultRelayUrl();
+            if (player1Input != null && string.IsNullOrEmpty(player1Input.text))
+                player1Input.text = config.player1;
+            if (player2Input != null && string.IsNullOrEmpty(player2Input.text))
+                player2Input.text = config.player2;
+
+            if (timingMeter != null)
+                timingMeter.Locked += OnTimingLocked;
+            if (fieldRadar != null)
+                fieldRadar.FieldChanged += OnRadarFieldChanged;
+
+            ShowOnlyScreen(setupPanel);
+            RefreshSetupLabels();
+            RefreshBowlerButtons();
+            RefreshDeliveryButtons();
+        }
+
+        private void OnDestroy()
+        {
+            if (timingMeter != null)
+                timingMeter.Locked -= OnTimingLocked;
+            if (fieldRadar != null)
+                fieldRadar.FieldChanged -= OnRadarFieldChanged;
+            DetachClient();
+        }
+
+        private void Update()
+        {
+            // Spacebar shortcut for starting/locking the timing bar on laptop (manual bowling only).
+            if (!aiBowling && controlSidebar != null && controlSidebar.activeInHierarchy && !ballInProgress && !ballLocked)
+            {
+                if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                    OnBowlButtonClicked();
+            }
+        }
+
+        private static string DetectDefaultRelayUrl()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            string abs = Application.absoluteURL;
+            if (!string.IsNullOrEmpty(abs) && (abs.StartsWith("http://") || abs.StartsWith("https://")))
+            {
+                try
+                {
+                    var uri = new Uri(abs);
+                    string scheme = uri.Scheme == "https" ? "wss" : "ws";
+                    string portPart = uri.IsDefaultPort ? "" : $":{uri.Port}";
+                    return $"{scheme}://{uri.Host}{portPart}";
+                }
+                catch { }
+            }
+#endif
+            return LocalMatchSession.RelayUrl;
+        }
+
+        // ---- Setup Controls (wired by LocalMatchSceneBuilder) --------------------------------------
+
+        public void OnToggleBatFirst() { config.player1BatsFirst = !config.player1BatsFirst; RefreshSetupLabels(); }
+        public void OnCycleOvers() { overOptIdx = (overOptIdx + 1) % OverOptions.Length; config.overs = OverOptions[overOptIdx]; RefreshSetupLabels(); }
+        public void OnCycleWickets() { wicketOptIdx = (wicketOptIdx + 1) % WicketOptions.Length; config.wickets = WicketOptions[wicketOptIdx]; RefreshSetupLabels(); }
+        public void OnCycleVenue() { config.venue = config.venue == (int)eVenue.Stadium ? (int)eVenue.ClubGround : (int)eVenue.Stadium; RefreshSetupLabels(); }
+        public void OnCyclePitch() { config.pitch = (config.pitch + 1) % 3; RefreshSetupLabels(); }
+        public void OnCycleCrowd() { config.crowd = (config.crowd + 1) % 3; RefreshSetupLabels(); }
+        public void OnCycleTimeOfDay() { config.timeOfDay = (config.timeOfDay + 1) % 3; RefreshSetupLabels(); }
+        public void OnCycleShield() { config.batShield = config.batShield >= (int)eDifficulty.Hard ? (int)eDifficulty.Easy : config.batShield + 1; RefreshSetupLabels(); }
+        public void OnCycleTimingDiff() { config.timingDifficulty = (config.timingDifficulty + 1) % 3; RefreshSetupLabels(); }
+
+        public void OnCreateRoom()
+        {
+            if (player1Input != null && !string.IsNullOrWhiteSpace(player1Input.text))
+                config.player1 = player1Input.text.Trim();
+            if (player2Input != null && !string.IsNullOrWhiteSpace(player2Input.text))
+                config.player2 = player2Input.text.Trim();
+
+            string url = relayUrlInput != null && !string.IsNullOrWhiteSpace(relayUrlInput.text)
+                ? relayUrlInput.text.Trim()
+                : LocalMatchSession.DefaultRelayUrl;
+            LocalMatchSession.RelayUrl = url;
+
+            if (setupStatusLabel != null)
+                setupStatusLabel.text = $"Connecting to {url}...";
+
+            AttachClient();
+            client.Connect(url);
+        }
+
+        public void OnEnterDashboardFromLobby()
+        {
+            EnterLiveDashboard();
+        }
+
+        // ---- Live Bowling & Field Actions ----------------------------------------------------------
+
+        public void OnSelectBowler(int index)
+        {
+            if (ballInProgress || ballLocked)
+                return;
+            int count = BowlerCount();
+            if (index < 0 || index >= count)
+                return;
+            bool isSO = matchState != null && matchState.inningsNumber >= 3;
+            bool midOver = matchState != null && matchState.balls > 0 && !needBowlerPickForNewOver;
+            if (midOver)
+                return;
+            if (!LocalBowlerRules.CanSelect(index, matchState.lastOverBowlerIndex, matchState.bowlerOversUsed, count, matchState.totalOvers, isSO))
+                return;
+
+            selectedBowlerIdx = index;
+            needBowlerPickForNewOver = false;
+            eBowlerKind kind = ActiveBowlerKind();
+            selectedDelivery = SpecialBallTracker.BaseDelivery(kind);
+
+            client?.Send(new LocalWireMessage
+            {
+                type = "bowler_selected",
+                bowlerIndex = selectedBowlerIdx,
+                roundTheWicket = roundTheWicket,
+            });
+
+            if (fieldRadar != null)
+            {
+                fieldRadar.SetGroundContext(matchState.overs, matchState.totalOvers,
+                    (eBattingStyle)matchState.battingHand, BowlerRepertoire.BaseType(kind));
+            }
+            RefreshBowlerButtons();
+            RefreshDeliveryButtons();
+            RefreshPaceLabel();
+        }
+
+        public void OnToggleRoundTheWicket()
+        {
+            if (ballInProgress || ballLocked) return;
+            roundTheWicket = !roundTheWicket;
+            client?.Send(new LocalWireMessage
+            {
+                type = "bowler_selected",
+                bowlerIndex = selectedBowlerIdx,
+                roundTheWicket = roundTheWicket,
+            });
+            RefreshBowlerButtons();
+        }
+
+        public void OnPaceSliderChanged(float _) => RefreshPaceLabel();
+
+        public void OnSelectDeliverySlot(int slot)
+        {
+            if (ballInProgress || ballLocked) return;
+            eBowlerKind kind = ActiveBowlerKind();
+            eDelivery[] list = SpecialBallTracker.AvailableDeliveries(kind);
+            if (slot < 0 || slot >= list.Length) return;
+            eDelivery d = list[slot];
+            if (!specialTracker.CanBowl(kind, d)) return;
+            selectedDelivery = d;
+            RefreshDeliveryButtons();
+        }
+
+        public void OnToggleFieldRadar()
+        {
+            if (fieldRadarPanel != null)
+                fieldRadarPanel.SetActive(!fieldRadarPanel.activeSelf);
+        }
+
+        public void OnToggleAiBowling()
+        {
+            aiBowling = !aiBowling;
+            if (matchState != null)
+                matchState.aiBowling = aiBowling;
+
+            client?.Send(new LocalWireMessage
+            {
+                type = "ai_bowling",
+                aiBowling = aiBowling,
+            });
+
+            if (aiBowling)
+            {
+                timingMeter?.ResetMeter();
+                ballLocked = false;
+                SetControlsVisible(false);
+            }
+            else
+            {
+                int count = BowlerCount();
+                if (matchState != null && count > 0)
+                    selectedBowlerIdx = Mathf.Clamp(matchState.currentBowlerIndex, 0, count - 1);
+                needBowlerPickForNewOver = false;
+                if (matchState != null && (eLocalPhase)matchState.phase == eLocalPhase.Live && !ballInProgress)
+                    SetControlsVisible(true);
+            }
+
+            RefreshAiBowlingButton();
+            RefreshAllLiveUI();
+        }
+
+        public void OnFieldPreset(int presetIndex)
+        {
+            if (fieldRadar != null)
+                fieldRadar.ApplyPresetIndex(presetIndex);
+        }
+
+        public void OnBowlButtonClicked()
+        {
+            if (ballInProgress || ballLocked)
+                return;
+            if (fieldRadar != null && !fieldRadar.IsValid)
+            {
+                if (readyHintLabel != null)
+                    readyHintLabel.text = "<color=#EF4444>Fix illegal field before bowling!</color>";
+                return;
+            }
+            if (needBowlerPickForNewOver)
+            {
+                if (readyHintLabel != null)
+                    readyHintLabel.text = "<color=#F59E0B>Pick a new bowler for this over first.</color>";
+                return;
+            }
+
+            if (timingMeter != null)
+            {
+                if (!timingMeter.IsRunning)
+                {
+                    liveStage?.StopReplay();
+                    timingMeter.Begin();
+                    if (bowlButtonLabel != null)
+                        bowlButtonLabel.text = "LOCK TIMING! (Space)";
+                }
+                else
+                {
+                    timingMeter.LockNow();
+                }
+            }
+            else
+            {
+                OnTimingLocked(new TimingMeter.Outcome { grade = eTimingGrade.Green });
+            }
+        }
+
+        public void OnWatchReplayClicked()
+        {
+            if (liveStage == null || !liveStage.HasReplay)
+                return;
+            if (liveStage.IsPlayingReplay)
+                liveStage.StopReplay();
+            else
+                liveStage.StartReplay();
+        }
+
+        // ---- Innings Swap, Super Over & Rematch Actions --------------------------------------------
+
+        public void OnSwapReadyClicked()
+        {
+            if (swapReadyLabel != null) swapReadyLabel.text = "Waiting for VR batter...";
+            if (swapReadyButton != null) swapReadyButton.interactable = false;
+            client?.Send(new LocalWireMessage
+            {
+                type = "innings_ready",
+                role = "web",
+                ready = true,
+            });
+        }
+
+        public void OnSuperOverChoice(bool accept)
+        {
+            client?.Send(new LocalWireMessage
+            {
+                type = "super_over_choice",
+                ready = accept,
+            });
+        }
+
+        public void OnRematchClicked(bool swapSides)
+        {
+            client?.Send(new LocalWireMessage
+            {
+                type = "rematch",
+                swapSides = swapSides,
+            });
+        }
+
+        // ---- Callbacks from Timing Meter, Radar & Relay --------------------------------------------
+
+        private void OnTimingLocked(TimingMeter.Outcome outcome)
+        {
+            ballLocked = true;
+            deliverySeq++;
+
+            var cmd = new LocalDeliveryCommand
+            {
+                seq = deliverySeq,
+                bowlerIndex = selectedBowlerIdx,
+                delivery = (int)selectedDelivery,
+                pitchX = pitchMap != null ? pitchMap.TargetPitchX : 3.8f,
+                lineZ = pitchMap != null ? pitchMap.TargetLineZ : 0.2f,
+                speedNorm = paceSlider != null ? paceSlider.value : 0.65f,
+                roundTheWicket = roundTheWicket,
+                timingGrade = (int)outcome.grade,
+                timingError = outcome.error,
+                scatterPitch = outcome.scatterPitch,
+                scatterLine = outcome.scatterLine,
+                isNoBall = outcome.isNoBall,
+            };
+
+            client?.Send(new LocalWireMessage
+            {
+                type = "delivery_locked",
+                delivery = cmd,
+            });
+
+            if (bowlButton != null) bowlButton.interactable = false;
+            if (bowlButtonLabel != null) bowlButtonLabel.text = "Delivery Locked";
+            RefreshReadyHint();
+        }
+
+        private void OnRadarFieldChanged(LocalFieldUpdate update, Vector3[] worldPositions)
+        {
+            liveStage?.PreviewFieldPositions(worldPositions);
+            client?.Send(new LocalWireMessage
+            {
+                type = "field_update",
+                field = update,
+            });
+        }
+
+        private void AttachClient()
+        {
+            DetachClient();
+            client = LocalMatchClient.Ensure();
+            client.Connected += OnConnected;
+            client.Disconnected += OnDisconnected;
+            client.MessageReceived += OnMessage;
+            client.BinaryReceived += OnBinaryTelemetry;
+        }
+
+        private void DetachClient()
+        {
+            if (client == null) return;
+            client.Connected -= OnConnected;
+            client.Disconnected -= OnDisconnected;
+            client.MessageReceived -= OnMessage;
+            client.BinaryReceived -= OnBinaryTelemetry;
+        }
+
+        private void OnConnected()
+        {
+            if (string.IsNullOrEmpty(roomCode))
+            {
+                client.Send(new LocalWireMessage { type = "create_room", config = config });
+            }
+            else
+            {
+                client.Send(new LocalWireMessage { type = "join_room", code = roomCode, role = "web" });
+            }
+        }
+
+        private void OnDisconnected()
+        {
+            if (setupPanel != null && setupPanel.activeSelf && setupStatusLabel != null)
+                setupStatusLabel.text = "<color=#EF4444>Disconnected — retrying...</color>";
+        }
+
+        private void OnBinaryTelemetry(byte[] data, int length)
+        {
+            liveStage?.OnTelemetryPacket(data, length, client != null ? client.LastBinaryAgeSeconds : 0f);
+        }
+
+        private void OnMessage(LocalWireMessage msg)
+        {
+            switch (msg.type)
+            {
+                case "room_created":
+                    roomCode = msg.code;
+                    peerConnected = msg.vrConnected;
+                    LocalMatchSession.StartWebSession(roomCode, config);
+                    matchState = LocalMatchSession.Machine.State;
+                    ShowLobby();
+                    break;
+
+                case "peer_status":
+                    if (msg.role == "vr")
+                    {
+                        peerConnected = msg.connected;
+                        if (peerConnected && aiBowling)
+                            client?.Send(new LocalWireMessage { type = "ai_bowling", aiBowling = true });
+                        RefreshLobby();
+                        RefreshReadyHint();
+                    }
+                    break;
+
+                case "batter_ready":
+                    batterReady = msg.ready;
+                    if (matchState != null)
+                        matchState.battingHand = msg.battingHand;
+                    pitchMap?.SetBattingHand((eBattingStyle)msg.battingHand == eBattingStyle.LeftHanded);
+                    fieldRadar?.SetGroundContext(matchState.overs, matchState.totalOvers,
+                        (eBattingStyle)msg.battingHand, BowlerRepertoire.BaseType(ActiveBowlerKind()));
+                    RefreshReadyHint();
+                    break;
+
+                case "ball_started":
+                    ballInProgress = true;
+                    ballLocked = false;
+                    batterReady = false;
+                    if (ballResultBanner != null) ballResultBanner.SetActive(false);
+                    // Minimize tactical UI so the live BroadcastCamera fills the screen!
+                    SetControlsVisible(false);
+                    liveStage?.BeginLiveBall();
+                    break;
+
+                case "ball_result":
+                    ballInProgress = false;
+                    ballLocked = false;
+                    batterReady = false;
+                    liveStage?.EndLiveBall();
+                    if (msg.ballResult != null)
+                    {
+                        if (msg.ballResult.state != null)
+                            ApplyMatchState(msg.ballResult.state);
+                        pitchMap?.ShowLastBall(msg.ballResult.pitchX, msg.ballResult.lineZ);
+                        ShowBallResultBanner(msg.ballResult);
+                        if (msg.ballResult.overComplete)
+                        {
+                            needBowlerPickForNewOver = !aiBowling;
+                            if (aiBowling && BowlerCount() > 0)
+                                selectedBowlerIdx = Mathf.Clamp(matchState.currentBowlerIndex, 0, BowlerCount() - 1);
+                            else
+                                AutoSelectEligibleBowlerIfOnlyOne();
+                        }
+                    }
+                    timingMeter?.ResetMeter();
+                    if ((eLocalPhase)matchState.phase == eLocalPhase.Live)
+                    {
+                        SetControlsVisible(!aiBowling);
+                        RefreshAllLiveUI();
+                    }
+                    break;
+
+                case "match_state":
+                    if (msg.state != null)
+                    {
+                        ApplyMatchState(msg.state);
+                        if (lobbyPanel != null && lobbyPanel.activeSelf && (eLocalPhase)matchState.phase == eLocalPhase.Live)
+                            EnterLiveDashboard();
+                    }
+                    break;
+            }
+        }
+
+        private void ApplyMatchState(LocalMatchState incoming)
+        {
+            matchState = incoming;
+            if (topBar == null || !topBar.activeSelf)
+                aiBowling = incoming.aiBowling;
+            if (aiBowling && BowlerCount() > 0)
+                selectedBowlerIdx = Mathf.Clamp(incoming.currentBowlerIndex, 0, BowlerCount() - 1);
+            specialTracker.SetUsed(matchState.specialBallsUsedThisOver);
+            pitchMap?.SetBattingHand((eBattingStyle)matchState.battingHand == eBattingStyle.LeftHanded);
+            fieldRadar?.SetGroundContext(matchState.overs, matchState.totalOvers,
+                (eBattingStyle)matchState.battingHand, BowlerRepertoire.BaseType(ActiveBowlerKind()));
+
+            eLocalPhase phase = (eLocalPhase)matchState.phase;
+            if (phase == eLocalPhase.InningsBreak || phase == eLocalPhase.SuperOverBreak)
+            {
+                ShowSwapOverlay(phase == eLocalPhase.SuperOverBreak);
+            }
+            else if (phase == eLocalPhase.MatchOver)
+            {
+                ShowMatchOverOverlay();
+            }
+            else if (phase == eLocalPhase.Live)
+            {
+                if (swapOverlay != null) swapOverlay.SetActive(false);
+                if (matchOverOverlay != null) matchOverOverlay.SetActive(false);
+                if (topBar != null && topBar.activeSelf && !ballInProgress)
+                {
+                    SetControlsVisible(!aiBowling);
+                    RefreshAllLiveUI();
+                }
+            }
+            RefreshAiBowlingButton();
+        }
+
+        // ---- Screen State Transitions & Visual Refreshes -------------------------------------------
+
+        private void ShowOnlyScreen(GameObject active)
+        {
+            if (setupPanel != null) setupPanel.SetActive(active == setupPanel);
+            if (lobbyPanel != null) lobbyPanel.SetActive(active == lobbyPanel);
+            if (topBar != null) topBar.SetActive(active == topBar);
+            if (controlSidebar != null) controlSidebar.SetActive(false);
+            if (fieldRadarPanel != null) fieldRadarPanel.SetActive(false);
+            if (ballResultBanner != null) ballResultBanner.SetActive(false);
+            if (swapOverlay != null) swapOverlay.SetActive(false);
+            if (matchOverOverlay != null) matchOverOverlay.SetActive(false);
+        }
+
+        private void ShowLobby()
+        {
+            ShowOnlyScreen(lobbyPanel);
+            RefreshLobby();
+        }
+
+        private void RefreshLobby()
+        {
+            if (lobbyCodeLabel != null) lobbyCodeLabel.text = roomCode;
+            if (lobbyPeerLabel != null)
+                lobbyPeerLabel.text = peerConnected
+                    ? "<color=#22C55E>Meta Quest VR Connected!</color>"
+                    : "<color=#F59E0B>Waiting for Quest VR to enter this code...</color>";
+            if (lobbySummaryLabel != null)
+            {
+                string venue = (eVenue)config.venue == eVenue.ClubGround ? "Club Ground" : "Stadium";
+                lobbySummaryLabel.text = $"{config.FirstBatter} bats first vs {config.FirstBowler} · {config.overs} ov · {config.wickets} wkts · {venue}";
+            }
+            if (lobbyStartButton != null) lobbyStartButton.interactable = peerConnected;
+        }
+
+        private void EnterLiveDashboard()
+        {
+            ShowOnlyScreen(topBar);
+            SetControlsVisible(!aiBowling);
+            timingMeter?.Configure((eTimingDifficulty)config.timingDifficulty);
+            if (fieldRadar != null)
+            {
+                fieldRadar.SetGroundContext(matchState.overs, matchState.totalOvers,
+                    (eBattingStyle)matchState.battingHand, BowlerRepertoire.BaseType(ActiveBowlerKind()));
+                if (!aiBowling)
+                    fieldRadar.ApplyPreset(LocalFieldRules.Preset.Standard, notify: true);
+            }
+            if (roomPillLabel != null) roomPillLabel.text = $"ROOM {roomCode}";
+            RefreshAiBowlingButton();
+            RefreshAllLiveUI();
+        }
+
+        private void SetControlsVisible(bool visible)
+        {
+            if (controlSidebar != null) controlSidebar.SetActive(visible);
+            if (!visible && fieldRadarPanel != null) fieldRadarPanel.SetActive(false);
+        }
+
+        private void ShowBallResultBanner(LocalBallResult res)
+        {
+            if (ballResultBanner == null || resultBannerText == null) return;
+            ballResultBanner.SetActive(true);
+            string speed = res.speedKph > 10f ? $" · {res.speedKph:0} km/h" : "";
+            string extra = res.isFreeHitNext ? " · <color=#F59E0B>FREE HIT NEXT</color>" : "";
+            resultBannerText.text = $"<b>{res.outcomeText}</b>{speed}{extra}";
+            if (replayButton != null)
+                replayButton.interactable = liveStage != null && liveStage.HasReplay;
+        }
+
+        private void ShowSwapOverlay(bool isSuperOverPrompt)
+        {
+            SetControlsVisible(false);
+            if (ballResultBanner != null) ballResultBanner.SetActive(false);
+            if (swapOverlay != null) swapOverlay.SetActive(true);
+
+            if (isSuperOverPrompt)
+            {
+                if (swapHeading != null) swapHeading.text = "MATCH TIED!";
+                if (swapBody != null)
+                    swapBody.text = $"{matchState.resultText}\n\nPlay a 1-over Super Over (2 wickets each)?";
+                if (swapReadyButton != null) swapReadyButton.gameObject.SetActive(false);
+                if (superOverAcceptButton != null) superOverAcceptButton.gameObject.SetActive(true);
+                if (superOverDeclineButton != null) superOverDeclineButton.gameObject.SetActive(true);
+            }
+            else
+            {
+                if (swapHeading != null)
+                    swapHeading.text = matchState.inningsNumber == 4 ? "SUPER OVER — SWAP ROLES!" : "INNINGS BREAK — SWAP ROLES!";
+                if (swapBody != null)
+                    swapBody.text =
+                        $"<b>Target: {matchState.target}</b>\n{matchState.resultText}\n\n" +
+                        $"<b>{matchState.battingPlayer}</b> puts on the Quest VR headset.\n" +
+                        $"<b>{matchState.bowlingPlayer}</b> takes the laptop to bowl!";
+                if (swapReadyButton != null)
+                {
+                    swapReadyButton.gameObject.SetActive(true);
+                    swapReadyButton.interactable = true;
+                }
+                if (swapReadyLabel != null) swapReadyLabel.text = "Ready to Bowl 2nd Innings";
+                if (superOverAcceptButton != null) superOverAcceptButton.gameObject.SetActive(false);
+                if (superOverDeclineButton != null) superOverDeclineButton.gameObject.SetActive(false);
+                needBowlerPickForNewOver = false;
+                selectedBowlerIdx = 0;
+            }
+        }
+
+        private void ShowMatchOverOverlay()
+        {
+            SetControlsVisible(false);
+            if (swapOverlay != null) swapOverlay.SetActive(false);
+            if (ballResultBanner != null) ballResultBanner.SetActive(false);
+            if (matchOverOverlay != null) matchOverOverlay.SetActive(true);
+
+            if (matchOverHeading != null)
+                matchOverHeading.text = matchState.isTie ? "MATCH TIED" : $"{matchState.winnerName.ToUpperInvariant()} WINS!";
+            if (matchOverBody != null)
+            {
+                string so = matchState.inningsNumber >= 3
+                    ? $"\nSuper Over: {matchState.superOver1.battingPlayer} {matchState.superOver1.ScoreText} vs {matchState.superOver2.battingPlayer} {matchState.superOver2.ScoreText}"
+                    : "";
+                matchOverBody.text =
+                    $"<b>{matchState.resultText}</b>\n\n" +
+                    $"{matchState.innings1.battingPlayer}: {matchState.innings1.ScoreText} ({matchState.innings1.OversText} ov)\n" +
+                    $"{matchState.innings2.battingPlayer}: {matchState.innings2.ScoreText} ({matchState.innings2.OversText} ov){so}";
+            }
+        }
+
+        private void RefreshSetupLabels()
+        {
+            string p1 = player1Input != null && !string.IsNullOrWhiteSpace(player1Input.text) ? player1Input.text.Trim() : config.player1;
+            string p2 = player2Input != null && !string.IsNullOrWhiteSpace(player2Input.text) ? player2Input.text.Trim() : config.player2;
+            if (batFirstLabel != null) batFirstLabel.text = $"Bats First: {(config.player1BatsFirst ? p1 : p2)}";
+            if (oversLabel != null) oversLabel.text = $"Overs: {config.overs}";
+            if (wicketsLabel != null) wicketsLabel.text = $"Wickets: {config.wickets}";
+            if (venueLabel != null) venueLabel.text = $"Venue: {((eVenue)config.venue == eVenue.ClubGround ? "Club Ground" : "Stadium")}";
+            if (pitchLabel != null) pitchLabel.text = $"Pitch: {MatchSetup.Name((ePitch)config.pitch)}";
+            if (crowdLabel != null) crowdLabel.text = $"Crowd: {(eCrowd)config.crowd}";
+            if (timeLabel != null) timeLabel.text = $"Time: {(eTimeOfDay)config.timeOfDay}";
+            if (shieldLabel != null)
+                shieldLabel.text = $"Bat Shield: {(config.batShield == (int)eDifficulty.Easy ? "Wide" : config.batShield == (int)eDifficulty.Medium ? "Medium" : "Real Bat")}";
+            if (timingDiffLabel != null) timingDiffLabel.text = $"Bowling Timing: {(eTimingDifficulty)config.timingDifficulty}";
+        }
+
+        private void RefreshAllLiveUI()
+        {
+            RefreshScorebar();
+            RefreshBowlerButtons();
+            RefreshDeliveryButtons();
+            RefreshPaceLabel();
+            RefreshReadyHint();
+            if (bowlButton != null) bowlButton.interactable = !ballLocked && !ballInProgress;
+            if (bowlButtonLabel != null && !ballLocked) bowlButtonLabel.text = "BOWL (Space)";
+        }
+
+        private void RefreshScorebar()
+        {
+            if (matchState == null) return;
+            if (scoreLabel != null)
+                scoreLabel.text = $"<b>{matchState.battingPlayer}</b>  {matchState.runs}/{matchState.wickets}  ({matchState.overs}.{matchState.balls}/{matchState.totalOvers} ov)";
+
+            if (statusLineLabel != null)
+            {
+                string chase = matchState.target > 0
+                    ? $"Need {Mathf.Max(0, matchState.target - matchState.runs)} off {Mathf.Max(0, matchState.totalOvers * 6 - (matchState.overs * 6 + matchState.balls))}"
+                    : $"Innings 1 · {(aiBowling ? "AI bowling" : $"{matchState.bowlingPlayer} bowling")}";
+                string fh = matchState.freeHitNext ? "  ·  <color=#F59E0B>FREE HIT</color>" : "";
+                string aiTag = aiBowling ? "  ·  <color=#22C55E>AI BOWL ON</color>" : "";
+                statusLineLabel.text = chase + fh + aiTag;
+            }
+            RefreshAiBowlingButton();
+        }
+
+        private void RefreshAiBowlingButton()
+        {
+            if (aiBowlingButtonLabel != null)
+                aiBowlingButtonLabel.text = aiBowling ? "AI Bowl: ON" : "AI Bowl: OFF";
+            if (aiBowlingButton != null)
+            {
+                Image bg = aiBowlingButton.GetComponent<Image>();
+                if (bg != null)
+                    bg.color = aiBowling
+                        ? new Color(0.13f, 0.68f, 0.37f, 1f)
+                        : new Color(0.16f, 0.21f, 0.30f, 1f);
+            }
+        }
+
+        private void RefreshBowlerButtons()
+        {
+            int count = BowlerCount();
+            bool isSO = matchState != null && matchState.inningsNumber >= 3;
+            bool midOver = matchState != null && matchState.balls > 0 && !needBowlerPickForNewOver;
+            int quota = LocalBowlerRules.Quota(matchState != null ? matchState.totalOvers : config.overs, isSO);
+
+            for (int i = 0; i < bowlerButtons.Length; i++)
+            {
+                if (bowlerButtons[i] == null) continue;
+                bool exists = i < count;
+                bowlerButtons[i].gameObject.SetActive(exists);
+                if (!exists) continue;
+
+                TeamSheet.BowlerEntry entry = teamSheet.bowlers[i];
+                int used = matchState != null && matchState.bowlerOversUsed != null && i < matchState.bowlerOversUsed.Length
+                    ? matchState.bowlerOversUsed[i] : 0;
+                bool canPick = !midOver && LocalBowlerRules.CanSelect(i, matchState.lastOverBowlerIndex, matchState.bowlerOversUsed, count, matchState.totalOvers, isSO);
+                bowlerButtons[i].interactable = canPick || i == selectedBowlerIdx;
+
+                Image bg = bowlerButtons[i].GetComponent<Image>();
+                if (bg != null)
+                    bg.color = i == selectedBowlerIdx
+                        ? new Color(0.14f, 0.55f, 0.92f)
+                        : canPick ? new Color(0.16f, 0.20f, 0.27f) : new Color(0.10f, 0.12f, 0.16f, 0.6f);
+
+                if (i < bowlerButtonLabels.Length && bowlerButtonLabels[i] != null)
+                    bowlerButtonLabels[i].text = $"{entry.name}\n<size=72%>{BowlerRepertoire.KindName(entry.kind)} ({used}/{quota})</size>";
+            }
+
+            if (activeBowlerLabel != null && count > 0)
+            {
+                TeamSheet.BowlerEntry active = teamSheet.bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)];
+                activeBowlerLabel.text = needBowlerPickForNewOver
+                    ? "<color=#F59E0B>Select Bowler for Next Over</color>"
+                    : $"{active.name} · {BowlerRepertoire.KindName(active.kind)}";
+            }
+            if (roundWicketLabel != null)
+                roundWicketLabel.text = roundTheWicket ? "Round the Wicket" : "Over the Wicket";
+        }
+
+        private void RefreshDeliveryButtons()
+        {
+            eBowlerKind kind = ActiveBowlerKind();
+            eDelivery[] list = SpecialBallTracker.AvailableDeliveries(kind);
+            if (!specialTracker.CanBowl(kind, selectedDelivery))
+                selectedDelivery = SpecialBallTracker.BaseDelivery(kind);
+
+            for (int i = 0; i < deliveryButtons.Length; i++)
+            {
+                if (deliveryButtons[i] == null) continue;
+                bool exists = i < list.Length;
+                deliveryButtons[i].gameObject.SetActive(exists);
+                if (!exists) continue;
+
+                eDelivery d = list[i];
+                bool isSpec = SpecialBallTracker.IsSpecial(kind, d);
+                bool usable = specialTracker.CanBowl(kind, d);
+                deliveryButtons[i].interactable = usable;
+
+                Image bg = deliveryButtons[i].GetComponent<Image>();
+                if (bg != null)
+                    bg.color = d == selectedDelivery
+                        ? (isSpec ? new Color(0.85f, 0.46f, 0.08f) : new Color(0.13f, 0.68f, 0.37f))
+                        : usable ? new Color(0.16f, 0.20f, 0.27f) : new Color(0.10f, 0.12f, 0.16f, 0.5f);
+
+                if (i < deliveryButtonLabels.Length && deliveryButtonLabels[i] != null)
+                    deliveryButtonLabels[i].text = BowlerRepertoire.Name(d, kind) + (isSpec ? " *" : "");
+            }
+
+            if (specialsLeftLabel != null)
+            {
+                int rem = specialTracker.Remaining;
+                string pips = "";
+                for (int p = 0; p < SpecialBallTracker.MaxPerOver; p++)
+                    pips += p < rem ? "<color=#F59E0B>O </color>" : "<color=#475569>- </color>";
+                specialsLeftLabel.text = $"Specials this over: {pips}({rem}/{SpecialBallTracker.MaxPerOver})";
+            }
+        }
+
+        private void RefreshPaceLabel()
+        {
+            if (paceLabel == null) return;
+            Vector2 range = BowlingAttack.SpeedRange(ActiveBowlerKind());
+            float norm = paceSlider != null ? paceSlider.value : 0.65f;
+            float speedX = Mathf.Lerp(range.x, range.y, norm);
+            float kph = (speedX / Constants.ConfigImpulseMass) * 3.6f;
+            paceLabel.text = $"Pace: {kph:0} km/h";
+        }
+
+        private void RefreshReadyHint()
+        {
+            if (readyHintLabel == null) return;
+            if (!peerConnected)
+                readyHintLabel.text = "<color=#EF4444>VR headset reconnecting...</color>";
+            else if (ballLocked && !batterReady)
+                readyHintLabel.text = "<color=#22C55E>Delivery locked! Waiting for VR batter to press Ready (A)...</color>";
+            else if (batterReady)
+                readyHintLabel.text = "<color=#22C55E>VR batter is READY — press Bowl!</color>";
+            else
+                readyHintLabel.text = "Set field, pick pitch spot & delivery, then press Bowl.";
+        }
+
+        private void AutoSelectEligibleBowlerIfOnlyOne()
+        {
+            int count = BowlerCount();
+            bool isSO = matchState != null && matchState.inningsNumber >= 3;
+            if (!LocalBowlerRules.CanSelect(selectedBowlerIdx, matchState.lastOverBowlerIndex, matchState.bowlerOversUsed, count, matchState.totalOvers, isSO))
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    if (LocalBowlerRules.CanSelect(i, matchState.lastOverBowlerIndex, matchState.bowlerOversUsed, count, matchState.totalOvers, isSO))
+                    {
+                        selectedBowlerIdx = i;
+                        break;
+                    }
+                }
+            }
+        }
+
+        private int BowlerCount() => teamSheet != null && teamSheet.bowlers != null ? teamSheet.bowlers.Length : 0;
+
+        private eBowlerKind ActiveBowlerKind()
+        {
+            int count = BowlerCount();
+            if (count == 0) return eBowlerKind.Fast;
+            return teamSheet.bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)].kind;
+        }
+    }
+}

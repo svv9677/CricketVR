@@ -108,6 +108,15 @@ public partial class MatchFlow : MonoBehaviour
     {
         instance = this;
         rng = new System.Random(System.Environment.TickCount);
+        if (CricketVR.LocalMatch.LocalMatchSession.Active)
+        {
+            // Local Pass-and-Play (VR Batter vs WebGL Bowler): LocalMatchVRBridge drives both innings,
+            // target display, role swaps, and optional Super Over instead of an AI innings.
+            var st = CricketVR.LocalMatch.LocalMatchSession.Machine?.State;
+            Target = st != null ? st.target : 0;
+            UpdateStatus();
+            return;
+        }
         if (IsTestMatch())
             TestStart();   // two innings a side (MatchFlowTest)
         else if (MatchSetup.Type == eMatchType.Chase)
@@ -154,7 +163,7 @@ public partial class MatchFlow : MonoBehaviour
 
     private void Check()
     {
-        if (Over)
+        if (Over || CricketVR.LocalMatch.LocalMatchSession.Active)
             return;
         if (Test)
         {
