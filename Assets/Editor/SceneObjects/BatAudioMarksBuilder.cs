@@ -60,15 +60,29 @@ public static class BatAudioMarksBuilder
         source.minDistance = 0.6f;
         source.maxDistance = 12f;
         source.rolloffMode = AudioRolloffMode.Logarithmic;
-        source.volume = 0f;
-        source.priority = 64;
+        source.volume = 1f;
+        source.priority = 0;
         var low = SceneObjectAssets.Ensure<AudioLowPassFilter>(child.gameObject);
         low.lowpassResonanceQ = 1.2f;
         var high = SceneObjectAssets.Ensure<AudioHighPassFilter>(child.gameObject);
         high.highpassResonanceQ = 1f;
+        // After the filters, so the ramp is the last thing done to the samples.
+        SceneObjectAssets.Ensure<WhooshGain>(child.gameObject);
+        Preload(NoisePath);
         var so = new SerializedObject(whoosh);
         so.FindProperty("voice").objectReferenceValue = source;
         so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    private static void Preload(string path)
+    {
+        var importer = (AudioImporter)AssetImporter.GetAtPath(path);
+        AudioImporterSampleSettings settings = importer.defaultSampleSettings;
+        if (settings.preloadAudioData)
+            return;
+        settings.preloadAudioData = true;
+        importer.defaultSampleSettings = settings;
+        importer.SaveAndReimport();
     }
 
     private static void PlaceMarks(GameObject root)
@@ -101,22 +115,35 @@ public static class BatAudioMarksBuilder
         return SceneObjectAssets.SaveMaterial(mat, MarksMaterialPath);
     }
 
-    /// What BatSounds used to set on the Impact Voice each time the game started.
+    /// The Impact Voice's 3D settings, and the Tap Voice beside it (BatSounds).
     private static void ConfigureImpactVoice(GameObject root)
     {
-        AudioSource source = new SerializedObject(root.GetComponent<BatSounds>()).FindProperty("voice").objectReferenceValue as AudioSource;
+        var sounds = new SerializedObject(root.GetComponent<BatSounds>());
+        AudioSource source = sounds.FindProperty("voice").objectReferenceValue as AudioSource;
         if (source == null)
         {
             Debug.LogWarning("[BatAudioMarksBuilder] BatSounds has no Impact Voice; run Tools > CricketVR > Add Bat Impact Voice first.");
             return;
         }
-        source.playOnAwake = false;
-        source.spatialBlend = 1f;
-        source.minDistance = 1.5f;
-        source.maxDistance = 60f;
-        source.rolloffMode = AudioRolloffMode.Logarithmic;
-        var tone = SceneObjectAssets.Ensure<AudioLowPassFilter>(source.gameObject);
-        tone.lowpassResonanceQ = 1f;
+        Transform tap = root.transform.Find("Tap Voice");
+        if (tap == null)
+        {
+            tap = new GameObject("Tap Voice").transform;
+            tap.SetParent(root.transform, false);
+        }
+        tap.gameObject.layer = source.gameObject.layer;
+        AudioSource tapSource = SceneObjectAssets.Ensure<AudioSource>(tap.gameObject);
+        foreach (AudioSource s in new[] { source, tapSource })
+        {
+            s.playOnAwake = false;
+            s.spatialBlend = 1f;
+            s.dopplerLevel = 0f;
+            s.priority = 16;
+            SoundRange.Apply(s, SoundRange.BatWithin);
+            SceneObjectAssets.Ensure<AudioLowPassFilter>(s.gameObject).lowpassResonanceQ = 1f;
+        }
+        sounds.FindProperty("tapVoice").objectReferenceValue = tapSource;
+        sounds.ApplyModifiedPropertiesWithoutUndo();
     }
 
     /// Two seconds of pink-ish noise with a slow flutter, its ends crossfaded so the loop has no seam

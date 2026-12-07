@@ -133,7 +133,7 @@ public class PartnerContact : MonoBehaviour
             BallSpeed.Instance.updateBatAndFinalSpeed(info.batSpeed, info.exitSpeed);
         BatSounds sounds = inst.theBat != null ? inst.theBat.GetComponent<BatSounds>() : null;
         if (sounds != null)
-            sounds.Play(plan.kind, info.impactSpeed, centre);
+            sounds.Play(plan.kind, info.impactSpeed, centre, info.quality);
         Debug.Log($"[Partner] contact {plan.shot} {plan.kind} in={info.ballSpeedIn:F1} bat={info.batSpeed:F1} out={info.exitSpeed:F1} " +
                   $"at={centre.ToString("F2")} off={MissedBy:F2}");
         Bat.ReportShot(info);

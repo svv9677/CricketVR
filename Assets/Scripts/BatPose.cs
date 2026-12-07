@@ -43,7 +43,10 @@ public partial class Bat
     /// Within this of the ground counts as on it (so resting there does not re-trigger); slower
     /// than this coming down makes no sound; not again for this long.
     private const float TouchBand = 0.01f, MinTapSpeed = 0.25f, TapGap = 0.15f;
-    private float groundDepth, groundGap = 1f, lastGap = 1f, nextTap;
+    private float groundDepth, groundGap = 1f, nextTap;
+    /// The lowest corner's height over the last few frames, for how fast it came down.
+    private readonly float[] gaps = new float[4], gapTimes = new float[4];
+    private int gapCount;
     /// Where the lowest corner meets the ground: where the knock is heard.
     private Vector3 groundPoint;
     private bool onGround;
@@ -54,10 +57,11 @@ public partial class Bat
         // Twice the band to let go once down, so a bat resting on the ground with a trembling hand
         // does not count as touching down again and again.
         bool touching = groundDepth > 0f || groundGap < (onGround ? 2f * TouchBand : TouchBand);
+        RememberGap();
         if (touching && !onGround && Time.time >= nextTap)
         {
-            // How fast it came down: the gap it closed this frame, plus how far it tried to go in.
-            float speed = (Mathf.Max(0f, lastGap) + groundDepth) / Mathf.Max(Time.deltaTime, 1e-3f);
+            // How fast it came down, over the last two or three frames (ImpactCurves.TapSpeed).
+            float speed = ImpactCurves.TapSpeed(gaps, gapTimes, gapCount);
             if (speed >= MinTapSpeed)
             {
                 nextTap = Time.time + TapGap;
@@ -67,12 +71,26 @@ public partial class Bat
                 if (sounds != null)
                     sounds.PlayGround(groundPoint, speed);
                 // Felt in the hand, harder and longer the harder it comes down.
-                float hard = Mathf.Clamp01(speed / 4f);
-                XRInput.SendHaptics(attachParent == leftHandParent, Mathf.Lerp(0.35f, 1f, hard), Mathf.Lerp(0.04f, 0.12f, hard));
+                ImpactCurves.TapHaptics(speed, out float strength, out float seconds);
+                XRInput.SendHaptics(attachParent == leftHandParent, strength, seconds);
             }
         }
         onGround = touching;
-        lastGap = groundGap;
+    }
+
+    private void RememberGap()
+    {
+        // A jump is the rig moving or tracking returning, not the bat coming down.
+        if (gapCount > 0 && (Mathf.Abs(groundGap - gaps[gapCount - 1]) > 0.8f || Time.time - gapTimes[gapCount - 1] > 0.1f))
+            gapCount = 0;
+        if (gapCount == gaps.Length)
+        {
+            System.Array.Copy(gaps, 1, gaps, 0, gapCount - 1);
+            System.Array.Copy(gapTimes, 1, gapTimes, 0, gapCount - 1);
+            gapCount--;
+        }
+        gaps[gapCount] = groundGap;
+        gapTimes[gapCount++] = Time.time;
     }
 
     /// The most the ground can turn the bat away from the hand's pose, radians; whatever is still

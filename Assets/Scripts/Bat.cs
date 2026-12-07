@@ -201,13 +201,6 @@ public partial class Bat : MonoBehaviour
         OnBallHit(inst, incoming, outgoing, swingVelocity.magnitude, result, real, contactCentre);
     }
 
-    /// Closing speed (m/s) at which the bat's jolt is at full strength (most firm shots), and the
-    /// strength of the gentlest contact; how long the gentlest and the hardest last (s). The
-    /// strength is capped at 1, so a harder hit has to be felt as a longer jolt too: at 0.5-1.0
-    /// strength over 0.07-0.22 s, most hits were weaker than the old flat 0.7+ (0.72 at 5 m/s,
-    /// 0.82 at 10 against 0.8 and 0.9) - more varied, but not stronger.
-    private const float HapticFullImpact = 20f, HapticMin = 0.75f, HapticShort = 0.08f, HapticLong = 0.3f;
-
     private void OnBallHit(Main inst, Vector3 incoming, Vector3 outgoing, float batSpeed, BatContact.Result result,
                            RealBlade.Contact real, Vector3 contactCentre)
     {
@@ -218,7 +211,7 @@ public partial class Bat : MonoBehaviour
         if (sounds == null)
             sounds = GetComponent<BatSounds>();
         if (sounds != null)
-            sounds.Play(result.kind, result.impactSpeed, inst.theBall.transform.position);
+            sounds.Play(result.kind, result.impactSpeed, inst.theBall.transform.position, result.quality);
 
         ShotStruck?.Invoke(new ShotInfo
         {
@@ -240,13 +233,9 @@ public partial class Bat : MonoBehaviour
         });
 
         // Haptics follow the contact too, in the controller holding the bat only (2026-11-07: "Only
-        // the controller that I'm using for the bat should have the haptic vibration"), and scale
-        // with how hard it was hit: a nudge is a short buzz, a full-blooded strike a full-strength
-        // jolt that lasts. A mishit (edge, toe, shoulder) rings on longer - the sting up the handle.
-        bool clean = result.kind == BatContact.ContactKind.Middled || result.kind == BatContact.ContactKind.Good;
-        float hard = Mathf.Clamp01(result.impactSpeed / HapticFullImpact);
-        float strength = Mathf.Lerp(HapticMin, 1f, Mathf.Sqrt(hard));
-        float duration = Mathf.Lerp(HapticShort, HapticLong, hard) + (clean ? 0f : 0.12f);
+        // the controller that I'm using for the bat should have the haptic vibration"), and match the
+        // sound: as hard as it was hit, a mishit buzzing harder and longer (ImpactCurves).
+        ImpactCurves.HitHaptics(result.impactSpeed, ImpactCurves.Clean(result.kind), out float strength, out float duration);
         XRInput.SendHaptics(attachParent == leftHandParent, strength, duration);
         ShotDistance.Instance.RecordHit(inst.theBall.transform.position);
         if (SceneManager.GetActiveScene().name == "Nets")
