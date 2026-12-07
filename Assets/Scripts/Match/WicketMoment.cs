@@ -52,8 +52,14 @@ public class WicketMoment : MonoBehaviour
 
     private void OnState()
     {
-        if (Main.Instance.gameState == eGameState.InGame_SelectDelivery)
-            Active = false;
+        if (Main.Instance.gameState != eGameState.InGame_SelectDelivery)
+            return;
+        // The next ball is on, however soon he pressed: nobody runs in or poses into it.
+        Active = false;
+        StopAllCoroutines();
+        Celebration.StopAll();
+        foreach (UmpireSignals umpire in FindObjectsByType<UmpireSignals>(FindObjectsSortMode.None))
+            umpire.EndForNextBall();
     }
 
     private void OnScored(BallOutcome o)
@@ -123,6 +129,16 @@ public class Celebration : MonoBehaviour
         c.Begin(a, pose, seconds);
     }
 
+    private static readonly System.Collections.Generic.List<Celebration> posing = new System.Collections.Generic.List<Celebration>();
+
+    /// Every celebration over at once (the next ball): the Animator has the body back.
+    public static void StopAll()
+    {
+        foreach (Celebration c in posing)
+            if (c != null) c.enabled = false;
+        posing.Clear();
+    }
+
     private Transform rFinger, lFinger;
     private readonly Transform[,] rFingers = new Transform[5, 3], lFingers = new Transform[5, 3];
     private float rCurl = 1f, lCurl = 1f;
@@ -152,6 +168,7 @@ public class Celebration : MonoBehaviour
         start = Time.time;
         length = seconds;
         enabled = true;
+        if (!posing.Contains(this)) posing.Add(this);
     }
 
     /// Each finger's three joints, followed down from its root (the rig maps few of them).

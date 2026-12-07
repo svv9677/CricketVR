@@ -133,6 +133,17 @@ public class UmpireSignals : MonoBehaviour
             Queue(UmpireSignal.FreeHit);
     }
 
+    /// The next ball is on: the last one's signal down and nothing queued from it, except a free
+    /// hit, which is about the ball now coming and is shown at once.
+    public void EndForNextBall()
+    {
+        bool freeHit = signal == UmpireSignal.FreeHit;
+        foreach (Pending p in queue) freeHit |= p.what == UmpireSignal.FreeHit;
+        queue.Clear();
+        signal = freeHit ? UmpireSignal.FreeHit : UmpireSignal.None;
+        startAt = Time.time;
+    }
+
     /// Make a signal, `after` seconds from now (cutting short whatever he is showing).
     public void Signal(UmpireSignal what, float after = 0f)
     {
