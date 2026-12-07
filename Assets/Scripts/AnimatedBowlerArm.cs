@@ -172,8 +172,14 @@ public partial class AnimatedBowler
     /// How fast he turns onto his line (deg/s): smooth, not snapped each frame.
     private const float SteerTurnRate = 120f;
 
-    public static Vector3 RunUpEnd(Vector3 mark) =>
-        new Vector3(RunUpEndX, 0f, Mathf.Sign(mark.z) * Mathf.Max(LeftClear, Mathf.Abs(mark.z) - RunUpIn));
+    /// The medium-pacer comes in closer: held at LeftClear he was far wide of the crease, 0.3 m
+    /// outside where a right-arm medium-pacer lands (measured in play, 2026-12-07). His root here,
+    /// his feet are 0.55-0.65 m out with his own action: still well clear of the stumps.
+    public const float LeftClearMedium = 0.55f;
+
+    public static Vector3 RunUpEnd(Vector3 mark, bool medium = false) =>
+        new Vector3(RunUpEndX, 0f, Mathf.Sign(mark.z) *
+                    (medium ? LeftClearMedium : Mathf.Max(LeftClear, Mathf.Abs(mark.z) - RunUpIn)));
 
     /// A left-armer's mark: the right-armer's mirrored across the pitch, and set back by the extra
     /// ground the mirrored run-up covers, so he arrives at the crease on the clip's own strides.
@@ -223,7 +229,7 @@ public partial class AnimatedBowler
         float stride = Mathf.Max(0f, (Quaternion.Inverse(transform.rotation) * step).z);
         // A clip's own step out from the stumps goes on after RunUpEnd, whose LeftClear would swallow it.
         Vector3 wide = Vector3.forward * creaseShift;
-        Vector3 end = RoundTheWicket ? RoundEnd(true, currentBowlerInfo.myIndex, roundCaptured) : RunUpEnd(currentBowlerInfo.startPos - wide) + wide;
+        Vector3 end = RoundTheWicket ? RoundEnd(true, currentBowlerInfo.myIndex, roundCaptured) : RunUpEnd(currentBowlerInfo.startPos - wide, currentBowlerInfo.myIndex == MocapDelivery.MediumAction) + wide;
         Vector3 to = new Vector3(end.x - transform.position.x, 0f, end.z - transform.position.z);
         Vector3 dir = to.x > 0.05f ? to.normalized : Vector3.right;
         transform.position += dir * stride + Vector3.up * step.y;

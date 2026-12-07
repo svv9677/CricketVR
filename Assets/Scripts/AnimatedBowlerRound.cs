@@ -40,8 +40,15 @@ public partial class AnimatedBowler
     /// +1 (+z) for a left-armer round the wicket, -1 for a right-armer.
     private static float RoundSide(bool leftArm) => leftArm ? 1f : -1f;
 
+    /// A left-arm medium-pacer lets go this much nearer: his arm is on the far side from the
+    /// stumps, and the ball left from 1.1 m out (2026-12-07: "far too wide").
+    public const float LeftMediumIn = 0.13f;
+
+    private static float RoundZ(bool leftArm, int action, bool captured) =>
+        RoundReleaseZ(action, captured) - (leftArm && action == MocapDelivery.MediumAction ? LeftMediumIn : 0f);
+
     public static Vector3 RoundEnd(bool leftArm, int action, bool captured) =>
-        new Vector3(RunUpEndX, 0f, RoundSide(leftArm) * RoundReleaseZ(action, captured));
+        new Vector3(RunUpEndX, 0f, RoundSide(leftArm) * RoundZ(leftArm, action, captured));
 
     /// The over-the-wicket mark (its distance back) moved to the round-the-wicket line.
     public static AFInfo RoundMark(AFInfo over, bool leftArm, bool captured)
@@ -50,7 +57,7 @@ public partial class AnimatedBowler
             return null;
         float side = RoundSide(leftArm), run = RunUpEndX - over.startPos.x;
         AFInfo m = over.ShiftedCopy(Vector3.zero);
-        float zRel = RoundReleaseZ(over.myIndex, captured);
+        float zRel = RoundZ(leftArm, over.myIndex, captured);
         if (leftArm)
         {
             m.startPos.z = side * (zRel + run * Mathf.Tan(RoundAngle * Mathf.Deg2Rad));

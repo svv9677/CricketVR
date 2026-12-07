@@ -77,6 +77,11 @@ public class BowlerArmTests
         Assert.AreEqual(-0.90f, quick.z, 0.01f, "the quick's mark: the right-armer let go at z 0.90");
         Vector3 medium = AnimatedBowler.RunUpEnd(new Vector3(-23f, 0f, -2.02f));
         Assert.LessOrEqual(medium.z, -AnimatedBowler.LeftClear + 1e-4f, "never on the stumps");
+        Vector3 closer = AnimatedBowler.RunUpEnd(new Vector3(-23f, 0f, -2.02f), true);
+        Assert.Greater(closer.z, medium.z, "a medium-pacer comes in closer");
+        Assert.Less(closer.z, -0.45f, "his feet still clear of the stumps");
+        Assert.Greater(AnimatedBowler.RoundEnd(true, 4, false).z, 0.6f - 1e-4f);
+        Assert.Less(AnimatedBowler.RoundEnd(true, 4, false).z, -AnimatedBowler.RoundEnd(false, 4, false).z);
         Assert.Less(AnimatedBowler.RunUpEnd(new Vector3(-23f, 0f, 2.32f)).z * quick.z, 0f, "mirrored, the other side");
     }
 }
