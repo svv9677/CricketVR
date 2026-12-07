@@ -152,17 +152,28 @@ public class CareerLadderTests
     }
 
     [Test]
-    public void AnUnansweredOfferLapsesOnceTheSeasonBegins()
+    public void AnUnansweredOfferStillStandsAfterAMatch()
     {
         CareerProfile p = StrongSeason(32, eRung.Club, out Random rng);
         CareerMessage offer = CareerProgress.PendingOffer(p);
         Assert.IsNotNull(offer);
         CareerTestPlay.Play(p, rng, 20, 18, true);
-        Assert.IsTrue(offer.answered);
-        StringAssert.Contains(CareerProgress.ExpiredNote, offer.body);
-        Assert.IsNull(CareerProgress.PendingOffer(p));
+        Assert.IsFalse(offer.answered);
+        Assert.AreSame(offer, CareerProgress.PendingOffer(p));
         CareerProgress.Choose(p, offer, offer.options[0], rng);
-        Assert.AreEqual(eRung.Club, p.rung, "a lapsed offer moves nobody");
+        Assert.AreEqual(eRung.State, p.rung, "taken after the season began");
+    }
+
+    [Test]
+    public void ACallUpLeftUnansweredSurvivesTheNextSeasonsFirstMatchAndASaveRoundTrip()
+    {
+        CareerProfile p = StrongSeason(33, eRung.ProLeague, out Random rng);
+        CareerTestPlay.Play(p, rng, 30, 22, true);
+        CareerProfile loaded = UnityEngine.JsonUtility.FromJson<CareerProfile>(UnityEngine.JsonUtility.ToJson(p));
+        CareerMessage offer = CareerProgress.PendingOffer(loaded);
+        Assert.IsNotNull(offer);
+        CareerProgress.Choose(loaded, offer, offer.options.Find(o => o.action == "accept-callup"), rng);
+        Assert.AreEqual(eRung.International, loaded.rung);
     }
 
     [Test]

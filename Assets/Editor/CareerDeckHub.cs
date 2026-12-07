@@ -17,7 +17,8 @@ using UnityEngine.UI;
 ///
 /// and the tab bar over it: Home lit; Training, Season, Ratings, Inbox (with the unread count),
 /// Goals, Locker. Play match opens the match's details step by step (CareerPrematchScreen). The
-/// player card and the club news are no longer here (Ratings and Inbox have them).
+/// player card and the club news are no longer here (Ratings and Inbox have them); since
+/// 2026-12-07 a left panel keeps the overall rating up, large, with what the next level asks.
 /// </summary>
 public static class CareerDeckHub
 {
@@ -29,6 +30,7 @@ public static class CareerDeckHub
         var so = new SerializedObject(screen);
 
         NextMatch(CareerDeckBuilder.Panel(go, "Next Match", CareerDeckBuilder.Slot.Centre), screen, so);
+        Player(CareerDeckBuilder.Panel(go, "Your Rating", CareerDeckBuilder.Slot.Left), so);
 
         Dictionary<string, Button> tabs = CareerDeckBuilder.TabBar(go, screen, CareerDeckScreen.Hub);
         CareerDeckBuilder.Bind(so, "nets", tabs[CareerDeckScreen.Training]);
@@ -38,6 +40,21 @@ public static class CareerDeckHub
         CareerDeckBuilder.Bind(so, "locker", tabs[CareerDeckScreen.LockerTab]);
         so.ApplyModifiedProperties();
         return screen;
+    }
+
+    /// The side panel: the overall, always up and large, and what the next level still asks.
+    private static void Player(Transform panel, SerializedObject so)
+    {
+        CareerDeckBuilder.Heading(panel, "Your rating");
+        TextMeshProUGUI overall = WorldPanelBuilder.Line(panel, "--", 160f, FontStyles.Bold, UIStyle.Text, 200f,
+                                                         TextAlignmentOptions.Center);
+        overall.overflowMode = TextOverflowModes.Overflow;   // never clipped away by its line height
+        CareerDeckBuilder.Bind(so, "overallChip", overall);
+        TextMeshProUGUI grade = WorldPanelBuilder.Line(panel, "OVERALL", UIStyle.LabelSize, FontStyles.Normal, UIStyle.TextMuted, 32f,
+                                                       TextAlignmentOptions.Center);
+        CareerDeckBuilder.Bind(so, "overallGrade", grade);
+        UIControls.Divider(panel);
+        CareerDeckBuilder.Bind(so, "nextLevel", CareerDeckBuilder.Body(panel, "", UIStyle.Text, 250f, UIStyle.LabelSize - 2f));
     }
 
     private static void NextMatch(Transform panel, CareerHubScreen screen, SerializedObject so)

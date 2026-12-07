@@ -165,7 +165,6 @@ public static class CareerProgress
             p.caps++;
         if (f.scout)
             Scouting.Watch(p, rec, s.rung);
-        ExpireOffers(p);
         RecordFixture(s, f, plan, result, rec);
         PlayOutRounds(s, rng);
 
@@ -207,7 +206,6 @@ public static class CareerProgress
             result = f.result, date = CareerProgressMath.Today(),
         };
         p.AddInnings(rec);
-        ExpireOffers(p);
         PlayOutRounds(s, rng);
         p.benchedFor = Math.Max(0, p.benchedFor - 1);
         Selection.BackIn(p, rec);
@@ -339,7 +337,8 @@ public static class CareerProgress
 
     // ---- Offers and the season's end (phase 4) ------------------------------------------------
 
-    /// Put under an offer that lapsed: the new season began before it was answered.
+    /// Put under an offer that lapsed: a later season's review replaced it (a newer offer, or he
+    /// was released). Playing matches never lapses one.
     public const string ExpiredNote = "This offer has lapsed: the new season has begun.";
 
     /// The newest offer still waiting for an answer, or null.
@@ -353,7 +352,7 @@ public static class CareerProgress
         return null;
     }
 
-    /// Every unanswered offer answered as lapsed (a match of the new season has been played).
+    /// Every unanswered offer answered as lapsed.
     private static void ExpireOffers(CareerProfile p)
     {
         if (p?.inbox == null)
@@ -366,14 +365,10 @@ public static class CareerProgress
             }
     }
 
-    /// His side has played (or sat him out of) a match this season.
-    private static bool Started(Season s) =>
-        s?.fixtures != null && s.fixtures.Exists(f => f != null && f.played && f.Involves(s.yourTeam));
-
     /// Act on a message option: "join:<rung>:<side>" (a new season at that rung with that side,
     /// from its lowest slot), "accept-callup" (International with his nation), "stay" (the offer
-    /// declined: the season at his rung goes on) or "ok". A move is taken only before the first
-    /// match of the season; after it the offer has lapsed. A message answered once stays answered.
+    /// declined: the season at his rung goes on) or "ok". An offer waits until it is answered, matches
+    /// or not (the hub asks for the answer first). A message answered once stays answered.
     public static void Choose(CareerProfile p, CareerMessage m, MessageOption o, Random rng)
     {
         if (p == null || m == null || o == null || m.answered || string.IsNullOrEmpty(o.action))
@@ -389,11 +384,6 @@ public static class CareerProgress
         m.read = true;
         if (!join && !callup)
             return;
-        if (Started(p.season))
-        {
-            m.body = (m.body ?? "") + "\n" + ExpiredNote;
-            return;
-        }
         ExpireOffers(p);                  // one move a season: any other offer is gone
         if (callup)
             Join(p, eRung.International, null, rng);
@@ -438,7 +428,6 @@ public static class CareerProgress
         CoachGoals.Update(p);   // the season's last word on its goals, before the review
         p.seasonsPlayed++;
         Tell(p, eMessageKind.Info, $"Season {s.number} review", CareerProgressMath.SeasonReview(p, s));
-        ExpireOffers(p);
 
         eRung from = p.rung;
         Team keep = s.Yours;
@@ -446,9 +435,13 @@ public static class CareerProgress
         bool released = false;
         if (Ladder.Top(p.rung) && !Selection.ShouldRelegate(p)) { }
         else if (Scouting.Interested(p))
+        {
+            ExpireOffers(p);              // the new offer replaces any still unanswered
             p.AddMessage(Scouting.Offer(p, rng));
+        }
         else if (Selection.ShouldRelegate(p))
         {
+            ExpireOffers(p);              // released: nobody above is still asking
             released = true;
             keep = null;
             p.rung = Ladder.Below(p.rung);

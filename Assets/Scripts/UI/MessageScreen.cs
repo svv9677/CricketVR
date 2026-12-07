@@ -83,7 +83,7 @@ public class MessageScreen : MenuScreen
     // ---- Formatting (pure; InboxScreensTests) ------------------------------------------------------
 
     /// "OFFER  ·  5 Nov 2026", with "Answered" after it once a choice has been made, or "Lapsed"
-    /// when the offer ran out (or the choice came too late) instead.
+    /// when the offer ran out instead.
     public static string MetaLine(CareerMessage m)
     {
         if (m == null)
@@ -101,7 +101,7 @@ public class MessageScreen : MenuScreen
     public static bool Answered(CareerMessage m) => m != null && m.answered && m.options != null && m.options.Count > 0;
 
     /// Answered by the core rather than the player: CareerProgress puts its ExpiredNote under an
-    /// offer that lapsed, and under a choice made after the season's first match.
+    /// offer that lapsed.
     public static bool Lapsed(CareerMessage m) =>
         Answered(m) && m.body != null && m.body.Contains(CareerProgress.ExpiredNote);
 
