@@ -24,6 +24,26 @@ public class PersonLodTests
     }
 
     [Test]
+    public void OffTheGazeIsLighterAndTheGazeItselfIsNot()
+    {
+        Assert.AreEqual(0, PersonLod.Zone(0, 0f));
+        Assert.AreEqual(1, PersonLod.Zone(0, PersonLod.Periphery + 1f));
+        Assert.AreEqual(2, PersonLod.Zone(0, PersonLod.OutOfView + 1f));
+        Assert.AreEqual(1, PersonLod.Zone(1, PersonLod.Periphery - 2f), "waits for the margin");
+        Assert.AreEqual(0, PersonLod.Zone(2, 10f), "looked at: ahead at once");
+        for (int level = 0; level <= 3; level++)
+            Assert.AreEqual(level, PersonLod.Drawn(level, 0), "ahead: by distance alone");
+        Assert.AreEqual(1, PersonLod.Drawn(0, 1));
+        Assert.AreEqual(2, PersonLod.Drawn(1, 1));
+        Assert.AreEqual(2, PersonLod.Drawn(2, 1));
+        Assert.AreEqual(2, PersonLod.Drawn(0, 2));
+        Assert.AreEqual(3, PersonLod.Drawn(3, 2));
+        Assert.AreEqual(3, PersonLod.Level(0, PersonLod.TinyBeyond + 0.1f));
+        Assert.AreEqual(3, PersonLod.Level(3, PersonLod.TinyBeyond - 0.5f));
+        Assert.AreEqual(2, PersonLod.Level(3, PersonLod.TinyBeyond - 2f));
+    }
+
+    [Test]
     public void ClustersKeepAVertexOfTheirOwnAndDropFlatTriangles()
     {
         // A strip of 1 cm squares, 10 long: with 2.5 cm cells several corners share a cluster.
@@ -78,6 +98,7 @@ public class PersonLodTests
         Assert.IsNotNull(table, "baked (Tools > CricketVR > Bake Person LODs)");
         Assert.AreEqual(table.full.Length, table.mid.Length);
         Assert.AreEqual(table.full.Length, table.far.Length);
+        Assert.AreEqual(table.full.Length, table.tiny.Length);
         var have = new HashSet<Mesh>(table.full);
         foreach (string path in PersonLodBaker.Models)
             foreach (Object o in AssetDatabase.LoadAllAssetsAtPath(path))
@@ -88,6 +109,7 @@ public class PersonLodTests
             long full = PersonLodBaker.Triangles(table.full[i]), mid = PersonLodBaker.Triangles(table.mid[i]), far = PersonLodBaker.Triangles(table.far[i]);
             Assert.Less(mid, full, table.full[i].name);
             Assert.Less(far, mid, table.full[i].name);
+            Assert.LessOrEqual(PersonLodBaker.Triangles(table.tiny[i]), far, table.full[i].name);
             Assert.AreEqual(table.full[i].bindposes.Length, table.far[i].bindposes.Length, "same bones");
             Assert.AreEqual(table.far[i].vertexCount, table.far[i].GetBonesPerVertex().Length, "every vertex weighted");
             Assert.AreEqual(i, table.Find(table.far[i]));

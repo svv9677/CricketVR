@@ -16,23 +16,36 @@ using UnityEngine;
 /// nearer than the step out, so someone standing at the line does not flick between the two.
 /// Only the mesh changes: bones, materials and animation are the renderer's own.
 ///
+/// Since 2026-12-07 where the head is turned counts too (the headset runs out of GPU time, worst
+/// with the spin field's men a few metres away): someone well to the side of the gaze, where the
+/// lenses and foveation blur everything, gets the next lighter mesh, and someone out of view (the
+/// keeper and slips behind) the far one - they still cost their shadow and skinning. Beyond
+/// TinyBeyond, where a man is a few dozen pixels, a fourth and lightest mesh.
+///
 /// On the Systems object of Splash, CricketVR and Nets (until 2026-11-15 one was made in code and
 /// kept across scenes).
 /// </summary>
 public class PersonLod : MonoBehaviour
 {
     /// Beyond these (effective metres) the mid and the far mesh.
-    public const float MidBeyond = 12f, FarBeyond = 25f;
+    public const float MidBeyond = 12f, FarBeyond = 25f, TinyBeyond = 38f;
     private const float Return = 1.5f;
+    /// Degrees from the gaze to a person's nearest edge: beyond Periphery one mesh lighter, beyond
+    /// OutOfView (the headset sees about 50 to the side) the far one. Coming back waits ReturnAngle.
+    public const float Periphery = 40f, OutOfView = 70f;
+    private const float ReturnAngle = 5f;
+    /// Half a person's height (m): how far their edge is from their middle.
+    private const float HalfPerson = 0.9f;
     /// How often the scene is searched for people (new ones appear: fielder looks, replay stand-ins).
     private const float RescanSeconds = 1f;
     /// The field of view a camera counts as unzoomed at (the headset's is about this).
     private const float PlainFov = 90f;
 
-    private struct Person
+    private class Person
     {
         public SkinnedMeshRenderer skin;
-        public Mesh full, mid, far;
+        public Mesh[] meshes;       // full, mid, far, tiny
+        public int distance, zone;
     }
 
     [Tooltip("Resources/" + PersonLodTable.ResourceName + ": each person mesh with its lighter ones.")]
@@ -62,49 +75,63 @@ public class PersonLod : MonoBehaviour
                 people.RemoveAt(i);
                 continue;
             }
-            if (!p.skin.isVisible && p.skin.sharedMesh == p.far)
-                continue;       // out of every view: nothing to gain from deciding now
-            Mesh want = Choose(p, ViewDistance(p.skin.bounds.center, count));
+            View(p.skin.bounds.center, count, out float d, out float angle);
+            p.distance = Level(p.distance, d);
+            p.zone = Zone(p.zone, angle);
+            Mesh want = p.meshes[Drawn(p.distance, p.zone)];
             if (want != p.skin.sharedMesh)
                 p.skin.sharedMesh = want;
         }
     }
 
-    /// The mesh for someone this far away, given the one they have now.
-    private static Mesh Choose(Person p, float d)
-    {
-        Mesh now = p.skin.sharedMesh;
-        int level = Level(now == p.far ? 2 : now == p.mid ? 1 : 0, d);
-        return level == 2 ? p.far : level == 1 ? p.mid : p.full;
-    }
-
-    /// 0 full, 1 mid, 2 far: the level for someone `d` effective metres away who is at `now`.
+    /// 0 full, 1 mid, 2 far, 3 tiny: the level for someone `d` effective metres away who is at `now`.
     public static int Level(int now, float d)
     {
-        int wanted = d > FarBeyond ? 2 : d > MidBeyond ? 1 : 0;
+        int wanted = d > TinyBeyond ? 3 : d > FarBeyond ? 2 : d > MidBeyond ? 1 : 0;
         if (wanted >= now)
             return wanted;
         // Coming nearer: only once clearly inside the line.
-        if (now == 2 && d > FarBeyond - Return)
+        if (now == 3 && d > TinyBeyond - Return)
+            return 3;
+        if (now >= 2 && d > FarBeyond - Return)
             return 2;
         return d > MidBeyond - Return ? 1 : 0;
     }
 
-    /// Metres to the nearest camera drawing the scene, shortened by that camera's zoom.
-    private float ViewDistance(Vector3 at, int count)
+    /// 0 ahead, 1 to the side, 2 out of view: for an edge `angle` degrees off the gaze.
+    public static int Zone(int now, float angle)
     {
-        float best = float.PositiveInfinity;
+        int wanted = angle > OutOfView ? 2 : angle > Periphery ? 1 : 0;
+        if (wanted >= now)
+            return wanted;
+        if (now == 2 && angle > OutOfView - ReturnAngle)
+            return 2;
+        return angle > Periphery - ReturnAngle ? 1 : 0;
+    }
+
+    /// The mesh drawn for a distance level seen in a zone.
+    public static int Drawn(int distance, int zone) =>
+        zone == 0 ? distance : zone == 1 ? Mathf.Max(distance, Mathf.Min(distance + 1, 2)) : Mathf.Max(distance, 2);
+
+    /// Metres to the nearest camera drawing the scene (shortened by its zoom), and the least angle
+    /// off any camera's gaze.
+    private void View(Vector3 at, int count, out float distance, out float angle)
+    {
+        distance = float.PositiveInfinity;
+        angle = 180f;
         for (int c = 0; c < count; c++)
         {
             Camera cam = cameras[c];
             if (cam == null || !cam.isActiveAndEnabled)
                 continue;
-            float d = Vector3.Distance(cam.transform.position, at);
+            Vector3 to = at - cam.transform.position;
+            float d = to.magnitude;
+            float half = Mathf.Asin(Mathf.Min(1f, HalfPerson / Mathf.Max(d, 1e-3f))) * Mathf.Rad2Deg;
+            angle = Mathf.Min(angle, Mathf.Max(0f, Vector3.Angle(cam.transform.forward, to) - half));
             if (!cam.stereoEnabled && cam.fieldOfView < PlainFov)
                 d *= Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(PlainFov * 0.5f * Mathf.Deg2Rad);
-            best = Mathf.Min(best, d);
+            distance = Mathf.Min(distance, d);
         }
-        return best;
     }
 
     private void Rescan()
@@ -114,11 +141,18 @@ public class PersonLod : MonoBehaviour
         {
             if (known.Contains(skin))
                 continue;
+            // Lashes cast nothing anyone can see: one draw less a person in the shadow map.
+            if (skin.sharedMesh != null && skin.sharedMesh.name.EndsWith("Eyelashes"))
+                skin.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             int at = table.Find(skin.sharedMesh);
             if (at < 0)
                 continue;
             known.Add(skin);
-            people.Add(new Person { skin = skin, full = table.full[at], mid = table.mid[at], far = table.far[at] });
+            people.Add(new Person
+            {
+                skin = skin,
+                meshes = new[] { table.full[at], table.mid[at], table.far[at], table.tiny[at] },
+            });
         }
     }
 }
