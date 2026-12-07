@@ -317,7 +317,7 @@ public partial class AnimatedBowler : MonoBehaviour
     {
         BowlerCameOn(index);
         baseBowlerInfo = myBowlers.data[index];
-        currentBowlerInfo = LeftArm ? MirrorMark(baseBowlerInfo) : baseBowlerInfo;
+        currentBowlerInfo = LeftArm ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo);
     }
 
     /// <summary>

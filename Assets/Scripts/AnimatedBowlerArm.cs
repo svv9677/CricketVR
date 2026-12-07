@@ -93,7 +93,7 @@ public partial class AnimatedBowler
             baseBowlerInfo = currentBowlerInfo;
         if (baseBowlerInfo != null)
         {
-            currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : baseBowlerInfo, left, animator, BowlerOn);
+            currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo), left, animator, BowlerOn);
             if (RoundTheWicket && currentBowlerInfo != null)
                 currentBowlerInfo = currentBowlerInfo.ShiftedCopy(new Vector3(0f, 0f, left ? 1.55f : -1.55f));
         }
@@ -101,6 +101,22 @@ public partial class AnimatedBowler
         MoveHand(left);
     }
 
+
+    /// One turn of the Run clip moves him this far (measured on the prefab's Animator, 2026-12-07:
+    /// 4 loops = 8.00 m forward and 0.40 m across).
+    public static readonly Vector3 RunLoop = new Vector3(2.0f, 0f, 0.1f);
+
+    /// A right-arm quick runs in one stride loop further (2026-12-07: "slightly longer"): the extra
+    /// loop and his mark back by exactly what it covers, so his feet do not slide and he lets go
+    /// where he did. Anyone else's mark as it was; a left-armer's is MirrorMark's.
+    public static AFInfo LongerRunUp(AFInfo a)
+    {
+        if (a == null || a.myIndex != MocapDelivery.PaceAction)
+            return a;
+        AFInfo m = a.ShiftedCopy(-RunLoop);
+        m.runRepeat++;
+        return m;
+    }
 
     /// The controller's Mirror to this ball's arm (again after fielding swapped the controller).
     private void ApplyMirror()
