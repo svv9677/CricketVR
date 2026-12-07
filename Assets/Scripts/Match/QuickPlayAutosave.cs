@@ -35,6 +35,8 @@ public class QuickPlayAutosave : MonoBehaviour
             bool ok = HUD.Instance.Restore(resume) && MatchFlow.Restore(resume);
             Debug.Log(ok ? $"[QuickPlay] continued {MatchFormat.Label()} at {resume.ScoreText}"
                          : $"[QuickPlay] the saved {MatchFormat.Label()} match did not fit: a new one");
+            if (ok)
+                FieldCaptain.Restore(resume);
         }
         Main.Instance.onGameStateChanged += OnGameState;     // after MatchFlow's: it has checked the end
         subscribed = true;
@@ -102,6 +104,7 @@ public class QuickPlayAutosave : MonoBehaviour
         var m = new MatchSnapshot();
         HUD.Instance.Capture(m, outs);
         MatchFlow.Capture(m);
+        FieldCaptain.Capture(m);
         slot.match = m;
         slot.inProgress = true;
         QuickPlaySlots.Save(slot);

@@ -100,6 +100,7 @@ public partial class HUD : MonoBehaviour
         CurrentRunner = Batsmen[1];
         NextBatsmanIndex = 2;
 
+        List<Bowler> before = Bowlers;
         Bowlers = new List<Bowler>();
         // Who bowls when is the captain's (BowlingAttack.PickNextBowler), not the order of the list.
         foreach (TeamSheet.BowlerEntry entry in teams.bowlers)
@@ -108,6 +109,7 @@ public partial class HUD : MonoBehaviour
             Bowlers.Add(bo);
             AnimatedBowler.Instance.myBowlers.data.Add(AnimatedBowler.Instance.configs.data[((int)bo.Type) - 1]);
         }
+        KeepActions(before, Bowlers);
         BowlingAttack.NewInnings();
         NoBalls.NewInnings();
         int opener = BowlingAttack.PickNextBowler(Bowlers, null, 0, TotalOvers, () => Random.value);

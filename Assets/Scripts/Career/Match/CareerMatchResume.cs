@@ -46,6 +46,7 @@ public partial class CareerMatch
         var r = new CareerResumeState { hasMatch = true };
         hud.Capture(r.match, outs);
         MatchFlow.Capture(r.match);
+        FieldCaptain.Capture(r.match);
         foreach (Batsman b in hud.Batsmen)
         {
             r.batterFours.Add(b != null && fours.TryGetValue(b, out int f) ? f : 0);
@@ -75,6 +76,7 @@ public partial class CareerMatch
             Debug.LogWarning("[CareerMatch] the saved match did not fit the scoreboard: played from the first ball");
             return;
         }
+        FieldCaptain.Restore(r.match);
         for (int i = 0; i < hud.Batsmen.Count; i++)
         {
             Batsman b = hud.Batsmen[i];
