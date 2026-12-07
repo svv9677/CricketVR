@@ -471,6 +471,12 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1667715019}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!23 &89568096 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 7550438170069866632, guid: 0c60afcf963c145429f599101ad1d3d7,
+    type: 3}
+  m_PrefabInstance: {fileID: 5614205249202218237}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &189299313
 GameObject:
   m_ObjectHideFlags: 0
@@ -2465,6 +2471,10 @@ MonoBehaviour:
     dark: {fileID: 2100000, guid: ca52b116359bb4b378acd01b0e4cbe4c, type: 2}
   - renderer: {fileID: 5614205249202218238}
     dark: {fileID: 2100000, guid: 9cbfc5d4efdd5476db06f3757e8e258b, type: 2}
+  - renderer: {fileID: 89568096}
+    dark: {fileID: 2100000, guid: 17beb78291297486c89b12ccad7ed0c4, type: 2}
+  - renderer: {fileID: 1897123591}
+    dark: {fileID: 2100000, guid: 0ad5628ca26634e9bb3b1191ff517f19, type: 2}
 --- !u!1 &1258807280
 GameObject:
   m_ObjectHideFlags: 0
@@ -3701,6 +3711,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5f7201a12d95ffc409449d95f23cf332, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!23 &1897123591 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3973357585284901894, guid: 0c60afcf963c145429f599101ad1d3d7,
+    type: 3}
+  m_PrefabInstance: {fileID: 5614205249202218237}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1903038867
 GameObject:
   m_ObjectHideFlags: 0
