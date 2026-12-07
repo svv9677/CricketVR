@@ -30,7 +30,7 @@ public class BatWhoosh : MonoBehaviour
     /// Loudness grows as speed to this power (see above).
     public const float Exponent = 1.6f;
     /// Volume at FullAt (the Bat channel lifts it a further 4 dB). 3 dB under the first 0.75, and the
-    /// band an eighth higher (2026-12-07: "slightly softer and a little higher pitched").
+    /// band an eighth higher (2026-12-07: "slightly softer and a little higher pitched"; then higher again, a further seventh).
     private const float MaxVolume = 0.53f;
     /// A jump bigger than this in one frame is the rig moving (an end change, a recentre), not a swing.
     private const float TeleportMetres = 0.8f;
@@ -123,9 +123,9 @@ public class BatWhoosh : MonoBehaviour
     private void Apply(float s)
     {
         gain.target = Loudness(s) * MaxVolume;
-        source.pitch = Mathf.Lerp(0.9f, 1.46f, Mathf.InverseLerp(SilentBelow, FullAt, s));
-        low.cutoffFrequency = Mathf.Clamp(560f + 170f * s, 675f, 7900f);
-        high.cutoffFrequency = Mathf.Clamp(90f + 16f * s, 112f, 675f);
+        source.pitch = Mathf.Lerp(1.03f, 1.67f, Mathf.InverseLerp(SilentBelow, FullAt, s));
+        low.cutoffFrequency = Mathf.Clamp(640f + 195f * s, 770f, 9000f);
+        high.cutoffFrequency = Mathf.Clamp(103f + 18f * s, 128f, 770f);
     }
 
     /// 0 to 1: how loud the air off a blade moving at `s` m/s is, against a full swing.

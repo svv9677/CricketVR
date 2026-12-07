@@ -16,16 +16,16 @@ public class AudioFeelTests
     [Test]
     public void TheSoftestTouchOnTheGroundIsHeardAndFelt()
     {
-        Assert.GreaterOrEqual(ImpactCurves.TapVolume(0f, 0f), 0.4f);
+        Assert.GreaterOrEqual(ImpactCurves.TapVolume(0f, 0f), 0.3f);
         ImpactCurves.TapHaptics(0f, 0f, out float strength, out float seconds);
-        Assert.GreaterOrEqual(strength, 0.5f);
+        Assert.GreaterOrEqual(strength, 0.35f);
         Assert.GreaterOrEqual(seconds, 0.06f);
         Assert.Greater(ImpactCurves.TapVolume(2f, 0f), ImpactCurves.TapVolume(0.2f, 0f));
         Assert.Greater(ImpactCurves.TapVolume(0.2f, 0.1f), ImpactCurves.TapVolume(0.2f, 0f), "pushed in");
         ImpactCurves.TapHaptics(0f, 0.1f, out float pushed, out _);
         Assert.Greater(pushed, strength);
         ImpactCurves.HitHaptics(1f, true, out float block, out float blockSeconds);
-        Assert.GreaterOrEqual(block, 0.4f);
+        Assert.GreaterOrEqual(block, 0.28f);
         Assert.GreaterOrEqual(blockSeconds, 0.07f);
     }
 

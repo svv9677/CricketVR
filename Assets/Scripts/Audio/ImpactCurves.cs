@@ -8,7 +8,7 @@ using UnityEngine;
 /// that keeps the softest block plainly heard and felt. Brightness rises with the speed; a mishit is
 /// duller than a clean one and buzzes the hand harder.
 ///
-/// The ground has a high floor (2026-12-07, headset: "even a very soft touch on the floor must have a
+/// The ground has a floor, higher than the ball's (2026-12-07, headset: "even a very soft touch on the floor must have a
 /// clear sound and vibration"), raised by speed and by how far the hand pushes into the ground: the
 /// bat is stopped there, so in a real hand that push is force.
 /// </summary>
@@ -17,17 +17,17 @@ public static class ImpactCurves
     /// Closing speed (m/s) of a full-blooded strike, and the volume there. A little under 1: the Bat
     /// channel lifts it 4 dB, and the hardest hit must not clip.
     public const float FullHit = 32f, HitCeiling = 0.95f;
-    /// The quietest bat-ball contact: reached below about 7 m/s.
-    public const float HitFloor = 0.22f;
+    /// The quietest bat-ball contact: reached below about 5 m/s.
+    public const float HitFloor = 0.16f;
     /// The softest touch on the ground, and the most a thump can be.
-    public const float TapFloor = 0.45f, TapCeiling = 0.95f;
+    public const float TapFloor = 0.33f, TapCeiling = 0.95f;
     /// Coming down this fast (m/s), or pushed this far into the ground (m), is as hard as it gets.
     public const float HardTap = 4f, FullPush = 0.15f;
 
     public static float HitVolume(float speed) => Mathf.Clamp(HitCeiling * speed / FullHit, HitFloor, HitCeiling);
 
     public static float TapVolume(float speed, float depth) =>
-        Mathf.Min(TapCeiling, TapFloor + 0.35f * Mathf.Clamp01(speed / HardTap) + 0.3f * Mathf.Clamp01(depth / FullPush));
+        Mathf.Min(TapCeiling, TapFloor + 0.4f * Mathf.Clamp01(speed / HardTap) + 0.35f * Mathf.Clamp01(depth / FullPush));
 
     public static bool Clean(BatContact.ContactKind kind) =>
         kind == BatContact.ContactKind.Middled || kind == BatContact.ContactKind.Good;
@@ -51,14 +51,14 @@ public static class ImpactCurves
     public static void HitHaptics(float speed, bool clean, out float strength, out float seconds)
     {
         float hard = Mathf.Clamp01(speed / 28f);
-        strength = Mathf.Clamp((0.1f + 0.9f * hard) * (clean ? 1f : 1.35f), 0.4f, 1f);
+        strength = Mathf.Clamp((0.1f + 0.9f * hard) * (clean ? 1f : 1.35f), 0.28f, 1f);
         seconds = Mathf.Lerp(0.07f, 0.24f, hard) + (clean ? 0f : 0.12f);
     }
 
     public static void TapHaptics(float speed, float depth, out float strength, out float seconds)
     {
         float hard = Mathf.Clamp01(speed / HardTap), push = Mathf.Clamp01(depth / FullPush);
-        strength = Mathf.Clamp01(0.55f + 0.45f * hard + 0.45f * push);
+        strength = Mathf.Clamp01(0.4f + 0.55f * hard + 0.55f * push);
         seconds = 0.07f + 0.05f * hard + 0.05f * push;
     }
 
