@@ -195,11 +195,8 @@ public static class MocapDelivery
     }
 
     /// His mark further from the stumps for a clip that crowds them (Delivery.creaseWide): only
-    /// when his mark is on the side he bowls from over the wicket (right-arm +z, left-arm -z). Truly
-    /// round the wicket he is already well clear, his arm turns away from the stumps, and more would
-    /// put his back foot on the return crease (a right-armer's mark stays +z even then, so the flag
-    /// says so). A left-armer's pace mark "round" is still on the over
-    /// side (AnimatedBowlerArm.RunUpEnd), so it is moved.
+    /// when his mark is on the side he bowls from over the wicket (right-arm +z, left-arm -z). Round
+    /// the wicket has its own line (AnimatedBowlerRound.RoundMark) and takes none of this.
     public static AFInfo Wider(AFInfo mark, bool leftArm, bool roundTheWicket, Animator animator, Bowler bowler, out float moved)
     {
         moved = 0f;

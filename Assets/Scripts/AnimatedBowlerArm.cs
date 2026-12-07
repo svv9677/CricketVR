@@ -26,7 +26,7 @@ public partial class AnimatedBowler
 
     /// He bowls left-arm this ball.
     public bool LeftArm { get; private set; }
-    /// Local pass-and-play: bowl round the wicket (shifted to the opposite side of the stumps).
+    /// Local pass-and-play: bowl round the wicket (AnimatedBowlerRound).
     public bool RoundTheWicket { get; set; }
 
     private AFInfo baseBowlerInfo;
@@ -59,6 +59,7 @@ public partial class AnimatedBowler
 
     /// This ball's step out from the stumps (MocapDelivery.Wider), signed z.
     private float creaseShift;
+    private bool roundCaptured;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -90,16 +91,19 @@ public partial class AnimatedBowler
     public void SetArm(bool left)
     {
         LeftArm = left;
-        EndPose.SetBowlerArm(left);
+        // The non-striker stands across the stumps from wherever this ball is bowled from.
+        EndPose.SetBowlerArm(left != RoundTheWicket);
         if (baseBowlerInfo == null)
             baseBowlerInfo = currentBowlerInfo;
         creaseShift = 0f;
         if (baseBowlerInfo != null)
         {
             currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo), left, animator, BowlerOn);
-            if (RoundTheWicket && currentBowlerInfo != null)
-                currentBowlerInfo = currentBowlerInfo.ShiftedCopy(new Vector3(0f, 0f, left ? 1.55f : -1.55f));
-            currentBowlerInfo = MocapDelivery.Wider(currentBowlerInfo, left, RoundTheWicket, animator, BowlerOn, out creaseShift);
+            roundCaptured = MocapDelivery.TryChoose(animator, currentBowlerInfo.myIndex, BowlerOn, out _);
+            if (RoundTheWicket)
+                currentBowlerInfo = RoundMark(currentBowlerInfo, left, roundCaptured);
+            else
+                currentBowlerInfo = MocapDelivery.Wider(currentBowlerInfo, left, false, animator, BowlerOn, out creaseShift);
         }
         ApplyMirror();
         MoveHand(left);
@@ -193,6 +197,8 @@ public partial class AnimatedBowler
             return;
         Vector3 step = animator.rootPosition - transform.position;
         Quaternion turn = animator.rootRotation * Quaternion.Inverse(transform.rotation);
+        if (!ballInHand && !Fielding)
+            KeepOffTheLine(ref step);
         if (!LeftArm || Fielding)
         {
             transform.position += step;
@@ -217,7 +223,7 @@ public partial class AnimatedBowler
         float stride = Mathf.Max(0f, (Quaternion.Inverse(transform.rotation) * step).z);
         // A clip's own step out from the stumps goes on after RunUpEnd, whose LeftClear would swallow it.
         Vector3 wide = Vector3.forward * creaseShift;
-        Vector3 end = RunUpEnd(currentBowlerInfo.startPos - wide) + wide;
+        Vector3 end = RoundTheWicket ? RoundEnd(true, currentBowlerInfo.myIndex, roundCaptured) : RunUpEnd(currentBowlerInfo.startPos - wide) + wide;
         Vector3 to = new Vector3(end.x - transform.position.x, 0f, end.z - transform.position.z);
         Vector3 dir = to.x > 0.05f ? to.normalized : Vector3.right;
         transform.position += dir * stride + Vector3.up * step.y;
