@@ -738,22 +738,6 @@ public static class LocalMatchSceneBuilder
 
     private const float RadarSize = 400f, RadarLine = 2f;
 
-    /// A centred disc, or with unequal sides a stadium shape (straight sides, round ends): the
-    /// disc sprite 9-sliced so its corner radius is half the shorter side. One quad batch each.
-    private static RectTransform MakeShape(Transform parent, string name, Vector2 size, Color color, bool raycast = false)
-    {
-        RectTransform rt = MakeDot(parent, name, 1f, color, raycast);
-        rt.sizeDelta = size;
-        Image img = rt.GetComponent<Image>();
-        img.sprite = UIStyle.Disc;
-        if (!Mathf.Approximately(size.x, size.y))
-        {
-            img.type = Image.Type.Sliced;
-            img.pixelsPerUnitMultiplier = 128f / (Mathf.Min(size.x, size.y) * 0.5f);
-        }
-        return rt;
-    }
-
     private static WebFieldRadar BuildFieldRadar(Transform parent, WebMatchApp app)
     {
         AddVLayout(parent.gameObject, 8f, 14);
@@ -771,21 +755,11 @@ public static class LocalMatchSceneBuilder
         holder.transform.SetParent(parent, false);
         holder.AddComponent<RectTransform>();
         holder.AddComponent<LayoutElement>().preferredHeight = RadarSize;
-        RectTransform radarRt = MakeShape(holder.transform, "GroundRadar", Vector2.one * RadarSize, Color.white, raycast: true);
+        RectTransform radarRt = GroundRadarArt.Shape(holder.transform, "GroundRadar", Vector2.one * RadarSize, Color.white, raycast: true);
         GameObject radarGo = radarRt.gameObject;
-        MakeShape(radarRt, "Grass", Vector2.one * (RadarSize - 2f * RadarLine), GrassGreen);
+        GroundRadarArt.Shape(radarRt, "Grass", Vector2.one * (RadarSize - 2f * RadarLine), GrassGreen);
 
-        float pxPerMetre = RadarSize * 0.5f / LocalFieldRules.DefaultBoundary;
-        float stumps = BallDelivery.BatsmanStumpsX - BallDelivery.BowlerStumpsX;
-        var circle = new Vector2(2f * FieldSets.RingRadius, 2f * FieldSets.RingRadius + stumps) * pxPerMetre;
-        var middle = new Vector2(0f, (BallDelivery.BatsmanStumpsX + BallDelivery.BowlerStumpsX) * 0.5f * pxPerMetre);
-        MakeShape(radarRt, "InnerRing", circle, new Color(0.75f, 0.86f, 0.75f)).anchoredPosition = middle;
-        MakeShape(radarRt, "InnerGrass", circle - Vector2.one * (2f * RadarLine), GrassGreen).anchoredPosition = middle;
-
-        // 3.05 m wide, the stumps and the 1.22 m behind each.
-        RectTransform pitch = MakeDot(radarRt, "CentrePitch", 1f, PitchGreen);
-        pitch.sizeDelta = new Vector2(3.05f, stumps + 2.44f) * pxPerMetre;
-        pitch.anchoredPosition = middle;
+        GroundRadarArt.Markings(radarRt, RadarSize, RadarLine, GrassGreen, PitchGreen);
 
         RectTransform[] dots = new RectTransform[LocalFieldRules.FielderCount];
         for (int i = 0; i < dots.Length; i++)

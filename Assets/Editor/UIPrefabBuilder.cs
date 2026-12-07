@@ -92,6 +92,7 @@ public static class UIPrefabBuilder
 
         TextMeshProUGUI bowler = PlayCard(panel.transform, c);
         ReplayCard(panel.transform);
+        FieldPreviewBuilder.Build(root, panel.transform);
 
         SetField(c, "panel", panel);
         SetField(c, "bowlerLabel", bowler);
@@ -147,7 +148,7 @@ public static class UIPrefabBuilder
                                                             UIStyle.AccentText, UIStyle.Control, TextAlignmentOptions.Center);
         Button faster = UIControls.ActionButton(speed, "+", c.OnFaster, false, UIStyle.Control, 88f);
 
-        Toggle front = UIControls.ToggleButton(card, "Screen in front", c.OnScreenInFront);
+        Toggle front = UIControls.ToggleButton(card, "Show replay", c.OnScreenInFront);
 
         SetField(c, "replayButton", replay);
         SetField(c, "pauseButton", pause);
