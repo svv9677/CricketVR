@@ -35,6 +35,12 @@ public static class MocapDelivery
         /// The action's speed against the game's own for this ball (the controller's Time
         /// parameter, which also plays his follow-through): 1 for a quick.
         public float actionSpeed;
+        /// The bowling arm turned this much further from the head around the release
+        /// (AnimatedBowlerWide), from the sidecar's <c>arm_out_deg</c>.
+        public float armOutDegrees;
+        /// His mark this much further out from the stumps (metres; the sidecar's <c>crease_wide</c>,
+        /// applied by <see cref="Wider"/>).
+        public float creaseWide;
         /// The same clip bowled by a medium-pacer (Action 4): his own mark trims, run-up pace and
         /// action speed, from the sidecar's <c>medium_*</c> fields. Null when the clip has none:
         /// a medium-pacer then bowls it with the quick's values (as before 2026-11-17).
@@ -72,6 +78,7 @@ public static class MocapDelivery
         public int action;
         public float mark_forward, mark_wide, run_pace = 1f;
         public float trim_forward, trim_wide, left_back;
+        public float arm_out_deg, crease_wide;
         public int priority;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
@@ -95,6 +102,7 @@ public static class MocapDelivery
                 state = t.name.Substring(0, t.name.Length - ".mocap".Length), action = s.action,
                 markForward = s.mark_forward + s.trim_forward, markWide = s.mark_wide + s.trim_wide,
                 leftBack = s.left_back, runPace = s.run_pace > 0f ? s.run_pace : 1f, actionSpeed = 1f,
+                armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide,
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
@@ -184,6 +192,23 @@ public static class MocapDelivery
         foreach (AnimatorControllerParameter p in animator.parameters)
             if (p.name == RunPaceParam && p.type == AnimatorControllerParameterType.Float)
                 animator.SetFloat(RunPaceParam, pace);
+    }
+
+    /// His mark further from the stumps for a clip that crowds them (Delivery.creaseWide): only
+    /// when his mark is on the side he bowls from over the wicket (right-arm +z, left-arm -z). Truly
+    /// round the wicket he is already well clear, his arm turns away from the stumps, and more would
+    /// put his back foot on the return crease (a right-armer's mark stays +z even then, so the flag
+    /// says so). A left-armer's pace mark "round" is still on the over
+    /// side (AnimatedBowlerArm.RunUpEnd), so it is moved.
+    public static AFInfo Wider(AFInfo mark, bool leftArm, bool roundTheWicket, Animator animator, Bowler bowler, out float moved)
+    {
+        moved = 0f;
+        float overSide = leftArm ? -1f : 1f;
+        if (mark == null || (roundTheWicket && !leftArm) || Mathf.Sign(mark.startPos.z) != overSide ||
+            !TryChoose(animator, mark.myIndex, bowler, out Delivery d) || d.creaseWide == 0f)
+            return mark;
+        moved = overSide * d.creaseWide;
+        return mark.ShiftedCopy(new Vector3(0f, 0f, moved));
     }
 
     /// His mark for this ball: moved for the captured action's own ground when he will bowl it.

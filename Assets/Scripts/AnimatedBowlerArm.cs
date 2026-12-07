@@ -57,6 +57,8 @@ public partial class AnimatedBowler
             EndPose.SetBowlerArm(WillBowlLeftArm(b));
     }
 
+    /// This ball's step out from the stumps (MocapDelivery.Wider), signed z.
+    private float creaseShift;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -91,11 +93,13 @@ public partial class AnimatedBowler
         EndPose.SetBowlerArm(left);
         if (baseBowlerInfo == null)
             baseBowlerInfo = currentBowlerInfo;
+        creaseShift = 0f;
         if (baseBowlerInfo != null)
         {
             currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo), left, animator, BowlerOn);
             if (RoundTheWicket && currentBowlerInfo != null)
                 currentBowlerInfo = currentBowlerInfo.ShiftedCopy(new Vector3(0f, 0f, left ? 1.55f : -1.55f));
+            currentBowlerInfo = MocapDelivery.Wider(currentBowlerInfo, left, RoundTheWicket, animator, BowlerOn, out creaseShift);
         }
         ApplyMirror();
         MoveHand(left);
@@ -211,7 +215,9 @@ public partial class AnimatedBowler
     {
         // The clip's own stride along his facing (its sideways sway cancels out over a run).
         float stride = Mathf.Max(0f, (Quaternion.Inverse(transform.rotation) * step).z);
-        Vector3 end = RunUpEnd(currentBowlerInfo.startPos);
+        // A clip's own step out from the stumps goes on after RunUpEnd, whose LeftClear would swallow it.
+        Vector3 wide = Vector3.forward * creaseShift;
+        Vector3 end = RunUpEnd(currentBowlerInfo.startPos - wide) + wide;
         Vector3 to = new Vector3(end.x - transform.position.x, 0f, end.z - transform.position.z);
         Vector3 dir = to.x > 0.05f ? to.normalized : Vector3.right;
         transform.position += dir * stride + Vector3.up * step.y;

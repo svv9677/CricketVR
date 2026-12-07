@@ -19,6 +19,8 @@
   "trim_forward": 0.23,
   "trim_wide": 0.81,
   "left_back": 1.89,
+  "arm_out_deg": 13,
+  "crease_wide": 0.35,
   "medium_run_pace": 0.9,
   "medium_action_speed": 0.89,
   "medium_trim_forward": 0.67,

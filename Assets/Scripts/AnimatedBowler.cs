@@ -148,6 +148,8 @@ public partial class AnimatedBowler : MonoBehaviour
             return;
         Main inst = Main.Instance;
 
+        WidenArm();      // before the ball is put on the hand (AnimatedBowlerWide)
+
         // First, before anything below can fail: keep the ball on the hand. The old pin sat at the
         // bottom of LateUpdate, so any exception above it silently left the ball behind.
         HoldBall(inst);
@@ -328,6 +330,7 @@ public partial class AnimatedBowler : MonoBehaviour
     public void ReleaseBall()
     {
         ballInHand = false;
+        WidenArm();
         if (hand != null)
         {
             ReleasePosition = hand.transform.position;
