@@ -13,10 +13,10 @@ using UnityEngine;
 /// </summary>
 public class Umpire : MonoBehaviour
 {
-    /// Behind the stumps for each kind of bowler.
-    /// Umpires stand back far enough to see the bowler's front foot at the crease and the ball
-    /// down the pitch: a little way back to the spinners, much further back to the quicks.
-    private const float BackForPace = 3.6f, BackForSwing = 3.0f, BackForSpin = 1.8f;
+    /// Behind the stumps for each kind of bowler. Umpiring guidance gives 3-4 m as a starting
+    /// point, nearer for the slow bowlers by habit: far enough to see the front foot at the crease
+    /// and the ball down the pitch (a step further back since 2026-12-07; 3.6 / 3.0 / 1.8 before).
+    private const float BackForPace = 4.0f, BackForSwing = 3.4f, BackForSpin = 2.4f;
 
     [Tooltip("His coat's renderers (UmpireBuilder sets them).")]
     [SerializeField] private Renderer[] coat = new Renderer[0];
