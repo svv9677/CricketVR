@@ -100,9 +100,9 @@ public static class Constants
 
     /// Main.BatAmplifier at which the bat behaves like a real one (the settings panel's "Realistic").
     public const float BatPowerRealistic = 75f;
-    /// The bat power every shot uses: 80% of a real swing, the old slider's "80%" (2026-11-03,
-    /// played as the best feel for batting). The slider is gone; this is not a setting.
-    public const float BatPowerFixed = 0.8f * BatPowerRealistic;
+    /// The bat power every shot uses: 90% of a real swing (2026-12-07; it was 80% from 2026-11-03).
+    /// The old slider is gone; this is not a setting.
+    public const float BatPowerFixed = 0.9f * BatPowerRealistic;
 
 
     //For testing(same ball every time)

@@ -173,8 +173,8 @@ public partial class Bat : MonoBehaviour
         // Bat power scales the swing, not the result: a harder swing hits further, while the ball's
         // own pace still rebounds by the real amount. It used to multiply the outgoing velocity,
         // which also multiplied the ball's pace - a ramp off a 17 km/h bat left at 172 km/h from a
-        // 143 km/h delivery. Fixed at 80% of a real swing (Constants.BatPowerFixed); it was a
-        // slider, and 80% was the setting that played best.
+        // 143 km/h delivery. Fixed at 90% of a real swing (Constants.BatPowerFixed); it was a
+        // slider.
         Vector3 batPointVelocity = swingVelocity * BatContact.SwingScale(Constants.BatPowerFixed);
 
         Vector3 incoming = ball.linearVelocity;
