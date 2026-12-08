@@ -31,6 +31,9 @@ public partial class MatchFlow : MonoBehaviour
     public static bool Over { get; private set; }
     /// The target in a chase; 0 when setting a total.
     public static int Target { get; private set; }
+    /// A Test's second and third innings: how far ahead the player's side is (negative behind),
+    /// for a board that has no room for the status line (ClubScoreboard). Null otherwise.
+    public static int? Lead { get; private set; }
     public static string Status { get; private set; }
     /// The AI's first innings, in a chase (null when the player bats first).
     public static AIInnings.Result AIFirst { get; private set; }
@@ -100,6 +103,7 @@ public partial class MatchFlow : MonoBehaviour
         Over = false;
         Status = null;
         Target = 0;
+        Lead = null;
         AIFirst = null;
         Test = false;
     }

@@ -60,8 +60,11 @@ public class ClubScoreboard : MonoBehaviour
         int strikerIndex = Index(hud, hud.CurrentBatsman), otherIndex = Index(hud, hud.CurrentRunner);
         int strikerRuns = hud.CurrentBatsman != null ? hud.CurrentBatsman.Runs : 0;
         int otherRuns = hud.CurrentRunner != null ? hud.CurrentRunner.Runs : 0;
-        return ClubScoreboardFigures.From(hud.Runs, hud.Wickets, hud.Overs, hud.Balls, MatchFlow.Target,
-                                          strikerIndex, strikerRuns, otherIndex, otherRuns, lastWicket);
+        BoardState s = ClubScoreboardFigures.From(hud.Runs, hud.Wickets, hud.Overs, hud.Balls, MatchFlow.Target,
+                                                  strikerIndex, strikerRuns, otherIndex, otherRuns, lastWicket);
+        s.hasLead = MatchFlow.Lead.HasValue;
+        s.lead = MatchFlow.Lead ?? 0;
+        return s;
     }
 
     private static int Index(HUD hud, Batsman b) => b != null && hud.Batsmen != null ? hud.Batsmen.IndexOf(b) : -1;

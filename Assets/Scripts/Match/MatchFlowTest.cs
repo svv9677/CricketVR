@@ -203,6 +203,7 @@ public partial class MatchFlow
         int day = 1 + (matchBalls + live) / (MatchFormat.OversPerDay * 6);
         int n = innings.Count;
         string where;
+        Lead = null;
         if (n == 3)
         {
             Target = FourthTarget();
@@ -213,6 +214,7 @@ public partial class MatchFlow
         else
         {
             int lead = Total(true) + hud.Runs - Total(false);
+            Lead = lead;
             where = lead > 0 ? $"Lead by {lead}" : lead < 0 ? $"Trail by {-lead}" : "Scores level";
         }
         Status = $"Day {Mathf.Min(day, 5)} · {where}";
