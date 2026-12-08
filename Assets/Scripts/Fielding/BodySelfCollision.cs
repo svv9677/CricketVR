@@ -7,7 +7,9 @@ using UnityEngine;
 /// thighs and shins - and any arm that is in it is moved out:
 ///   1. the elbow swung round the shoulder-to-wrist line (the wrist stays where the IK put it, and
 ///      the hand keeps its turn): the smallest swing that clears it;
-///   2. if the hand itself is in the body, the whole arm turned at the shoulder, just enough.
+///   2. if the hand itself is in the body, the whole arm turned at the shoulder, just enough;
+///   3. if an arm is still through a leg (hands busy with the ball), the knee gets out of its way
+///      (BodySelfCollisionKnees).
 /// HumanoidReach keeps its goals clear of the body, but the clip under them (a pick-up, a catch,
 /// the keeper's crouch) and the arm between goal and shoulder were never checked: forearms went
 /// through thighs on pick-ups and gloves into the chest on catches (reported 2026-11-03).
@@ -17,7 +19,7 @@ using UnityEngine;
 /// body (FielderRagdoll), which has its own colliders.
 /// </summary>
 [DefaultExecutionOrder(-40)]
-public class BodySelfCollision : MonoBehaviour
+public partial class BodySelfCollision : MonoBehaviour
 {
     /// Body capsules at human scale 1: radius (metres) about the bone-to-bone line. The torso's is
     /// its depth, not its width (an arm hanging at the side is ~0.2 m off the spine and clear).
@@ -103,6 +105,7 @@ public class BodySelfCollision : MonoBehaviour
         if (ragdoll != null && ragdoll.Busy)
         {
             left.swing = right.swing = 0f;
+            ForgetKnees();
             return;
         }
         scale = Mathf.Max(0.01f, anim.humanScale * transform.lossyScale.y);
@@ -111,6 +114,7 @@ public class BodySelfCollision : MonoBehaviour
         w0R = right.hand != null ? right.hand.position : Vector3.zero;
         Solve(left, ref before, ref after);
         Solve(right, ref before, ref after);
+        OpenKnees();
         LastDepthBefore = before;
         LastDepthAfter = after;
         if (before > WorstBefore) WorstBefore = before;
