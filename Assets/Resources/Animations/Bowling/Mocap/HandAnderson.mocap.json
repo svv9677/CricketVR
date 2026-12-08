@@ -12,7 +12,7 @@
   "exit_blend": 0.25,
   "exit_time": 1.0,
   "mark_forward": 0.895,
-  "mark_wide": -0.077,
+  "mark_wide": -0.013,
   "run_pace": 1.0,
   "priority": 10,
   "source": "hand-animated in Blender (/Users/tarunvadapalli/Documents/Git/CricketVR/Tools/mocap/handanim/BowlingAnimation.blend), base Anderson (captured)",
