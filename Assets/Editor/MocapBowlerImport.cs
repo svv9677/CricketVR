@@ -47,6 +47,9 @@ public static class MocapBowlerImport
         public float loadup_speed = 4.725f;      // Steyn's state speed (4.5) x BowlerSnap's base (1.05)
         public float loadup_exit = 0.465f;
         public float loadup_blend = 0.2f;
+        // A full-length action (run-up, delivery, follow-through in one clip): entered from Idle
+        // when Action is its value, no Jog or Run first, blend seconds in (MocapDelivery.FullMark).
+        public bool full_action;
     }
 
     public static Sidecar ReadSidecar(string fbxPath)
@@ -197,7 +200,7 @@ public static class MocapBowlerSetup
                 changed++;
             WarnIfKeepsBall(sm, clip, side);
         }
-        changed += Prune(sm, run);
+        changed += Prune(sm, run) + Prune(sm, idle);
         MocapDelivery.Reload();            // a new or re-exported clip's sidecar (marks, priority) is read again
         if (changed > 0)
         {
@@ -231,11 +234,12 @@ public static class MocapBowlerSetup
     }
 
     /// The states of a mocap clip that has been deleted (its FBX gone, so the state has no motion):
-    /// reached from Run with Action 5 or more (the game's own actions are 0-4), with its load-up.
-    private static int Prune(AnimatorStateMachine sm, AnimatorState run)
+    /// reached from `from` (Run, or Idle for a full-length action) with Action 5 or more (the game's
+    /// own actions are 0-4), with its load-up.
+    private static int Prune(AnimatorStateMachine sm, AnimatorState from)
     {
         int removed = 0;
-        foreach (AnimatorStateTransition t in run.transitions.ToArray())
+        foreach (AnimatorStateTransition t in from.transitions.ToArray())
         {
             AnimatorState dest = t.destinationState;
             bool mocap = t.conditions.Any(c => c.parameter == "Action" && c.mode == AnimatorConditionMode.Equals && c.threshold >= 5f);
@@ -245,7 +249,7 @@ public static class MocapBowlerSetup
             AnimatorState main = Find(sm, name), lu = Find(sm, name + "LoadUp");
             if (main != null && main.motion != null)
                 continue;
-            run.RemoveTransition(t);
+            from.RemoveTransition(t);
             if (lu != null) sm.RemoveState(lu);
             if (main != null) sm.RemoveState(main);
             Debug.Log($"[MocapBowlerSetup] {name}: its clip is gone; state removed from the bowling controller");
@@ -298,7 +302,16 @@ public static class MocapBowlerSetup
             changed = true;
         }
         AnimatorState entry = lu ?? st;
-        if (!run.transitions.Any(t => t.destinationState == entry))
+        if (side.full_action && !idle.transitions.Any(t => t.destinationState == entry))
+        {
+            AnimatorStateTransition into = idle.AddTransition(entry);
+            into.hasExitTime = false;
+            into.duration = side.blend;
+            into.offset = side.clip_offset;
+            into.AddCondition(AnimatorConditionMode.Equals, side.action, "Action");
+            changed = true;
+        }
+        else if (!side.full_action && !run.transitions.Any(t => t.destinationState == entry))
         {
             AnimatorStateTransition into = run.AddTransition(entry);
             Set(into, side.run_exit, side.blend, lu != null ? 0f : side.clip_offset);

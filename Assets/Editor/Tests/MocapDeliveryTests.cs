@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEngine;
 
 /// A captured action bowled by a medium-pacer (MocapDelivery.AsMedium): his own mark, run-up and
 /// action speed when the clip's sidecar has medium values, the quick's otherwise.
@@ -104,6 +105,36 @@ public class MocapDeliveryTests
         Assert.AreEqual("medium", found.pace);
         Assert.IsFalse(MocapDelivery.Serves(found, MocapDelivery.PaceAction));
         Assert.IsTrue(MocapDelivery.Serves(found, MocapDelivery.MediumAction));
+    }
+
+    /// A full-length action's mark puts the clip's own front toe on the crease where every bowler's
+    /// lands: back by the clip's forward travel, out by its sideways travel, mirrored for a left-armer.
+    [Test]
+    public void AFullActionsMarkPutsItsFrontToeOnTheCrease()
+    {
+        var mark = new AFInfo(new Vector3(-25f, 0f, 2.3f), new Vector3(0f, 90f, 0f), 4, 4.5f, 0, 2);
+        var d = Quick(null); d.full = true; d.toeForward = 9.315f; d.toeRight = 2.317f;
+        foreach (bool left in new[] { false, true })
+        {
+            AFInfo m = MocapDelivery.FullMark(mark, left, d);
+            Quaternion facing = Quaternion.Euler(m.startRot);
+            Vector3 toe = m.startPos + facing * new Vector3(left ? -d.toeRight : d.toeRight, 0f, d.toeForward);
+            Assert.AreEqual(MocapDelivery.ToeAtReleaseX, toe.x, 1e-4f, left ? "left" : "right");
+            Assert.AreEqual(left ? -MocapDelivery.ToeAtReleaseZ : MocapDelivery.ToeAtReleaseZ, toe.z, 1e-4f, left ? "left" : "right");
+            Assert.AreEqual(left ? -2.807f : 2.807f, m.startPos.z, 1e-3f, "starts out wide on his left (a left-armer's right)");
+            Assert.AreEqual(-18.415f, m.startPos.x, 1e-3f);
+        }
+    }
+
+    /// MocapMalinga is a full-length action: its sidecar says so and carries where its front toe goes.
+    [Test]
+    public void MalingaIsAFullLengthAction()
+    {
+        MocapDelivery.Reload();
+        var found = System.Array.Find(MocapDelivery.Captured, d => d.state == "MocapMalinga");
+        Assert.IsTrue(found.full);
+        Assert.Greater(found.toeForward, 5f);
+        Assert.Greater(found.toeRight, 1f);
     }
 
     /// The clips in the project: every one loads with an action speed, and a medium variant only

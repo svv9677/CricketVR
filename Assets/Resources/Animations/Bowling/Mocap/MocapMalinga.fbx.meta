@@ -39,7 +39,7 @@ ModelImporter:
       takeName: Scene
       internalID: -623603649343465320
       firstFrame: 0
-      lastFrame: 46
+      lastFrame: 346
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -59,7 +59,7 @@ ModelImporter:
       bodyMask: 01000000010000000100000001000000010000000100000001000000010000000100000001000000010000000100000001000000
       curves: []
       events:
-      - time: 0.6086956
+      - time: 0.716763
         functionName: ReleaseBall
         data: 
         objectReferenceParameter: {instanceID: 0}

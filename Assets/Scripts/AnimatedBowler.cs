@@ -291,6 +291,15 @@ public partial class AnimatedBowler : MonoBehaviour
         transform.position = currentBowlerInfo.startPos;
         transform.rotation = Quaternion.Euler(currentBowlerInfo.startRot);
 
+        // A full-length action has its own run-up: straight from Idle into it (MocapDelivery).
+        if (MocapDelivery.TryChooseFull(animator, currentBowlerInfo.myIndex, BowlerOn, out MocapDelivery.Delivery full))
+        {
+            animator.SetInteger("Action", full.action);
+            while (!stateInfo.IsName(full.state))
+                yield return null;
+            yield break;
+        }
+
         animator.SetInteger("Action", 1);
 
         while (!stateInfo.IsName("Jog"))

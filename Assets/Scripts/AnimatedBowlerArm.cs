@@ -62,6 +62,8 @@ public partial class AnimatedBowler
     /// Where on the crease this ball is bowled from, against his usual spot (m, + further out).
     private float creaseJitter;
     private bool roundCaptured;
+    /// This ball is a full-length action (MocapDelivery.FullMark): its own run-up, not steered.
+    private bool fullAction;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -100,7 +102,18 @@ public partial class AnimatedBowler
         if (baseBowlerInfo == null)
             baseBowlerInfo = currentBowlerInfo;
         creaseShift = 0f;
-        if (baseBowlerInfo != null)
+        MocapDelivery.Delivery full = default;
+        fullAction = baseBowlerInfo != null && MocapDelivery.TryChooseFull(animator, baseBowlerInfo.myIndex, BowlerOn, out full);
+        if (fullAction)
+        {
+            // His clip's own run-up from a mark that puts its front toe on the crease, a little
+            // wider or closer each ball (creaseJitter) like everyone else.
+            float jitter = (left ? -1f : 1f) * creaseJitter;
+            currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full).ShiftedCopy(new Vector3(0f, 0f, jitter));
+            roundCaptured = true;
+            creaseShift = jitter;
+        }
+        else if (baseBowlerInfo != null)
         {
             currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo), left, animator, BowlerOn);
             roundCaptured = MocapDelivery.TryChoose(animator, currentBowlerInfo.myIndex, BowlerOn, out _);
@@ -221,7 +234,8 @@ public partial class AnimatedBowler
     }
 
     /// Root motion, applied here: a right-armer, and anyone with it off, exactly as the Animator
-    /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored.
+    /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored
+    /// (a full-length action: the clip's step with its turn mirrored throughout, never steered).
     private void OnAnimatorMove()
     {
         if (animator == null)
@@ -238,7 +252,7 @@ public partial class AnimatedBowler
             transform.rotation = turn * transform.rotation;
             return;
         }
-        if (ballInHand && currentBowlerInfo != null)
+        if (ballInHand && currentBowlerInfo != null && !fullAction)
         {
             Steer(step, turn);
             return;
