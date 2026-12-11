@@ -12,6 +12,8 @@ using UnityEngine;
 /// One clip serves a quick and a medium-pacer alike (2026-11-17: "he could be both a fast or medium
 /// pace"). The medium-pacer runs in from his own, shorter mark, and the clip's sidecar can give him
 /// his own mark trims, a gentler run-up and a slower action (<see cref="Delivery.medium"/>).
+/// A clip whose arm speed fits only one kind says so in its sidecar's <c>pace</c> ("fast" or
+/// "medium"; empty: both), and only that kind draws it (2026-12-11, MocapMalinga: measured medium).
 /// </summary>
 public static class MocapDelivery
 {
@@ -48,6 +50,9 @@ public static class MocapDelivery
         /// action speed, from the sidecar's <c>medium_*</c> fields. Null when the clip has none:
         /// a medium-pacer then bowls it with the quick's values (as before 2026-11-17).
         public Variant medium;
+        /// Who bowls it (the sidecar's <c>pace</c>): "fast" only quicks, "medium" only medium-pacers,
+        /// empty both (<see cref="Serves"/>).
+        public string pace;
     }
 
     /// A medium-pacer's mark trims, run-up and action for a clip a quick bowls too.
@@ -84,6 +89,7 @@ public static class MocapDelivery
         public float arm_out_deg, crease_wide;
         public bool follow_arm;
         public int priority;
+        public string pace = "";
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
         public float medium_trim_forward, medium_trim_wide, medium_left_back;
@@ -107,6 +113,7 @@ public static class MocapDelivery
                 markForward = s.mark_forward + s.trim_forward, markWide = s.mark_wide + s.trim_wide,
                 leftBack = s.left_back, runPace = s.run_pace > 0f ? s.run_pace : 1f, actionSpeed = 1f,
                 armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide, followArm = s.follow_arm,
+                pace = s.pace ?? "",
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
@@ -145,7 +152,7 @@ public static class MocapDelivery
             return false;
         var usable = new System.Collections.Generic.List<Delivery>();
         foreach (Delivery d in Captured)
-            if (animator.HasState(0, Animator.StringToHash(d.state)))
+            if (Serves(d, own) && animator.HasState(0, Animator.StringToHash(d.state)))
                 usable.Add(d);
         int pick = Pick(Force == true ? 0 : 1, usable.Count, bowler != null ? bowler.ActionRoll : 0);
         if (pick < 0)
@@ -153,6 +160,11 @@ public static class MocapDelivery
         chosen = own == MediumAction ? AsMedium(usable[pick]) : usable[pick];
         return true;
     }
+
+    /// Whether a bowler whose own action is `own` (Steyn's for a quick, Bumrah's for a medium-pacer)
+    /// may draw this clip: its <c>pace</c> is empty, or names his kind.
+    public static bool Serves(Delivery d, int own) =>
+        string.IsNullOrEmpty(d.pace) || (d.pace == "fast" && own == PaceAction) || (d.pace == "medium" && own == MediumAction);
 
     /// Which of `clips` clips a draw of `roll` falls on, with `own` (0 or 1) more choices for the
     /// bowler's own action ahead of them: -1 for his own. Every choice is equally likely.

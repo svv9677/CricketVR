@@ -78,6 +78,34 @@ public class MocapDeliveryTests
         Assert.Greater(rolls.Count, 1);
     }
 
+    /// A clip marked for one kind of bowler is drawn only by that kind; an unmarked one by both.
+    [Test]
+    public void AClipForOneKindIsDrawnOnlyByThatKind()
+    {
+        var both = Quick(null);
+        var medium = Quick(null); medium.pace = "medium";
+        var fast = Quick(null); fast.pace = "fast";
+        Assert.IsTrue(MocapDelivery.Serves(both, MocapDelivery.PaceAction));
+        Assert.IsTrue(MocapDelivery.Serves(both, MocapDelivery.MediumAction));
+        Assert.IsFalse(MocapDelivery.Serves(medium, MocapDelivery.PaceAction));
+        Assert.IsTrue(MocapDelivery.Serves(medium, MocapDelivery.MediumAction));
+        Assert.IsTrue(MocapDelivery.Serves(fast, MocapDelivery.PaceAction));
+        Assert.IsFalse(MocapDelivery.Serves(fast, MocapDelivery.MediumAction));
+    }
+
+    /// MocapMalinga is a medium-pacer's action (its arm speed, measured 2026-12-11): it loads, and
+    /// only a medium-pacer may draw it.
+    [Test]
+    public void MalingaIsAMediumPacersAction()
+    {
+        MocapDelivery.Reload();
+        var found = System.Array.Find(MocapDelivery.Captured, d => d.state == "MocapMalinga");
+        Assert.AreEqual("MocapMalinga", found.state, "no MocapMalinga sidecar loaded");
+        Assert.AreEqual("medium", found.pace);
+        Assert.IsFalse(MocapDelivery.Serves(found, MocapDelivery.PaceAction));
+        Assert.IsTrue(MocapDelivery.Serves(found, MocapDelivery.MediumAction));
+    }
+
     /// The clips in the project: every one loads with an action speed, and a medium variant only
     /// when its sidecar has a medium run-up pace.
     [Test]
