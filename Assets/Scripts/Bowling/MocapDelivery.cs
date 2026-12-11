@@ -162,7 +162,11 @@ public static class MocapDelivery
     {
         chosen = default;
         if (Force == false || (own != PaceAction && own != MediumAction) || animator == null ||
-            animator.runtimeAnimatorController == null || (bowler == null && Force != true))
+            animator.runtimeAnimatorController == null)
+            return false;
+        if (OpenNets.Active && !string.IsNullOrEmpty(OpenNets.Action))
+            return ChosenInTheNets(animator, own, OpenNets.Action, out chosen);
+        if (bowler == null && Force != true)
             return false;
         var usable = new System.Collections.Generic.List<Delivery>();
         foreach (Delivery d in Captured)
@@ -173,6 +177,22 @@ public static class MocapDelivery
             return false;
         chosen = own == MediumAction ? AsMedium(usable[pick]) : usable[pick];
         return true;
+    }
+
+    /// The action the player picked in open nets (OpenNets.Action): his own (false), or the clip by
+    /// name whoever bowls it, unless it is a full-length action and this ball is round the wicket.
+    private static bool ChosenInTheNets(Animator animator, int own, string action, out Delivery chosen)
+    {
+        chosen = default;
+        if (action == OpenNets.OwnAction)
+            return false;
+        foreach (Delivery d in Captured)
+            if (d.state == action && !(d.full && RoundTheWicket(animator)) && animator.HasState(0, Animator.StringToHash(d.state)))
+            {
+                chosen = own == MediumAction ? AsMedium(d) : d;
+                return true;
+            }
+        return false;
     }
 
     private static bool RoundTheWicket(Animator animator) =>

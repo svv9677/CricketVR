@@ -168,8 +168,13 @@ public static class MenuPrefabBuilder
         play.colors = UIStyle.MenuColors(true);
         Transform pair = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
         UIControls.ActionButton(pair, "Career", extras.OnCareer, false);
-        UIControls.ActionButton(pair, "Local Match", extras.OnLocalMatch, false);
-        UIControls.ActionButton(pair, "Settings", screen.OnSettings, false);
+        // Open practice in the nets (2026-12-11), not the career's measured practice. Not named
+        // "Practice in Nets": MenuLayoutBuilder.RemoveNetsButton removes that one. Two rows of two:
+        // four in one row cut "Local Match" short.
+        UIControls.ActionButton(pair, "Nets", extras.OnNets, false);
+        Transform pair2 = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
+        UIControls.ActionButton(pair2, "Local Match", extras.OnLocalMatch, false);
+        UIControls.ActionButton(pair2, "Settings", screen.OnSettings, false);
         UIControls.Divider(column);
         TextMeshProUGUI last = WorldPanelBuilder.Line(column, "No matches played yet", UIStyle.LabelSize, FontStyles.Bold,
                                                       UIStyle.Text, 34f, TextAlignmentOptions.Center);

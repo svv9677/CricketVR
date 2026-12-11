@@ -340,6 +340,7 @@ public partial class SettingsPanel : MonoBehaviour
     /// Back to this bowler type's built-in speed, line, swing and turn.
     public void OnResetBowling()
     {
+        OpenNets.Reset();
         M.reloadTweakables();
         M.ApplyTweaks();
     }

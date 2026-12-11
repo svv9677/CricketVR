@@ -70,6 +70,9 @@ public static class BowlingAttack
         }
         if (!subscribed) { HUD.BallScored += OnBallScored; subscribed = true; }
         Bowler bowler = hud.CurrentBowler;
+        // Open nets: the ball the player picked, every time, when it is this bowler's to bowl.
+        if (OpenNets.Active && OpenNets.DeliveryFor(bowler.Kind) is eDelivery picked)
+            return Shape(MakeDelivery(bowler.Kind, picked, profiles), shape, () => Random.value);
         if (plan == null || planBowler != bowler || planOver != hud.Overs)
         {
             // Fewer variations in a Test, most at the death (FormatRules).

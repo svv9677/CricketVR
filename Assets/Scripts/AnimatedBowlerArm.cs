@@ -73,6 +73,9 @@ public partial class AnimatedBowler
     {
         // No bowler lands on the same spot twice: a little wider or closer each ball.
         creaseJitter = UnityEngine.Random.Range(-CreaseVary, CreaseVary);
+        // Open nets: over, round, or either, as the player set it (OpenNets.Wicket).
+        if (OpenNets.Active)
+            RoundTheWicket = OpenNets.RoundNext(() => UnityEngine.Random.value);
         // A career's sides are its own: the player's choice is for quick play and the free nets.
         SetArm(WillBowlLeftArm(HUD.Instance != null ? HUD.Instance.CurrentBowler : null));
     }

@@ -11,7 +11,8 @@ using UnityEngine.UI;
 /// it belongs to, a new kind of setting gets a new page on the list:
 ///
 ///   Batting        hand, controller, grip
-///   Bowling        bowler type, arm, speed, swing/drift, turn/seam, line, reset  (in a match only)
+///   Bowling        bowler type, arm, speed, swing/drift, turn/seam, line, and in open nets the
+///                  action, delivery and wicket (OpenNetsPanel), reset  (in a match only)
 ///   View & Comfort camera height (this session), recentre at the crease
 ///   Audio          volumes 0-200%: master, bat and ball, crowd, stumps, fielders' calls
 ///   Developer      debug overlay, restart the scene
@@ -61,7 +62,7 @@ public static class SettingsPanelBuilder
 
         Transform home = Page(card, SettingsPanel.HomePage, pages, names);
         Category(home, "Batting", "Hand, controller, grip", c.OnPageBatting);
-        matchOnly.Add(Category(home, "Bowling", "Bowler, arm, speed, swing, turn, line", c.OnPageBowling).gameObject);
+        matchOnly.Add(Category(home, "Bowling", "Bowler, action, delivery, arm, speed, swing, line", c.OnPageBowling).gameObject);
         Category(home, "View & Comfort", "Camera height, recentre", c.OnPageView);
         Category(home, "Audio", "Master, bat, crowd, stumps, fielders", c.OnPageAudio);
         Category(home, "Developer", "Debug overlay, restart", c.OnPageDeveloper);
@@ -90,6 +91,11 @@ public static class SettingsPanelBuilder
         c.swingRange = UIControls.Range(bowling, "Swing", 0f, 1f, 0.05f, c.OnSwingRange);
         c.turnRange = UIControls.Range(bowling, "Turn", -0.1f, 1f, 0.01f, c.OnTurnRange);
         c.lineRange = UIControls.Range(bowling, "Line at the stumps", -DeliveryPicker.LineLimit, DeliveryPicker.LineLimit, 0.01f, c.OnLineRange);
+        // Open nets (2026-12-11): which action, which ball, which side of the wicket (OpenNets).
+        var open = bowling.gameObject.AddComponent<OpenNetsPanel>();
+        open.action = CareerMenuBuilder.StepperRow(bowling, "Action", open.OnActionStep, false, out _);
+        open.delivery = CareerMenuBuilder.StepperRow(bowling, "Delivery", open.OnDeliveryStep, false, out _);
+        open.wicket = CareerMenuBuilder.StepperRow(bowling, "Wicket", open.OnWicketStep, false, out _);
         UIControls.ActionButton(bowling, "Reset bowling", c.OnResetBowling, false);
 
         Transform view = Page(card, "view", pages, names);

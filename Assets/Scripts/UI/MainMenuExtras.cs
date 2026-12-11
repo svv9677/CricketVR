@@ -163,5 +163,7 @@ public class MainMenuExtras : MonoBehaviour
     public void OnMatchSetup() => Push("setup");
     public void OnCustomise() => Push("customise");
     public void OnCareer() => Push("career");
+    /// The home page's Nets (2026-12-11): open practice, the bowler and his bowling the player's own.
+    public void OnNets() => NetsSession.BeginFree();
     public void OnResults() => Push("result");
 }
