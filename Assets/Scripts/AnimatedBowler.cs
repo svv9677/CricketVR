@@ -148,6 +148,9 @@ public partial class AnimatedBowler : MonoBehaviour
             return;
         Main inst = Main.Instance;
 
+        WidenArm();      // before the ball is put on the hand (AnimatedBowlerWide)
+        FollowArm(Time.deltaTime * animator.speed);
+
         // First, before anything below can fail: keep the ball on the hand. The old pin sat at the
         // bottom of LateUpdate, so any exception above it silently left the ball behind.
         HoldBall(inst);
@@ -288,6 +291,15 @@ public partial class AnimatedBowler : MonoBehaviour
         transform.position = currentBowlerInfo.startPos;
         transform.rotation = Quaternion.Euler(currentBowlerInfo.startRot);
 
+        // A full-length action has its own run-up: straight from Idle into it (MocapDelivery).
+        if (MocapDelivery.TryChooseFull(animator, currentBowlerInfo.myIndex, BowlerOn, out MocapDelivery.Delivery full))
+        {
+            animator.SetInteger("Action", full.action);
+            while (!stateInfo.IsName(full.state))
+                yield return null;
+            yield break;
+        }
+
         animator.SetInteger("Action", 1);
 
         while (!stateInfo.IsName("Jog"))
@@ -317,7 +329,7 @@ public partial class AnimatedBowler : MonoBehaviour
     {
         BowlerCameOn(index);
         baseBowlerInfo = myBowlers.data[index];
-        currentBowlerInfo = LeftArm ? MirrorMark(baseBowlerInfo) : baseBowlerInfo;
+        currentBowlerInfo = LeftArm ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo);
     }
 
     /// <summary>
@@ -328,6 +340,7 @@ public partial class AnimatedBowler : MonoBehaviour
     public void ReleaseBall()
     {
         ballInHand = false;
+        WidenArm();
         if (hand != null)
         {
             ReleasePosition = hand.transform.position;

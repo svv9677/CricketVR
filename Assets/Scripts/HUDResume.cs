@@ -9,6 +9,15 @@ using UnityEngine;
 /// </summary>
 public partial class HUD
 {
+    /// A bowler's action is drawn when the match is made, not again for a later innings of it.
+    public static void KeepActions(IList<Bowler> before, IList<Bowler> after)
+    {
+        if (before == null || after == null)
+            return;
+        for (int i = 0; i < before.Count && i < after.Count; i++)
+            after[i].ActionRoll = before[i].ActionRoll;
+    }
+
     public void Capture(MatchSnapshot s, IDictionary<Batsman, string> outs)
     {
         s.runs = Runs; s.wickets = Wickets; s.overs = Overs; s.balls = Balls; s.totalOvers = TotalOvers;
@@ -31,6 +40,8 @@ public partial class HUD
         s.overBowlers.Clear();
         foreach (Bowler b in BowlingAttack.OversSoFar)
             s.overBowlers.Add(Bowlers.IndexOf(b));
+        for (int i = 0; i < Bowlers.Count; i++)
+            s.bowlers[i].actionRoll = Bowlers[i].ActionRoll;
         s.nextFreeHit = NoBalls.NextIsFreeHit;
         s.lastDismissal = LastDismissal;
     }
@@ -58,6 +69,10 @@ public partial class HUD
             Bowlers[i].Balls = s.bowlers[i].balls;
             Bowlers[i].Conceded = s.bowlers[i].conceded;
             Bowlers[i].Wickets = s.bowlers[i].wickets;
+            // His action as drawn when the match was made (before SetBowler: his mark goes by it).
+            // A save without one keeps this load's draw.
+            if (s.bowlers[i].actionRoll >= 0)
+                Bowlers[i].ActionRoll = s.bowlers[i].actionRoll;
         }
         BowlingAttack.NewInnings();
         foreach (int i in s.overBowlers)
@@ -75,6 +90,11 @@ public partial class HUD
             if (!string.IsNullOrEmpty(s.batters[i].howOut))
                 BatterOut?.Invoke(Batsmen[i], s.batters[i].howOut);
         StrikeChanged?.Invoke(CurrentBatsman);
+        // Already in the book: without this AnnounceBall took the last saved ball for a new one at
+        // the next change of state, and an old wicket was celebrated over the next delivery.
+        announcedCount = BowledBalls.Count;
+        announcedLast = announcedCount > 0 ? BowledBalls[announcedCount - 1] : null;
+        pendingOut = null;
         UpdateUI();
         return true;
     }

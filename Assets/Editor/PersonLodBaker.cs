@@ -15,14 +15,15 @@ using UnityEngine;
 ///
 /// Two of them, each cell under 0.1 degrees where it starts (about two of the Quest 2's pixels):
 /// 2 cm from PersonLod.MidBeyond (12 m), 4 cm from PersonLod.FarBeyond (25 m). A fielder's
-/// David.fbx, 46.9k triangles: 19.2k and 8.6k (2026-11-11).
+/// David.fbx, 46.9k triangles: 19.2k and 8.6k (2026-11-11). A third from PersonLod.TinyBeyond
+/// (38 m, cells 6 cm, 0.09 degrees; 2026-12-07).
 ///
 /// Menu: Tools/CricketVR/Bake Person LODs. Re-run it after changing a person model.
 /// </summary>
 public static class PersonLodBaker
 {
     public const string TablePath = "Assets/Resources/" + PersonLodTable.ResourceName + ".asset";
-    public const float MidCell = 0.02f, FarCell = 0.04f;
+    public const float MidCell = 0.02f, FarCell = 0.04f, TinyCell = 0.06f;
     /// Meshes smaller than this are left as they are (eyelashes, socks): little to gain.
     public const int MinVertices = 1500;
     /// Texture patches kept apart: the UV square cut into this many per side.
@@ -33,15 +34,23 @@ public static class PersonLodBaker
         "Assets/Resources/Models/David.fbx",                // fielders, bowler's look, umpire, team-mates
         "Assets/Resources/Models/Bowler.fbx",
         "Assets/Resources/Models/Animated Fielder.fbx",     // the keeper
+        "Assets/Art/Generated/Keeper/Ch28_Body_NoHands.asset", // his body, hands cut away
     };
 
     [MenuItem("Tools/CricketVR/Bake Person LODs")]
     public static void Bake()
     {
-        if (AssetDatabase.LoadAssetAtPath<PersonLodTable>(TablePath) != null)
-            AssetDatabase.DeleteAsset(TablePath);
-        var table = ScriptableObject.CreateInstance<PersonLodTable>();
-        AssetDatabase.CreateAsset(table, TablePath);
+        // The scenes' Systems objects point at the table: it is refilled, not remade.
+        var table = AssetDatabase.LoadAssetAtPath<PersonLodTable>(TablePath);
+        if (table == null)
+        {
+            table = ScriptableObject.CreateInstance<PersonLodTable>();
+            AssetDatabase.CreateAsset(table, TablePath);
+        }
+        foreach (Object old in AssetDatabase.LoadAllAssetsAtPath(TablePath))
+            if (old is Mesh)
+                Object.DestroyImmediate(old, true);
+        var tiny = new List<Mesh>();
         var full = new List<Mesh>();
         var mid = new List<Mesh>();
         var far = new List<Mesh>();
@@ -53,16 +62,23 @@ public static class PersonLodBaker
                     continue;
                 Mesh m = Simplify(source, MidCell, " (mid)");
                 Mesh f = Simplify(source, FarCell, " (far)");
+                Mesh t = Simplify(source, TinyCell, " (tiny)");
+                if (Triangles(t) >= Triangles(f))
+                    t = f;      // nothing left to gain (the smallest meshes)
+                else
+                    AssetDatabase.AddObjectToAsset(t, table);
+                tiny.Add(t);
                 AssetDatabase.AddObjectToAsset(m, table);
                 AssetDatabase.AddObjectToAsset(f, table);
                 full.Add(source);
                 mid.Add(m);
                 far.Add(f);
-                log.Append($"{source.name} {Triangles(source)}/{Triangles(m)}/{Triangles(f)}; ");
+                log.Append($"{source.name} {Triangles(source)}/{Triangles(m)}/{Triangles(f)}/{Triangles(t)}; ");
             }
         table.full = full.ToArray();
         table.mid = mid.ToArray();
         table.far = far.ToArray();
+        table.tiny = tiny.ToArray();
         EditorUtility.SetDirty(table);
         AssetDatabase.SaveAssets();
         Debug.Log(log.ToString());

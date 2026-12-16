@@ -29,6 +29,9 @@ public class MatchSnapshot
     public bool nextFreeHit;
     public string lastDismissal;
 
+    // ---- The field (FieldCaptain) -----------------------------------------------------------
+    public SavedField field = new SavedField();
+
     // ---- The match around it (MatchFlow) ----------------------------------------------------
     public int target;
     public bool hasAIFirst;
@@ -51,6 +54,8 @@ public class MatchSnapshot
     {
         public string name;
         public int balls, conceded, wickets;
+        /// Bowler.ActionRoll, or -1 in a save from before it was kept.
+        public int actionRoll = -1;
     }
 
     [System.Serializable]

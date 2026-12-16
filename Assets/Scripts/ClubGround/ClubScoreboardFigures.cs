@@ -15,11 +15,14 @@ public struct BoardState : System.IEquatable<BoardState>
 {
     public int runs, wkts, overs, balls, target, batANo, batARuns, batBNo, batBRuns, lastWkt;
     public bool aOnStrike;
+    /// A Test without a target yet: the lead (negative: behind), on the target's tins.
+    public bool hasLead;
+    public int lead;
 
     public bool Equals(BoardState o) =>
         runs == o.runs && wkts == o.wkts && overs == o.overs && balls == o.balls && target == o.target &&
         batANo == o.batANo && batARuns == o.batARuns && batBNo == o.batBNo && batBRuns == o.batBRuns &&
-        lastWkt == o.lastWkt && aOnStrike == o.aOnStrike;
+        lastWkt == o.lastWkt && aOnStrike == o.aOnStrike && hasLead == o.hasLead && lead == o.lead;
 
     public override bool Equals(object obj) => obj is BoardState o && Equals(o);
 
@@ -30,7 +33,7 @@ public struct BoardState : System.IEquatable<BoardState>
             int h = runs;
             h = h * 31 + wkts; h = h * 31 + overs; h = h * 31 + balls; h = h * 31 + target;
             h = h * 31 + batANo; h = h * 31 + batARuns; h = h * 31 + batBNo; h = h * 31 + batBRuns;
-            h = h * 31 + lastWkt;
+            h = h * 31 + lastWkt; h = h * 31 + (hasLead ? lead * 2 + 1 : 0);
             return h * 2 + (aOnStrike ? 1 : 0);
         }
     }
@@ -43,7 +46,8 @@ public struct BoardState : System.IEquatable<BoardState>
 /// The score hut's labels and figures as one TextMeshPro rich-text string, every figure on its tin
 /// (ClubScoreboardLayout): TOTAL, WICKETS, OVERS ("15" and a dot and "2" during an over, the dot
 /// and the ball tin blank at the end of one); each batter's number and runs, the star on the
-/// striker; LAST WKT; TARGET and NEED (blank unless chasing). One string on one TMP, so the
+/// striker; LAST WKT; TARGET and NEED (blank unless chasing; a Test's second and third innings show LEAD or
+/// TRAIL on the target's tins). One string on one TMP, so the
 /// whole board but its header is a single draw however many figures change.
 /// </summary>
 public static class ClubScoreboardFigures
@@ -145,7 +149,10 @@ public static class ClubScoreboardFigures
         Put(f, ClubScoreboardLayout.Slot.BatBRuns, s.batBRuns, s.batBNo > 0);
         f[(int)ClubScoreboardLayout.Slot.BatBStar] = bOnStrike ? "*" : "";
         Put(f, ClubScoreboardLayout.Slot.LastWicket, s.lastWkt, s.wkts > 0);
-        Put(f, ClubScoreboardLayout.Slot.Target, s.target, chasing);
+        if (!chasing && s.hasLead)
+            Put(f, ClubScoreboardLayout.Slot.Target, System.Math.Abs(s.lead));
+        else
+            Put(f, ClubScoreboardLayout.Slot.Target, s.target, chasing);
         Put(f, ClubScoreboardLayout.Slot.Need, System.Math.Max(0, s.target - s.runs), chasing);
         return f;
     }
@@ -174,7 +181,7 @@ public static class ClubScoreboardFigures
         var sb = new StringBuilder(640);
         for (int row = 0; row < ClubScoreboardLayout.Rows.Length; row++)
         {
-            LabelLine(sb, row, Step(baselines, 2 * row));
+            LabelLine(sb, row, s, Step(baselines, 2 * row));
             sb.Append('\n');
             FigureLine(sb, row, figures, s.balls > 0, Step(baselines, 2 * row + 1));
             if (row + 1 < ClubScoreboardLayout.Rows.Length) sb.Append('\n');
@@ -184,13 +191,20 @@ public static class ClubScoreboardFigures
 
     static float Step(float[] baselines, int line) => line + 1 < baselines.Length ? baselines[line + 1] - baselines[line] : 0f;
 
-    static void LabelLine(StringBuilder sb, int row, float lineHeight)
+    /// The target tins' label: in a Test with no target yet, which way the lead is.
+    public static string LabelText(ClubScoreboardLayout.Label l, BoardState s) =>
+        l.text == "TARGET" && s.hasLead && s.target <= 0 ? (s.lead < 0 ? "TRAIL" : "LEAD") : l.text;
+
+    static void LabelLine(StringBuilder sb, int row, BoardState s, float lineHeight)
     {
         sb.Append("<line-height=").Append(Px(lineHeight)).Append("><size=")
           .Append(Num(ClubScoreboardLayout.LabelSize)).Append("><mspace=").Append(Px(ClubScoreboardLayout.LabelCell)).Append('>');
         foreach (ClubScoreboardLayout.Label l in ClubScoreboardLayout.Labels)
             if (l.row == row)
-                sb.Append("<pos=").Append(Px(l.centre - ClubScoreboardLayout.LabelWidth(l.text) * 0.5f)).Append('>').Append(l.text);
+            {
+                string text = LabelText(l, s);
+                sb.Append("<pos=").Append(Px(l.centre - ClubScoreboardLayout.LabelWidth(text) * 0.5f)).Append('>').Append(text);
+            }
     }
 
     static void FigureLine(StringBuilder sb, int row, string[] figures, bool dot, float lineHeight)

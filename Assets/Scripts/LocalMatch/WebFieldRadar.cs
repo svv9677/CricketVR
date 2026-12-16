@@ -1,0 +1,153 @@
+using System;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace CricketVR.LocalMatch
+{
+    /// <summary>
+    /// Interactive 2D cricket ground radar with drag-and-drop placement for all 9 fielders,
+    /// quick presets, and real-time cricket fielding restriction validation via FieldSets.Valid.
+    /// </summary>
+    public sealed class WebFieldRadar : MonoBehaviour
+    {
+        [SerializeField] private RectTransform radarRect;
+        [SerializeField] private RectTransform[] fielderDots = new RectTransform[LocalFieldRules.FielderCount];
+        [SerializeField] private TextMeshProUGUI validationLabel;
+
+        public Vector3[] FieldPositions { get; private set; } = new Vector3[LocalFieldRules.FielderCount];
+        public LocalFieldRules.Validation LastValidation { get; private set; }
+        public bool IsValid => LastValidation.isValid;
+        public bool Interactable { get; set; } = true;
+
+        public event Action<LocalFieldUpdate, Vector3[]> FieldChanged;
+
+        private FieldSets.Ground ground;
+        private string activePreset = "Standard";
+        private float nextDragSendAt;
+
+        private void Awake()
+        {
+            ground = LocalFieldRules.MakeGround(0, 5, eBattingStyle.RightHanded, eSwingType.Pace);
+            for (int i = 0; i < fielderDots.Length; i++)
+            {
+                if (fielderDots[i] == null) continue;
+                var drag = fielderDots[i].GetComponent<FielderDotDrag>() ?? fielderDots[i].gameObject.AddComponent<FielderDotDrag>();
+                drag.Bind(this, i);
+            }
+            ApplyPreset(LocalFieldRules.Preset.Standard, notify: false);
+        }
+
+        public void SetGroundContext(int over, int totalOvers, eBattingStyle hand, eSwingType bowlerType)
+        {
+            ground = LocalFieldRules.MakeGround(over, totalOvers, hand, bowlerType);
+            RevalidateAndRefresh();
+        }
+
+        public void ApplyPreset(LocalFieldRules.Preset preset, bool notify = true)
+        {
+            activePreset = preset.ToString();
+            Vector3[] positions = LocalFieldRules.BuildPreset(preset, ground);
+            for (int i = 0; i < LocalFieldRules.FielderCount && i < positions.Length; i++)
+                FieldPositions[i] = positions[i];
+            RevalidateAndRefresh();
+            if (notify)
+                EmitFieldUpdate();
+        }
+
+        public void ApplyPresetIndex(int index) =>
+            ApplyPreset((LocalFieldRules.Preset)Mathf.Clamp(index, 0, 4), notify: true);
+
+        public LocalFieldUpdate BuildUpdate()
+        {
+            var upd = new LocalFieldUpdate
+            {
+                presetName = activePreset,
+                xs = new float[LocalFieldRules.FielderCount],
+                zs = new float[LocalFieldRules.FielderCount],
+            };
+            for (int i = 0; i < LocalFieldRules.FielderCount; i++)
+            {
+                upd.xs[i] = FieldPositions[i].x;
+                upd.zs[i] = FieldPositions[i].z;
+            }
+            return upd;
+        }
+
+        internal void OnDotDragged(int index, PointerEventData eventData, bool finalDrop)
+        {
+            if (!Interactable || radarRect == null || index < 0 || index >= LocalFieldRules.FielderCount)
+                return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(radarRect, eventData.position, eventData.pressEventCamera, out Vector2 local))
+                return;
+
+            float radiusPx = Mathf.Min(radarRect.rect.width, radarRect.rect.height) * 0.5f;
+            if (radiusPx < 1f) return;
+
+            Vector2 norm = local / radiusPx;
+            if (norm.magnitude > 0.96f)
+                norm = norm.normalized * 0.96f;
+
+            activePreset = "Custom";
+            FieldPositions[index] = LocalFieldRules.RadarToWorld(norm, ground.boundary);
+            RevalidateAndRefresh();
+
+            if (finalDrop || Time.unscaledTime >= nextDragSendAt)
+            {
+                nextDragSendAt = Time.unscaledTime + 0.1f;
+                EmitFieldUpdate();
+            }
+        }
+
+        private void EmitFieldUpdate()
+        {
+            if (!LastValidation.isValid)
+                return;
+            FieldChanged?.Invoke(BuildUpdate(), FieldPositions);
+        }
+
+        private void RevalidateAndRefresh()
+        {
+            LastValidation = LocalFieldRules.Validate(FieldPositions, ground);
+            if (radarRect != null)
+            {
+                float radiusPx = Mathf.Min(radarRect.rect.width, radarRect.rect.height) * 0.5f;
+                for (int i = 0; i < fielderDots.Length && i < FieldPositions.Length; i++)
+                {
+                    if (fielderDots[i] == null) continue;
+                    Vector2 norm = LocalFieldRules.WorldToRadar(FieldPositions[i], ground.boundary);
+                    fielderDots[i].anchoredPosition = norm * radiusPx;
+                    Image img = fielderDots[i].GetComponent<Image>();
+                    if (img != null)
+                        img.color = FieldSets.InsideRing(FieldPositions[i], ground)
+                            ? new Color(0.22f, 0.74f, 0.97f)
+                            : new Color(0.98f, 0.75f, 0.14f);
+                }
+            }
+
+            if (validationLabel != null)
+            {
+                validationLabel.text = LastValidation.isValid
+                    ? $"<color=#22C55E>Legal Field</color> · Out {LastValidation.outside}/{LastValidation.maxOutside} · Leg {LastValidation.leg}/{LastValidation.maxLeg} · Behind {LastValidation.behindLeg}/{LastValidation.maxBehindLeg}"
+                    : $"<color=#EF4444>Illegal: {LastValidation.reason}</color>";
+            }
+        }
+    }
+
+    public sealed class FielderDotDrag : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    {
+        private WebFieldRadar owner;
+        private int index;
+
+        public void Bind(WebFieldRadar radar, int idx)
+        {
+            owner = radar;
+            index = idx;
+        }
+
+        public void OnPointerDown(PointerEventData eventData) => owner?.OnDotDragged(index, eventData, false);
+        public void OnDrag(PointerEventData eventData) => owner?.OnDotDragged(index, eventData, false);
+        public void OnPointerUp(PointerEventData eventData) => owner?.OnDotDragged(index, eventData, true);
+    }
+}

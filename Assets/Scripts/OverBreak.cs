@@ -87,6 +87,8 @@ public class OverBreak : MonoBehaviour
             Hide();     // a ball was started some other way
             return;
         }
+        if (CricketVR.LocalMatch.LocalMatchSession.Active)
+            return;
         HUD hud = main.theHUD;
         if (main.gameState != eGameState.InGame_Ready || hud == null || hud.CurrentBowler == null)
             return;

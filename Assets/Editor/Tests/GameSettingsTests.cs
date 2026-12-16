@@ -52,10 +52,22 @@ public class GameSettingsTests
     }
 
     [Test]
-    public void FielderSpeed_DefaultsToOnePointFive()
+    public void FielderSpeed_IsFixed_AndASavedValueIsIgnored()
     {
-        Assert.AreEqual(1.5f, GameSettings.FielderSpeed, 1e-4f,
-                        "Main's _fielderSpeed seed was 1.5f");
+        float had = PlayerPrefs.GetFloat("fielder_speed", -1f);
+        PlayerPrefs.SetFloat("fielder_speed", 2.5f);
+        try
+        {
+            GameSettings.ReloadForTests();
+            Assert.AreEqual(1.1f, Constants.FielderSpeed, 1e-4f);
+            Assert.IsNull(typeof(GameSettings).GetProperty("FielderSpeed"), "nothing reads the old slider's value");
+            Assert.IsNull(typeof(Main).GetField("fielderSpeed"));
+        }
+        finally
+        {
+            if (had < 0f) PlayerPrefs.DeleteKey("fielder_speed");
+            else PlayerPrefs.SetFloat("fielder_speed", had);
+        }
     }
 
     // ---- Persistence ------------------------------------------------------------------------------

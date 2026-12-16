@@ -20,6 +20,7 @@ What it writes (every clip mono, 44.1 kHz, peak -1 dBFS unless said):
   dive_{1..2}         a body landing on grass
   bails_{1..3}        bails clattering off and on to the ground
   boards_1            the ball into the advertising boards
+  stand_metal_1..3    the ball into the stadium's stands
   whoosh_{1..2}       a quick ball past the head
   crowd_four_{1..2}, crowd_six_{1..2}, crowd_wicket_{1..2}, crowd_ooh_{1..4}
 """
@@ -97,6 +98,18 @@ def thud(ms, f0, tau_ms):
     click = lp(rng.standard_normal(n), 2500) * env(n, 4)
     return body + 0.25 * click
 
+def stand_metal(out):
+    """The ball into the stands' metal (seats, rails, roofing): a sharp tick and a high, inharmonic
+    ring. Synthesised, so it needs none of the recordings."""
+    r = np.random.default_rng(7)
+    for i, base in enumerate((1650, 1900, 2200), 1):
+        n = int(0.7 * SR); t = np.arange(n) / SR
+        x = sum(a * np.sin(2 * np.pi * base * m * t + r.uniform(0, 6)) * env(n, tau, 0.3)
+                for m, a, tau in ((1.0, 1.0, 130), (1.53, 0.8, 110), (2.31, 0.7, 80), (3.17, 0.5, 55), (4.2, 0.35, 35)))
+        tick = hp(r.standard_normal(n), 3000) * env(n, 4, 0.1)
+        save(fade(norm(x) + 0.6 * norm(tick), 0.3, 80), f"{out}/stand_metal_{i}.wav", db=-3)
+
+
 def main(out):
     run = load("run_grass.mp3"); walk = load("walk_grass.mp3")
     jumps = [load(f"jump{i}.mp3") for i in (1, 2, 3)]
@@ -171,6 +184,8 @@ def main(out):
     n = int(0.35 * SR); t = np.arange(n) / SR
     hollow = (np.sin(2 * np.pi * 180 * t) + 0.5 * np.sin(2 * np.pi * 410 * t)) * env(n, 60, 1)
     save(fade(mix(n, (norm(hollow), 0.8), (norm(gate(cut(oro, 10.34, 120), 20, 20)), 0.7)), 0.3, 60), f"{out}/boards_1.wav")
+
+    stand_metal(out)
 
     # A quick ball past the head: filtered noise swelling and falling as it passes, the pitch
     # dropping (Doppler).

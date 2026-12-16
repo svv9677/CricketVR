@@ -55,6 +55,15 @@ public static class NetsSession
         SceneFader.Load(NetsScene);
     }
 
+    /// Open practice from the home page's Nets: no career session, nothing measured (OpenNets).
+    public static void BeginFree()
+    {
+        Drill = eDrill.None;
+        Mode = eNetsMode.Free;
+        TrialIndex = 0;
+        SceneFader.Load(NetsScene);
+    }
+
     public static void BeginPractice()
     {
         Drill = eDrill.None;

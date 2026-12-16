@@ -1,3 +1,4 @@
+#if !UNITY_WEBGL
 using System.Collections.Generic;
 using Unity.Collections;
 using UnityEngine;
@@ -12,8 +13,10 @@ using UnityEngine.XR.OpenXR.Features.Meta;
 /// degrees: both read as stutter however smoothly they are simulated (the ball is already
 /// interpolated). 90 Hz shortens every step by a fifth, 120 by 40%. The game is only asked to hold
 /// a rate it can: after each scene settles, and every few seconds from then on, if the average
-/// frame misses the rate it steps down one (120, 90, 72) for the rest of the session rather than
-/// stutter worse at a rate it cannot hold.
+/// frame misses the rate it steps down one (120, 90, 72) rather than stutter worse at a rate it
+/// cannot hold. It never steps up during play (that would hunt up and down); each new scene - a
+/// match, the menu, the nets - is tried from the top again (2026-12-07: one heavy match left every
+/// later one at 72).
 ///
 /// The physics clock follows the display: one step a frame at 120 and 90 Hz, two at 72. It ran at 100 Hz
 /// against either, so most frames got one step and every ninth or tenth got two (at 90 Hz) or a
@@ -31,10 +34,12 @@ public static class DisplayRate
     /// The rates tried, best first (those the headset supports): 120 since 2026-11-09 ("the ball
     /// is a little bit choppy ... make it as high frame rate as possible").
     private static readonly float[] Ladder = { 120f, 90f, 72f };
-    /// Fixed foveation level, 0 (off) to 1 (strongest).
-    private const float Foveation = 0.75f;
+    /// Fixed foveation, 0 (off) to 1. The runtime has steps, not a slider (VrApi's Fov=0-3): 0.75 was
+    /// logged as 3, the strongest, and its blur was plainly seen (2026-12-07); 0.5 (Fov=2) still came
+    /// into view; 0.25 (Fov=1) keeps the full-resolution middle widest short of off.
+    private const float Foveation = 0.25f;
     /// Let a load and its shader warm-up pass before judging, then judge over windows this long.
-    private const float SettleSeconds = 6f, JudgeSeconds = 3f;
+    private const float SettleSeconds = 6f, JudgeSeconds = 3f, AfterReplaySeconds = 1f;
     /// Averaging below this share of the rate over a window counts as not holding it.
     private const float Holding = 0.955f;
     /// So does this share of the window's frames each taking longer than Late frame times. An
@@ -43,7 +48,7 @@ public static class DisplayRate
     /// partly each way averaged near the rate while every look forward stuttered (2026-11-11).
     private const float LateShare = 0.03f, Late = 1.5f;
 
-    private static bool requested;
+    private static bool requested, fromTop;
     private static int level = -1;
     private static float judgeFrom, sum;
     private static int frames, late;
@@ -62,7 +67,11 @@ public static class DisplayRate
     /// A new scene: judged afresh once it has settled. The rate was judged once, in the menu, which
     /// is far lighter than a match: a rate the menu held, the match could not, and every dropped
     /// frame showed as the ball jumping on its way in.
-    private static void OnLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => Restart();
+    private static void OnLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode)
+    {
+        fromTop |= mode == UnityEngine.SceneManagement.LoadSceneMode.Single;
+        Restart();
+    }
 
     private static void Restart()
     {
@@ -82,6 +91,8 @@ public static class DisplayRate
             requested = true;
             // Fixed foveated rendering: full resolution where the lenses are sharp, less toward
             // their edges where nobody looks - the biggest GPU saving there is on Quest.
+            // (Does nothing unless the OpenXR Foveated Rendering feature is on for Android with the
+            // SRP Foveation API: both were off, and the headset logged Fov=0, until 2026-12-07.)
             display.foveatedRenderingLevel = Foveation;
             display.foveatedRenderingFlags = XRDisplaySubsystem.FoveatedRenderingFlags.None;
             Debug.Log($"[DisplayRate] Foveation {display.foveatedRenderingLevel:F2}");
@@ -89,9 +100,27 @@ public static class DisplayRate
             Restart();
             return;
         }
+        if (fromTop)
+        {
+            fromTop = false;
+            if (level != 0)
+            {
+                StepTo(display, 0);
+                Restart();
+            }
+            return;
+        }
         if (level < 0 || level >= Ladder.Length - 1)
             return;                     // at the lowest rate (or none could be set): nothing to judge
         float now = Time.realtimeSinceStartup;
+        // A replay on its screen films the ground a second time: a passing load the player asked
+        // for, not a rate the match cannot hold. It left the rest of one match at 72 (2026-12-07).
+        if (CameraReplay.Instance != null && CameraReplay.Instance.IsShowing)
+        {
+            Restart();
+            judgeFrom = now + AfterReplaySeconds;
+            return;
+        }
         if (now < judgeFrom)
             return;
         float rate = Ladder[level];
@@ -165,3 +194,4 @@ public static class DisplayRate
         return found;
     }
 }
+#endif

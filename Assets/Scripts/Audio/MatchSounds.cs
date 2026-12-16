@@ -46,12 +46,24 @@ public class MatchSounds : MonoBehaviour
         AnimatedFielder.DiveStarted += OnDive;
         Bail.KnockedOff += OnBail;
         HUD.BallScored += OnScored;
+        StartCoroutine(Echo());
         if (main != null) main.onGameStateChanged += OnState;
+    }
+
+    /// The ground's echo. A frame late: a mixer's snapshot overrides what is set before it is running.
+    private System.Collections.IEnumerator Echo()
+    {
+        yield return null;
+        if (gameObject.scene.name == "Nets")
+            OutdoorEcho.Apply(OutdoorEcho.Off);
+        else
+            OutdoorEcho.Apply(MatchVenue.IsClub ? OutdoorEcho.Village : OutdoorEcho.Stadium);
     }
 
 
     private void OnDestroy()
     {
+        OutdoorEcho.Apply(OutdoorEcho.Off);     // none in the menus
         Ball.Collided -= OnBallCollided;
         BowlerGrip.Released -= OnReleased;
         AnimatedFielder.DiveStarted -= OnDive;
@@ -69,10 +81,10 @@ public class MatchSounds : MonoBehaviour
         Transform head = a != null ? a.GetBoneTransform(HumanBodyBones.Head) : b.transform;
         eBowlerKind k = p != null ? p.kind : eBowlerKind.Fast;
         if (BowlerRepertoire.IsSpin(k))
-            GameSfx.Play("breath", head.position, GameAudio.Channel.Fielders, 0.5f, Random.Range(0.95f, 1.05f), 1f, 40f);
+            GameSfx.Play("breath", head.position, GameAudio.Channel.Fielders, 0.5f, Random.Range(0.95f, 1.05f), 1f, SoundRange.Far);
         else
             GameSfx.Play("grunt", head.position, GameAudio.Channel.Fielders, k == eBowlerKind.Fast ? 0.6f : 0.42f,
-                         Random.Range(0.96f, 1.06f), 1.5f, 50f);
+                         Random.Range(0.96f, 1.06f), 1.5f);
     }
 
     // ---- The ball ----------------------------------------------------------------------------
@@ -87,7 +99,7 @@ public class MatchSounds : MonoBehaviour
             bool pitch = BallFlight.OnPitch(at);
             float vol = pitch ? Mathf.Clamp01(impact / 9f) : 0.85f * Mathf.Clamp01(impact / 10f);
             GameSfx.Play(pitch ? "bounce_pitch" : "bounce_grass", at, GameAudio.Channel.Stumps, vol,
-                         Random.Range(0.95f, 1.05f), 1.5f, 70f);
+                         Random.Range(0.95f, 1.05f), 1.5f);
             return;
         }
         // Into the boards (or anything else round the rope).
@@ -96,7 +108,7 @@ public class MatchSounds : MonoBehaviour
         {
             lastBoardsAt = Time.time;
             GameSfx.Play(VenueRules.BoardsGroup(MatchVenue.Current, GameSfx.Has), at, GameAudio.Channel.Stumps,
-                         Mathf.Clamp01(impact / 15f), 1f, 3f, 110f);
+                         Mathf.Clamp01(impact / 15f), 1f, 4f);
         }
     }
 
@@ -104,7 +116,7 @@ public class MatchSounds : MonoBehaviour
     {
         if (Time.time - lastBailsAt < 0.3f) return;
         lastBailsAt = Time.time;
-        GameSfx.Play("bails", at, GameAudio.Channel.Stumps, 0.8f, Random.Range(0.95f, 1.08f), 1.5f, 60f);
+        GameSfx.Play("bails", at, GameAudio.Channel.Stumps, 0.8f, Random.Range(0.95f, 1.08f), 1.5f);
     }
 
     private void OnDive(Transform who, float flight)
@@ -121,7 +133,7 @@ public class MatchSounds : MonoBehaviour
         if (diveAt > 0f && Time.time >= diveAt)
         {
             diveAt = -1f;
-            GameSfx.Play("dive", divePos, GameAudio.Channel.Fielders, 0.8f, Random.Range(0.92f, 1.05f), 1.5f, 50f);
+            GameSfx.Play("dive", divePos, GameAudio.Channel.Fielders, 0.8f, Random.Range(0.92f, 1.05f), 1.5f);
         }
 
         if (st == eGameState.InGame_DeliverBallLoop || st == eGameState.InGame_BallMissed)
@@ -153,10 +165,10 @@ public class MatchSounds : MonoBehaviour
             return;
         bool keeper = nearest.GetComponentInParent<KeeperCatcher>() != null;
         if (keeper)
-            GameSfx.Play("glove", at, GameAudio.Channel.Fielders, Mathf.Lerp(0.35f, 1f, speed / 30f), Random.Range(0.96f, 1.04f), 1.5f, 60f);
+            GameSfx.Play("glove", at, GameAudio.Channel.Fielders, SoundRange.KeeperTrim * Mathf.Lerp(0.35f, 1f, speed / 30f), Random.Range(0.96f, 1.04f), 1.5f);
         else
             GameSfx.Play("hands", at, GameAudio.Channel.Fielders, (airborneSinceHit ? 0.9f : 0.5f) * Mathf.Lerp(0.6f, 1f, speed / 25f),
-                         Random.Range(0.95f, 1.05f), 1.2f, 50f);
+                         Random.Range(0.95f, 1.05f), 1.2f);
     }
 
     private Footsteps[] players;
@@ -182,7 +194,7 @@ public class MatchSounds : MonoBehaviour
     private void Thrown()
     {
         if (Random.value > 0.6f) return;     // not every throw
-        GameSfx.Play("throw", ball.position + Vector3.up * 0.3f, GameAudio.Channel.Fielders, 0.45f, Random.Range(0.95f, 1.1f), 1.2f, 40f);
+        GameSfx.Play("throw", ball.position + Vector3.up * 0.3f, GameAudio.Channel.Fielders, 0.45f, Random.Range(0.95f, 1.1f), 1.2f);
     }
 
     // ---- The crowd ---------------------------------------------------------------------------

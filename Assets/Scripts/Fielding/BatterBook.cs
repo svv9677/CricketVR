@@ -13,7 +13,7 @@ using UnityEngine;
 ///
 /// Pure data: FieldCaptain fills it from the score each ball and asks it questions.
 /// </summary>
-public class BatterBook
+public partial class BatterBook
 {
     public const int LineZones = 4, Bands = 5, Sectors = 8;
     /// Line zones at the stumps, off side positive: wide outside off, the corridor, the stumps,

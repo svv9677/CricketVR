@@ -68,6 +68,8 @@ public class CareerHubScreen : CareerDeckScreen
     // The floating-panel hub: the grade under the overall tile, and the club news panel's lines.
     [SerializeField] private TextMeshProUGUI overallGrade;
     [SerializeField] private TextMeshProUGUI news;
+    /// What the next level still asks of him (CareerNextLevel).
+    [SerializeField] private TextMeshProUGUI nextLevel;
 
     private bool showedTrial;
     // How the match he was left out of went, said once on the banner (until the hub goes).
@@ -132,6 +134,7 @@ public class CareerHubScreen : CareerDeckScreen
             Set(overallGrade, OverallCaption(RatingSet.Unknown));
             Set(formChip, Number(RatingSet.Unknown));
             Set(news, "");
+            Set(nextLevel, "");
             ShowNext(null, null);
             return;
         }
@@ -146,6 +149,7 @@ public class CareerHubScreen : CareerDeckScreen
         Set(overallGrade, OverallCaption(overall));
         Set(formChip, Number(CareerProgress.Form(p)));
         Set(news, NewsText(p));
+        Set(nextLevel, CareerNextLevel.Text(p));
         ShowTrialBanner();
         ShowLeftOutNote();
         Fixture next = CareerProgress.NextFixture(p);
@@ -162,7 +166,7 @@ public class CareerHubScreen : CareerDeckScreen
         if (offerLine == null)
             return;
         offerLine.gameObject.SetActive(offer != null);
-        offerLine.text = InboxScreen.OfferLine(offer);
+        offerLine.text = InboxScreen.OfferLine(offer).Replace("open your inbox", "answer it before your next match");
     }
 
     /// "A Pro League scout is watching" under a scouted next match he plays in.
@@ -197,6 +201,11 @@ public class CareerHubScreen : CareerDeckScreen
         }
         else if (!p.trialDone)
             Set(primaryLabel, $"Take your nets trial · {NetsSession.TrialBalls} balls");
+        else if (CareerProgress.PendingOffer(p) != null)
+        {
+            if (primary != null) primary.interactable = true;
+            Set(primaryLabel, AnswerLabel(CareerProgress.PendingOffer(p)));
+        }
         else if (next != null)
             Set(primaryLabel, CareerProgress.LeftOutNext(p) ? "Sim the match (left out)" : "Play match");
         else
@@ -399,6 +408,14 @@ public class CareerHubScreen : CareerDeckScreen
             NetsSession.BeginTrial();
             return;
         }
+        // An offer is answered before anything more is played: it cannot be missed.
+        CareerMessage offer = CareerProgress.PendingOffer(p);
+        if (offer != null)
+        {
+            MessageScreen.Open(offer);
+            Push("careerMessage");
+            return;
+        }
         var rng = new System.Random();
         if (CareerProgress.NextFixture(p) == null)
         {
@@ -419,6 +436,11 @@ public class CareerHubScreen : CareerDeckScreen
         // The match: its details one step at a time before it starts (CareerPrematchScreen).
         Push(CareerPrematchScreen.Name);
     }
+
+    /// The main button while an offer waits.
+    public static string AnswerLabel(CareerMessage offer) =>
+        offer?.options != null && offer.options.Exists(o => o != null && o.action == "accept-callup")
+            ? "Answer your national call-up" : "Answer your offer";
 
     private static bool Unfinished(CareerProfile p) =>
         p?.pending != null && p.pending.active && p.pending.resumable && p.pending.plan != null;

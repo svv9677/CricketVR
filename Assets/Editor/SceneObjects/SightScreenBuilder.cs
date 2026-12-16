@@ -9,17 +9,17 @@ using UnityEngine.SceneManagement;
 /// for a Test); this command places it, or puts it back to these measurements. Until 2026-11-15 the
 /// game built it in code as the match scene loaded (SightScreen.cs).
 ///
-/// On the pitch's line just past the advertising boards (they run 56-61 m out, 1.4 m high) and in
-/// front of the stand (its wall starts at ~65 m). 18 m wide and 8 m high: from the batter's eye the
+/// On the pitch's line past the rope and IN FRONT of the advertising boards behind the bowler (flat
+/// panels, nowhere nearer than 59.4 m across the screen's width), so no ad stands in front of it. At
+/// the club ground, which has no boards, it goes back to its frame at 63 m (ClubGroundVenue). 18 m wide and 8 m high: from the batter's eye the
 /// ball at release sits ~3.7 m up on it, and wide or round-the-wicket lines stay inside it. Unlit
 /// matte black (no light washes it grey), no shadow, no collider - it never touches the play.
-/// ClubFence's frame stands just behind it (ScreenBackX).
 /// </summary>
 public static class SightScreenBuilder
 {
     private const string MatchScene = "Assets/Scenes/CricketVR.unity";
     public const string ObjectName = "SightScreen";
-    public const float DistanceOut = 63f, Width = 18f, Height = 8f, Thickness = 0.3f;
+    public const float DistanceOut = 59f, Width = 18f, Height = 8f, Thickness = 0.3f;
 
     [MenuItem("CricketVR/Scene Objects/Place Sight Screen")]
     public static void Place()

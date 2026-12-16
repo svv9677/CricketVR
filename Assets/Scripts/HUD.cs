@@ -100,6 +100,7 @@ public partial class HUD : MonoBehaviour
         CurrentRunner = Batsmen[1];
         NextBatsmanIndex = 2;
 
+        List<Bowler> before = Bowlers;
         Bowlers = new List<Bowler>();
         // Who bowls when is the captain's (BowlingAttack.PickNextBowler), not the order of the list.
         foreach (TeamSheet.BowlerEntry entry in teams.bowlers)
@@ -108,6 +109,7 @@ public partial class HUD : MonoBehaviour
             Bowlers.Add(bo);
             AnimatedBowler.Instance.myBowlers.data.Add(AnimatedBowler.Instance.configs.data[((int)bo.Type) - 1]);
         }
+        KeepActions(before, Bowlers);
         BowlingAttack.NewInnings();
         NoBalls.NewInnings();
         int opener = BowlingAttack.PickNextBowler(Bowlers, null, 0, TotalOvers, () => Random.value);
@@ -358,6 +360,17 @@ public partial class HUD : MonoBehaviour
         int pick = BowlingAttack.PickNextBowler(Bowlers, CurrentBowler, Overs, TotalOvers, () => Random.value);
         NextBowlerIndex = pick >= 0 ? pick : (NextBowlerIndex + 1) % Bowlers.Count;
         SetBowler(NextBowlerIndex);
+        UpdateUI();
+    }
+
+    /// Bring on a specific bowler by index (used by Local Pass-and-Play from the laptop bowler).
+    public void SelectBowlerByIndex(int index)
+    {
+        if (Bowlers == null || Bowlers.Count == 0)
+            return;
+        index = Mathf.Clamp(index, 0, Bowlers.Count - 1);
+        NextBowlerIndex = index;
+        SetBowler(index);
         UpdateUI();
     }
 

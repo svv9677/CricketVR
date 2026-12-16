@@ -26,6 +26,8 @@ public partial class AnimatedBowler
 
     /// He bowls left-arm this ball.
     public bool LeftArm { get; private set; }
+    /// Local pass-and-play: bowl round the wicket (AnimatedBowlerRound).
+    public bool RoundTheWicket { get; set; }
 
     private AFInfo baseBowlerInfo;
     /// The nets: this spell's arm, swapped each time a pace bowler comes on (BowlerArm).
@@ -55,6 +57,13 @@ public partial class AnimatedBowler
             EndPose.SetBowlerArm(WillBowlLeftArm(b));
     }
 
+    /// This ball's step out from the stumps (MocapDelivery.Wider), signed z.
+    private float creaseShift;
+    /// Where on the crease this ball is bowled from, against his usual spot (m, + further out).
+    private float creaseJitter;
+    private bool roundCaptured;
+    /// This ball is a full-length action (MocapDelivery.FullMark): its own run-up, not steered.
+    private bool fullAction;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -62,6 +71,11 @@ public partial class AnimatedBowler
     /// the nets - and his mark, action and hand to go with it.
     private void ChooseArm()
     {
+        // No bowler lands on the same spot twice: a little wider or closer each ball.
+        creaseJitter = UnityEngine.Random.Range(-CreaseVary, CreaseVary);
+        // Open nets: over, round, or either, as the player set it (OpenNets.Wicket).
+        if (OpenNets.Active)
+            RoundTheWicket = OpenNets.RoundNext(() => UnityEngine.Random.value);
         // A career's sides are its own: the player's choice is for quick play and the free nets.
         SetArm(WillBowlLeftArm(HUD.Instance != null ? HUD.Instance.CurrentBowler : null));
     }
@@ -86,15 +100,74 @@ public partial class AnimatedBowler
     public void SetArm(bool left)
     {
         LeftArm = left;
-        EndPose.SetBowlerArm(left);
+        // The non-striker stands across the stumps from wherever this ball is bowled from.
+        EndPose.SetBowlerArm(left != RoundTheWicket);
         if (baseBowlerInfo == null)
             baseBowlerInfo = currentBowlerInfo;
-        if (baseBowlerInfo != null)
-            currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : baseBowlerInfo, left, animator, BowlerOn);
+        creaseShift = 0f;
+        MocapDelivery.Delivery full = default;
+        fullAction = baseBowlerInfo != null && MocapDelivery.TryChooseFull(animator, baseBowlerInfo.myIndex, BowlerOn, out full);
+        if (fullAction)
+        {
+            // His clip's own run-up from a mark that puts its front toe on the crease, a little
+            // wider or closer each ball (creaseJitter) like everyone else.
+            float jitter = (left ? -1f : 1f) * creaseJitter;
+            currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full).ShiftedCopy(new Vector3(0f, 0f, jitter));
+            roundCaptured = true;
+            creaseShift = jitter;
+        }
+        else if (baseBowlerInfo != null)
+        {
+            currentBowlerInfo = MocapDelivery.Mark(left ? MirrorMark(baseBowlerInfo) : LongerRunUp(baseBowlerInfo), left, animator, BowlerOn);
+            roundCaptured = MocapDelivery.TryChoose(animator, currentBowlerInfo.myIndex, BowlerOn, out _);
+            if (RoundTheWicket)
+                currentBowlerInfo = RoundMark(currentBowlerInfo, left, roundCaptured);
+            else
+            {
+                currentBowlerInfo = MocapDelivery.Wider(currentBowlerInfo, left, false, animator, BowlerOn, out creaseShift);
+                float more = (left ? -1f : 1f) * (CreaseAdjust(currentBowlerInfo.myIndex, roundCaptured, left) + creaseJitter);
+                currentBowlerInfo = currentBowlerInfo.ShiftedCopy(new Vector3(0f, 0f, more));
+                creaseShift += more;
+            }
+        }
         ApplyMirror();
         MoveHand(left);
     }
 
+
+    /// Over the wicket, how much further out (m; negative nearer) each action goes than its mark
+    /// and run-up put it, so the front heel comes down about 0.7 m from the middle stump (0.8 for
+    /// the medium-pacer, whose arm comes over his head: nearer, the ball left from straight in
+    /// front of the umpire). Measured in play 2026-12-07, heel before: quick own 0.32 R / 0.56 L,
+    /// quick Anderson 0.53 / 1.12, medium own 0.49 / 0.62, medium Anderson 0.71 / 0.92. The
+    /// spinners (0.57 / 0.65) were right.
+    public static float CreaseAdjust(int action, bool captured, bool left)
+    {
+        if (action == MocapDelivery.PaceAction)
+            return captured ? (left ? -0.37f : 0.22f) : (left ? 0.14f : 0.38f);
+        if (action == MocapDelivery.MediumAction)
+            return captured ? (left ? -0.14f : 0.07f) : (left ? 0.22f : 0.35f);
+        return 0f;
+    }
+
+    /// Ball to ball, this much either side of that (m).
+    public const float CreaseVary = 0.1f;
+
+    /// One turn of the Run clip moves him this far (measured on the prefab's Animator, 2026-12-07:
+    /// 4 loops = 8.00 m forward and 0.40 m across).
+    public static readonly Vector3 RunLoop = new Vector3(2.0f, 0f, 0.1f);
+
+    /// A right-arm quick runs in one stride loop further (2026-12-07: "slightly longer"): the extra
+    /// loop and his mark back by exactly what it covers, so his feet do not slide and he lets go
+    /// where he did. Anyone else's mark as it was; a left-armer's is MirrorMark's.
+    public static AFInfo LongerRunUp(AFInfo a)
+    {
+        if (a == null || a.myIndex != MocapDelivery.PaceAction)
+            return a;
+        AFInfo m = a.ShiftedCopy(-RunLoop);
+        m.runRepeat++;
+        return m;
+    }
 
     /// The controller's Mirror to this ball's arm (again after fielding swapped the controller).
     private void ApplyMirror()
@@ -142,8 +215,14 @@ public partial class AnimatedBowler
     /// How fast he turns onto his line (deg/s): smooth, not snapped each frame.
     private const float SteerTurnRate = 120f;
 
-    public static Vector3 RunUpEnd(Vector3 mark) =>
-        new Vector3(RunUpEndX, 0f, Mathf.Sign(mark.z) * Mathf.Max(LeftClear, Mathf.Abs(mark.z) - RunUpIn));
+    /// The medium-pacer comes in closer: held at LeftClear he was far wide of the crease, 0.3 m
+    /// outside where a right-arm medium-pacer lands (measured in play, 2026-12-07). His root here,
+    /// his feet are 0.55-0.65 m out with his own action: still well clear of the stumps.
+    public const float LeftClearMedium = 0.55f;
+
+    public static Vector3 RunUpEnd(Vector3 mark, bool medium = false) =>
+        new Vector3(RunUpEndX, 0f, Mathf.Sign(mark.z) *
+                    (medium ? LeftClearMedium : Mathf.Max(LeftClear, Mathf.Abs(mark.z) - RunUpIn)));
 
     /// A left-armer's mark: the right-armer's mirrored across the pitch, and set back by the extra
     /// ground the mirrored run-up covers, so he arrives at the crease on the clip's own strides.
@@ -158,7 +237,8 @@ public partial class AnimatedBowler
     }
 
     /// Root motion, applied here: a right-armer, and anyone with it off, exactly as the Animator
-    /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored.
+    /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored
+    /// (a full-length action: the clip's step with its turn mirrored throughout, never steered).
     private void OnAnimatorMove()
     {
         if (animator == null)
@@ -167,13 +247,15 @@ public partial class AnimatedBowler
             return;
         Vector3 step = animator.rootPosition - transform.position;
         Quaternion turn = animator.rootRotation * Quaternion.Inverse(transform.rotation);
+        if (!ballInHand && !Fielding)
+            KeepOffTheLine(ref step);
         if (!LeftArm || Fielding)
         {
             transform.position += step;
             transform.rotation = turn * transform.rotation;
             return;
         }
-        if (ballInHand && currentBowlerInfo != null)
+        if (ballInHand && currentBowlerInfo != null && !fullAction)
         {
             Steer(step, turn);
             return;
@@ -189,7 +271,9 @@ public partial class AnimatedBowler
     {
         // The clip's own stride along his facing (its sideways sway cancels out over a run).
         float stride = Mathf.Max(0f, (Quaternion.Inverse(transform.rotation) * step).z);
-        Vector3 end = RunUpEnd(currentBowlerInfo.startPos);
+        // A clip's own step out from the stumps goes on after RunUpEnd, whose LeftClear would swallow it.
+        Vector3 wide = Vector3.forward * creaseShift;
+        Vector3 end = RoundTheWicket ? RoundEnd(true, currentBowlerInfo.myIndex, roundCaptured) : RunUpEnd(currentBowlerInfo.startPos - wide, currentBowlerInfo.myIndex == MocapDelivery.MediumAction) + wide;
         Vector3 to = new Vector3(end.x - transform.position.x, 0f, end.z - transform.position.z);
         Vector3 dir = to.x > 0.05f ? to.normalized : Vector3.right;
         transform.position += dir * stride + Vector3.up * step.y;

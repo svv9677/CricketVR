@@ -334,7 +334,7 @@ public class PartnerDirector : MonoBehaviour
     {
         var at = new List<Vector3>();
         var speed = new List<float>();
-        float runSpeed = AnimatedFielder.BaseRunSpeed * Mathf.Max(0.5f, main.fielderSpeed);
+        float runSpeed = AnimatedFielder.BaseRunSpeed * Constants.FielderSpeed;
         foreach (AnimatedFielder f in AnimatedFielder.All)
         {
             if (f == null || !f.isActiveAndEnabled || f.IsBowler)

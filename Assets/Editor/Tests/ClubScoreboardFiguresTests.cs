@@ -107,4 +107,18 @@ public class ClubScoreboardFiguresTests
         foreach (ClubScoreboardLayout.Label l in ClubScoreboardLayout.Labels) all += l.text;
         foreach (char ch in all) Assert.LessOrEqual((int)ch, 255, "board text must be Latin-1");
     }
+
+    [Test]
+    public void ATestShowsTheLeadOrTheDeficitOnTheTargetTins()
+    {
+        var s = new BoardState { runs = 40, hasLead = true, lead = -112 };
+        Assert.AreEqual("112", ClubScoreboardFigures.Figures(s)[(int)Slot.Target]);
+        Assert.AreEqual("", ClubScoreboardFigures.Figures(s)[(int)Slot.Need]);
+        StringAssert.Contains(">TRAIL", ClubScoreboardFigures.Compose(s));
+        s.lead = 35;
+        StringAssert.Contains(">LEAD", ClubScoreboardFigures.Compose(s));
+        s.target = 150;      // the fourth innings: the target, as in any chase
+        Assert.AreEqual("150", ClubScoreboardFigures.Figures(s)[(int)Slot.Target]);
+        StringAssert.Contains(">TARGET", ClubScoreboardFigures.Compose(s));
+    }
 }

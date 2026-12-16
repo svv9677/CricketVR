@@ -72,6 +72,10 @@ public static class UIStyle
     public static Sprite Rounded => rounded != null ? rounded : rounded = MakeSprite("UIRounded", 64, 24f, 25);
     public static Sprite Circle => circle != null ? circle : circle = MakeSprite("UICircle", 64, 32f, 31);
 
+    private static Sprite disc;
+    /// A large anti-aliased disc, for round shapes drawn big (the web field radar).
+    public static Sprite Disc => disc != null ? disc : disc = MakeSprite("UIDisc", 256, 128f, 127);
+
     /// Call once before building so both sprites exist and are imported.
     public static void EnsureSprites()
     {

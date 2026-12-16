@@ -39,7 +39,7 @@ using UnityEngine;
 /// while the ball comes back; and again at the start of the next ball if the bowler or the batting
 /// hand has changed meanwhile (settings), when everyone is put on his mark anyway.
 /// </summary>
-public class FieldCaptain : MonoBehaviour
+public partial class FieldCaptain : MonoBehaviour
 {
     private const int NewBatterBalls = 8;
     /// A sector needs this many (faded) runs before he moves someone for it; at most this many moves.
@@ -124,6 +124,7 @@ public class FieldCaptain : MonoBehaviour
         switch (inst.gameState)
         {
             case eGameState.InGame_DeliverBall:
+                holdField = false;
                 bowledBy = inst.swingType;
                 bowledLine = inst.currentBowlingConfig != null ? inst.currentBowlingConfig.speedZ : 0f;
                 bowledBand = inst.currentBowlingConfig != null ? inst.currentBowlingConfig.lengthBand : eLengthBand.GoodLength;
@@ -138,6 +139,8 @@ public class FieldCaptain : MonoBehaviour
                     shotAngle = FieldSets.AngleOf(new Vector3(BallDelivery.BatsmanStumpsX + v.x, 0f, v.z), GroundNow());
                 break;
             case eGameState.InGame_ResetToReady:
+                if (holdField)
+                    break;   // a continued match: no ball since the field was put back
                 bool overStarts = ReadBall();
                 Set(false, overStarts || boundariesInARow >= 2);
                 break;
@@ -316,7 +319,8 @@ public class FieldCaptain : MonoBehaviour
             layout.PushBack(MaxPushBack);
         layout.Adapt(MaxMoves, HotSector);
         Assign(fielders, layout.places, now);
-        current = layout;
+        currentPlaces = new List<Vector3>(layout.places);
+        currentNames = new List<string>(layout.names);
         Label = !plans ? null : $"{plan.name}, {(aggression == FieldSets.Plan.Attack ? "attacking" : aggression == FieldSets.Plan.Defend ? "defensive" : "standard")}" +
                                 $"{(g.maxOutside == 2 ? " · powerplay" : "")}{(g.ringIn > 0f ? " · ring in" : "")}";
         if (HUD.Instance != null)
@@ -324,16 +328,17 @@ public class FieldCaptain : MonoBehaviour
         Debug.Log($"[FieldCaptain] {Label} field for a {(g.offSign > 0 ? "right" : "left")}-hander against {bowler}: {layout}");
     }
 
-    private FieldPlan current;
+    private List<Vector3> currentPlaces = new List<Vector3>();
+    private List<string> currentNames = new List<string>();
 
     /// The fielding position a fielder was set at ("Point", "Deep midwicket"), for the scorecard
     /// ("c Point b Bumrah"); null if he is not in the current field.
     public string PositionName(AnimatedFielder f)
     {
-        if (current == null || f == null) return null;
-        for (int i = 0; i < current.places.Count && i < current.names.Count; i++)
-            if (Flat(current.places[i] - f.StartPosition) < 1f)
-                return current.names[i];
+        if (f == null) return null;
+        for (int i = 0; i < currentPlaces.Count && i < currentNames.Count; i++)
+            if (Flat(currentPlaces[i] - f.StartPosition) < 1f)
+                return currentNames[i];
         return null;
     }
 

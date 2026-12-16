@@ -4,13 +4,13 @@ using UnityEngine.UI;
 
 /// <summary>
 /// The replay card beside the between-balls menu: Replay / Pause / Stop for the holographic
-/// replay of the last shot (ShotReplay), slower / faster with the current speed, and whether the
-/// replay screen is brought in front of the batter (CameraReplay).
+/// replay of the last shot (ShotReplay), slower / faster with the current speed, and Show / Hide
+/// for the broadcast-camera replay on its screen in front of the batter (CameraReplay).
 ///
 /// Every call into the replay system is in this file, against this API only:
 ///   ShotReplay.Instance, .Play(), .Stop(), .TogglePause(), .StepSpeed(int), .Speed, .HasShot,
 ///   .IsPlaying, .IsPaused, event .StateChanged (no arguments);
-///   CameraReplay.Instance, .SetScreenInFront(bool), .ScreenInFront.
+///   CameraReplay.Instance, .SetShown(bool), .Shown, .HasReplay.
 /// Both instances may be missing in a scene (Nets), so every use is null-checked.
 /// Built into the NextBallMenu prefab by Tools > CricketVR > Build Player UI.
 /// </summary>
@@ -71,9 +71,12 @@ public class ReplayControls : MonoBehaviour
         CameraReplay screen = CameraReplay.Instance;
         if (screenInFront != null)
         {
-            screenInFront.interactable = screen != null;
-            if (screen != null)
-                screenInFront.SetIsOnWithoutNotify(screen.ScreenInFront);
+            bool shown = screen != null && screen.Shown;
+            screenInFront.interactable = screen != null && (shown || screen.HasReplay);
+            screenInFront.SetIsOnWithoutNotify(shown);
+            TMP_Text label = screenInFront.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
+                label.text = shown ? "Hide replay" : "Show replay";
         }
     }
 
@@ -87,7 +90,7 @@ public class ReplayControls : MonoBehaviour
     public void OnScreenInFront(bool on)
     {
         if (CameraReplay.Instance != null)
-            CameraReplay.Instance.SetScreenInFront(on);
+            CameraReplay.Instance.SetShown(on);
         Refresh();
     }
 

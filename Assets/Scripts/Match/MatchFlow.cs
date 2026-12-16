@@ -31,6 +31,9 @@ public partial class MatchFlow : MonoBehaviour
     public static bool Over { get; private set; }
     /// The target in a chase; 0 when setting a total.
     public static int Target { get; private set; }
+    /// A Test's second and third innings: how far ahead the player's side is (negative behind),
+    /// for a board that has no room for the status line (ClubScoreboard). Null otherwise.
+    public static int? Lead { get; private set; }
     public static string Status { get; private set; }
     /// The AI's first innings, in a chase (null when the player bats first).
     public static AIInnings.Result AIFirst { get; private set; }
@@ -100,6 +103,7 @@ public partial class MatchFlow : MonoBehaviour
         Over = false;
         Status = null;
         Target = 0;
+        Lead = null;
         AIFirst = null;
         Test = false;
     }
@@ -108,6 +112,15 @@ public partial class MatchFlow : MonoBehaviour
     {
         instance = this;
         rng = new System.Random(System.Environment.TickCount);
+        if (CricketVR.LocalMatch.LocalMatchSession.Active)
+        {
+            // Local Pass-and-Play (VR Batter vs WebGL Bowler): LocalMatchVRBridge drives both innings,
+            // target display, role swaps, and optional Super Over instead of an AI innings.
+            var st = CricketVR.LocalMatch.LocalMatchSession.Machine?.State;
+            Target = st != null ? st.target : 0;
+            UpdateStatus();
+            return;
+        }
         if (IsTestMatch())
             TestStart();   // two innings a side (MatchFlowTest)
         else if (MatchSetup.Type == eMatchType.Chase)
@@ -154,7 +167,7 @@ public partial class MatchFlow : MonoBehaviour
 
     private void Check()
     {
-        if (Over)
+        if (Over || CricketVR.LocalMatch.LocalMatchSession.Active)
             return;
         if (Test)
         {

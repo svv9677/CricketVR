@@ -129,8 +129,25 @@ public class UmpireSignals : MonoBehaviour
         if (outcome.Signal == UmpireSignal.Out && Main.Instance != null && Main.Instance.gameState == eGameState.InGame_Bowled)
             return;
         Signal(outcome.Signal, Delay);
-        if (NoBalls.NextIsFreeHit && outcome.Signal == UmpireSignal.NoBall)
+        // A free hit is signalled after the no-ball that earns it, and again after a wide that
+        // carries it over.
+        if (NoBalls.NextIsFreeHit && (outcome.Signal == UmpireSignal.NoBall || outcome.Signal == UmpireSignal.Wide))
             Queue(UmpireSignal.FreeHit);
+    }
+
+    /// The next ball is on: the last one's signal down and nothing queued from it, except a free
+    /// hit still to be shown, which is about the ball now coming: it is made at once, or carries
+    /// on if he is part way through it. One already made is not made again. (It was: a finished
+    /// signal was still "the signal", so every later ball began with it, 2026-12-07.)
+    public void EndForNextBall()
+    {
+        bool queued = false;
+        foreach (Pending p in queue) queued |= p.what == UmpireSignal.FreeHit;
+        queue.Clear();
+        if (signal == UmpireSignal.FreeHit && Time.time - startAt <= Length(signal))
+            return;
+        signal = queued ? UmpireSignal.FreeHit : UmpireSignal.None;
+        startAt = Time.time;
     }
 
     /// Make a signal, `after` seconds from now (cutting short whatever he is showing).

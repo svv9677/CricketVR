@@ -105,9 +105,6 @@ public partial class Main : MonoBehaviour
     /// four to six seconds of nothing before Bowl could even be pressed.
     public const float DeadBallPause = 1f, NextBallDelay = 0.75f, BoundaryDelay = 1.5f;
 
-    [RuntimeSetting("GameSettings (the Settings menu)")]
-    public float fielderSpeed = -100f;
-    private float _fielderSpeed = 1.5f;
 
     [RuntimeSetting("the bowler on (HUD)")]
     public eSwingType swingType;
@@ -261,8 +258,6 @@ public partial class Main : MonoBehaviour
         // would have kept the slow gap between balls alive.
         resetDelay = NextBallDelay;
         _resetDelay = -1000;
-        fielderSpeed = GameSettings.FielderSpeed;
-        _fielderSpeed = -1000;
         ampMin = PlayerPrefs.GetFloat(Constants.PP_AmpMin, _ampMin);
         _ampMin = -1000;
         ampMax = PlayerPrefs.GetFloat(Constants.PP_AmpMax, _ampMax);
@@ -299,7 +294,6 @@ public partial class Main : MonoBehaviour
         if (theBatScript != null && theBatScript.attachParent != (GameSettings.BatInLeftHand(battingStyle) ? theBatScript.leftHandParent : theBatScript.rightHandParent))
             updateBattingStyle();   // the bat's controller changed, the stance did not
         BatAmplifier = GameSettings.BatPower;
-        onFielderSpeed(GameSettings.FielderSpeed);
         overlayVisible = GameSettings.OverlayVisible;
         ApplyTweaks();
         RefreshSettingsPanel();

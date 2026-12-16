@@ -79,6 +79,8 @@ The sidecar's timings are only the starting values for a new clip's state:
 | `left_back` | (read by the game) metres a left-armer's mark is set back beyond a right-armer's (his mirrored run-up is steered and covers different ground) | 0 |
 | `medium_run_pace` / `medium_action_speed` | (read by the game) a medium-pacer bowling the clip: his run-up's pace and the action's speed, against a quick's. Leave `medium_run_pace` out (or 0) and a medium-pacer bowls it exactly as a quick does. An export keeps them | none |
 | `medium_trim_forward` / `medium_trim_wide` / `medium_left_back` | (read by the game) the trims above for a medium-pacer, who runs in from his own shorter mark. An export keeps them | none |
+| `arm_out_deg` | (read by the game) degrees the bowling arm is turned further from the head around the release, on top of the clip (HandAnderson 13). Set it to 0 if you move the arm in Blender instead. An export keeps it | none |
+| `crease_wide` | (read by the game) metres his mark moves out from the stumps when he is on his over-the-wicket side (HandAnderson 0.35). An export keeps it | none |
 | `priority` | (read by the game) the order clips are listed in. Every clip is as likely to be drawn as a bowler's own action | 10 for hand-made |
 
 HandAnderson's trims (2026-11-15, Nets, front toe as it lands against Steyn's): before them, right-arm landed 0.23 m short and 0.81 m wide, left-arm 1.66 m over. With `trim_forward` 0.23, `trim_wide` 0.81 and `left_back` 1.89: right-arm x −9.04 / z 0.55 against Steyn's −9.03 / 0.53; left-arm x −9.20 / z −0.84 against −9.18 / −0.64. The left-armer's 0.2 m extra width is the run-up's `LeftClear` (`AnimatedBowlerArm.cs`), which keeps a left-armer's line at least 0.75 m from the stumps.

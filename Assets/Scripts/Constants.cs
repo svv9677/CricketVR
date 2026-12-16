@@ -11,7 +11,9 @@ public static class Constants
 
     public const string PP_Overlay = "overlay";
     public const string PP_ResetDelay = "reset_delay";
-    public const string PP_FielderSpeed = "fielder_speed";
+    /// The fielders' run, throw and fetch speeds against their base. Fixed since 2026-12-07: it was a
+    /// Settings slider saved in PlayerPrefs ("fielder_speed"), which is no longer read.
+    public const float FielderSpeed = 1.1f;
     public const string PP_AmpMin = "amp_min";
     public const string PP_AmpMax = "amp_max";
     public const string PP_GripLeftPosition = "grip_left_pos";
@@ -98,9 +100,9 @@ public static class Constants
 
     /// Main.BatAmplifier at which the bat behaves like a real one (the settings panel's "Realistic").
     public const float BatPowerRealistic = 75f;
-    /// The bat power every shot uses: 80% of a real swing, the old slider's "80%" (2026-11-03,
-    /// played as the best feel for batting). The slider is gone; this is not a setting.
-    public const float BatPowerFixed = 0.8f * BatPowerRealistic;
+    /// The bat power every shot uses: 90% of a real swing (2026-12-07; it was 80% from 2026-11-03).
+    /// The old slider is gone; this is not a setting.
+    public const float BatPowerFixed = 0.9f * BatPowerRealistic;
 
 
     //For testing(same ball every time)

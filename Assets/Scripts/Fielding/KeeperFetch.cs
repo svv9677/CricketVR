@@ -52,7 +52,7 @@ public partial class KeeperCatcher
     // ---- IFielder: the fielding plan can send him too ----------------------------------------------
     public Vector3 Position => bodyRoot != null ? bodyRoot.position : transform.position;
     public float RunSpeed => AnimatedFielder.BaseRunSpeed * FetchSpeedShare *
-                             Mathf.Max(0.5f, Main.Instance != null ? Main.Instance.fielderSpeed : 1.5f);
+                             Constants.FielderSpeed;
     public bool HasTarget => fetching;
     public bool Available => body != null && body.Ready && !holding && !diving;
     public bool IsKeeper => true;
