@@ -21,7 +21,7 @@ const MIME = {
 
 function createRelayServer(options = {}) {
   const publicDir = options.publicDir || path.join(__dirname, 'public');
-  const manager = new RoomManager({ graceMs: options.graceMs });
+  const manager = new RoomManager({ graceMs: options.graceMs, staleMs: options.staleMs });
 
   const server = http.createServer((req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
@@ -59,7 +59,7 @@ function createRelayServer(options = {}) {
     res.end('CricketVR Local Match Relay is running. Connect via WebSocket or place WebGL build in server/public/.\n');
   });
 
-  const wss = new WebSocketServer({ server, maxPayload: 1024 * 1024 });
+  const wss = new WebSocketServer({ server, maxPayload: 64 * 1024 });
 
   // Heartbeat keeps cloud proxies (Render, Fly.io, Railway) from dropping idle connections.
   const heartbeat = setInterval(() => {
@@ -74,8 +74,11 @@ function createRelayServer(options = {}) {
   }, 25000);
   if (heartbeat.unref) heartbeat.unref();
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
     ws.isAlive = true;
+    // Behind Render's proxy the socket address is the proxy's, the client's is in the header.
+    const forwarded = process.env.RENDER && req.headers['x-forwarded-for'];
+    manager.register(ws, forwarded ? forwarded.split(',')[0].trim() : req.socket.remoteAddress);
     ws.on('pong', () => { ws.isAlive = true; });
     ws.on('message', (data, isBinary) => manager.handleMessage(ws, data, isBinary));
     ws.on('close', () => manager.handleClose(ws));

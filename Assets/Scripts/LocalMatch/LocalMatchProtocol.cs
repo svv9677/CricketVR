@@ -144,6 +144,7 @@ namespace CricketVR.LocalMatch
     {
         public string type;
         public string code;
+        public string token;             // proves a rejoin is the same client
         public string role;
         public string reason;
         public bool connected;

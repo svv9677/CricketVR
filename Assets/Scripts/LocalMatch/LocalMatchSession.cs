@@ -69,11 +69,13 @@ namespace CricketVR.LocalMatch
             RoomCode = roomCode;
             Config = config ?? new LocalMatchConfig();
             Machine = new LocalMatchStateMachine(Config);
-            if (restoredState != null && restoredState.totalOvers > 0)
+            // JsonUtility turns a null or missing object into one full of defaults, so "nothing cached"
+            // arrives as a lobby state and a field with every position at zero.
+            if (restoredState != null && restoredState.phase != (int)eLocalPhase.Lobby)
             {
                 CopyState(restoredState, Machine.State);
             }
-            PendingField = lastField;
+            PendingField = HasPositions(lastField) ? lastField : null;
             PendingDelivery = null;
             BatterReadyForBall = false;
             BowlerLockedBall = false;
@@ -81,6 +83,10 @@ namespace CricketVR.LocalMatch
             AiBowling = restoredState != null && restoredState.aiBowling;
             ApplyConfigToGame();
         }
+
+        private static bool HasPositions(LocalFieldUpdate field) =>
+            field != null && field.xs != null && field.zs != null &&
+            (System.Array.Exists(field.xs, v => v != 0f) || System.Array.Exists(field.zs, v => v != 0f));
 
         public static void StartWebSession(string roomCode, LocalMatchConfig config)
         {

@@ -3,6 +3,32 @@ import { ASSET_MANIFEST } from './asset-manifest.js';
 
 const DEFAULT_GRACE_MS = 10 * 60 * 1000; // 10 minutes: survives Quest sleep during headset swap
 
+const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_CACHED_BYTES = 8 * 1024; // real snapshots are about 1 KB
+const STALE_PEER_MS = 35 * 1000; // clients ping every 15 s
+const LIMITS = {
+  create: { max: 20, windowMs: 10 * 60 * 1000 },
+  badJoin: { max: 30, windowMs: 60 * 1000 },
+};
+
+// Counts per client address, so one client cannot fill the code space or walk through it.
+function overLimit(counters, kind, ip) {
+  const now = Date.now();
+  const key = `${kind}:${ip}`;
+  let entry = counters.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (counters.size > 10000) counters.clear();
+    entry = { count: 0, resetAt: now + LIMITS[kind].windowMs };
+    counters.set(key, entry);
+  }
+  entry.count += 1;
+  return entry.count > LIMITS[kind].max;
+}
+
+function cacheable(value) {
+  return JSON.stringify(value).length <= MAX_CACHED_BYTES;
+}
+
 function randomCode(existing) {
   for (let i = 0; i < 100; i++) {
     const code = String(Math.floor(1000 + Math.random() * 9000));
@@ -48,6 +74,7 @@ export class RelayHub extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.rooms = new Map();
+    this.counters = new Map();
 
     this.ctx.blockConcurrencyWhile(async () => {
       this.ctx.storage.sql.exec(`
@@ -61,6 +88,12 @@ export class RelayHub extends DurableObject {
           expires_at INTEGER
         );
       `);
+
+      try {
+        this.ctx.storage.sql.exec('ALTER TABLE rooms ADD COLUMN tokens TEXT');
+      } catch {
+        // Already there.
+      }
 
       const now = Date.now();
       const rows = this.ctx.storage.sql.exec('SELECT * FROM rooms').toArray();
@@ -78,6 +111,7 @@ export class RelayHub extends DurableObject {
           lastBowler: parseJsonOrNull(row.last_bowler),
           expiresAt: row.expires_at,
           peers: { web: null, vr: null },
+          tokens: parseJsonOrNull(row.tokens) || { web: null, vr: null },
         });
       }
 
@@ -111,15 +145,16 @@ export class RelayHub extends DurableObject {
 
   persistRoom(room) {
     this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO rooms (code, created_at, config, match_state, last_field, last_bowler, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO rooms (code, created_at, config, match_state, last_field, last_bowler, expires_at, tokens)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       room.code,
       room.createdAt,
       JSON.stringify(room.config || {}),
       room.matchState ? JSON.stringify(room.matchState) : null,
       room.lastField ? JSON.stringify(room.lastField) : null,
       room.lastBowler ? JSON.stringify(room.lastBowler) : null,
-      room.expiresAt ?? null
+      room.expiresAt ?? null,
+      JSON.stringify(room.tokens)
     );
   }
 
@@ -174,13 +209,18 @@ export class RelayHub extends DurableObject {
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
-    this.setMeta(server, { code: null, role: null });
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    this.setMeta(server, { code: null, role: null, ip, seenAt: Date.now() });
 
     return new Response(null, { status: 101, webSocket: client });
   }
 
   createRoom(ws, config) {
-    this.detachSocket(ws, false);
+    if (overLimit(this.counters, 'create', this.getMeta(ws)?.ip)) {
+      safeSendJson(ws, { type: 'error', reason: 'Too many rooms. Try again in a few minutes.' });
+      return null;
+    }
+    this.detachSocket(ws, true); // a socket holds one room: its old one is not left behind
     const code = randomCode(this.rooms);
     if (!code) {
       safeSendJson(ws, { type: 'error', reason: 'Server full: no room codes available.' });
@@ -190,36 +230,49 @@ export class RelayHub extends DurableObject {
     const room = {
       code,
       createdAt: Date.now(),
-      config: config || {},
+      config: config && cacheable(config) ? config : {},
       matchState: null,
       lastField: null,
       lastBowler: null,
       expiresAt: null,
       peers: { web: ws, vr: null },
+      tokens: { web: crypto.randomUUID(), vr: null },
     };
     this.rooms.set(code, room);
-    this.setMeta(ws, { code, role: 'web' });
+    this.setMeta(ws, { ...this.getMeta(ws), code, role: 'web' });
     this.persistRoom(room);
 
     safeSendJson(ws, {
       type: 'room_created',
       code,
+      token: room.tokens.web,
       config: room.config,
       vrConnected: false,
     });
     return room;
   }
 
-  joinRoom(ws, code, role) {
+  joinRoom(ws, code, role, token) {
     const normalized = String(code || '').trim();
     const targetRole = role === 'web' ? 'web' : 'vr';
+    const ip = this.getMeta(ws)?.ip;
     const room = this.rooms.get(normalized);
-    if (!room) {
-      safeSendJson(ws, { type: 'error', reason: `Room ${normalized} not found.` });
+    const holder = room?.peers[targetRole];
+    const owner = !!token && token === room?.tokens[targetRole];
+    const held = !!holder && holder !== ws && holder.readyState === 1 &&
+      Date.now() - (this.getMeta(holder)?.seenAt ?? 0) < STALE_PEER_MS;
+    const blocked = this.counters.get(`badJoin:${ip}`);
+    const locked = !owner && blocked && blocked.count > LIMITS.badJoin.max && blocked.resetAt > Date.now();
+    if (!room || (held && !owner) || locked) {
+      const reason = overLimit(this.counters, 'badJoin', ip)
+        ? 'Too many attempts. Try again in a minute.'
+        : room ? `Room ${normalized} already has a player there.` : `Room ${normalized} not found.`;
+      safeSendJson(ws, { type: 'error', reason });
       return null;
     }
 
-    this.detachSocket(ws, false);
+    this.detachSocket(ws, this.getMeta(ws)?.code !== normalized);
+    if (!owner) room.tokens[targetRole] = crypto.randomUUID();
     room.expiresAt = null;
 
     const previous = room.peers[targetRole];
@@ -231,7 +284,7 @@ export class RelayHub extends DurableObject {
     }
 
     room.peers[targetRole] = ws;
-    this.setMeta(ws, { code: normalized, role: targetRole });
+    this.setMeta(ws, { ...this.getMeta(ws), code: normalized, role: targetRole, seenAt: Date.now() });
     this.persistRoom(room);
 
     const otherRole = targetRole === 'web' ? 'vr' : 'web';
@@ -241,6 +294,7 @@ export class RelayHub extends DurableObject {
     safeSendJson(ws, {
       type: 'room_joined',
       code: normalized,
+      token: room.tokens[targetRole],
       role: targetRole,
       config: room.config,
       matchState: room.matchState,
@@ -262,7 +316,7 @@ export class RelayHub extends DurableObject {
   detachSocket(ws, explicitLeave = false) {
     const meta = this.getMeta(ws);
     if (!meta || !meta.code || !meta.role) return;
-    this.setMeta(ws, { code: null, role: null });
+    this.setMeta(ws, { ...meta, code: null, role: null });
 
     const room = this.rooms.get(meta.code);
     if (!room) return;
@@ -294,7 +348,13 @@ export class RelayHub extends DurableObject {
   }
 
   async webSocketMessage(ws, message) {
+    if ((typeof message === 'string' ? message.length : message.byteLength) > MAX_MESSAGE_BYTES) {
+      ws.close(1009, 'Message too large');
+      return;
+    }
     const meta = this.getMeta(ws);
+    // Written at most every 5 s: the telemetry stream would otherwise rewrite it 30 times a second.
+    if (meta && Date.now() - (meta.seenAt ?? 0) > 5000) this.setMeta(ws, { ...meta, seenAt: Date.now() });
 
     // Fast path: raw binary telemetry forwarded straight to the opposite peer without parsing or SQLite I/O.
     if (typeof message !== 'string') {
@@ -323,7 +383,7 @@ export class RelayHub extends DurableObject {
         this.createRoom(ws, msg.config);
         return;
       case 'join_room':
-        this.joinRoom(ws, msg.code, msg.role || 'vr');
+        this.joinRoom(ws, msg.code, msg.role || 'vr', msg.token);
         return;
       case 'leave_room':
         this.detachSocket(ws, true);
@@ -341,16 +401,16 @@ export class RelayHub extends DurableObject {
 
     // Persist key snapshots so a reconnecting headset or browser restores seamlessly after sleep.
     let dirty = false;
-    if (msg.type === 'update_config' && msg.config) {
+    if (msg.type === 'update_config' && msg.config && cacheable(msg.config)) {
       room.config = msg.config;
       dirty = true;
-    } else if (msg.type === 'match_state' && msg.state) {
+    } else if (msg.type === 'match_state' && msg.state && cacheable(msg.state)) {
       room.matchState = msg.state;
       dirty = true;
-    } else if (msg.type === 'field_update') {
-      room.lastField = msg;
+    } else if (msg.type === 'field_update' && msg.field && cacheable(msg.field)) {
+      room.lastField = msg.field; // the client reads lastField as the field itself, not the envelope
       dirty = true;
-    } else if (msg.type === 'bowler_selected') {
+    } else if (msg.type === 'bowler_selected' && cacheable(msg)) {
       room.lastBowler = msg;
       dirty = true;
     }

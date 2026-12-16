@@ -7,6 +7,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const WebSocket = require('ws');
+const { abuseCases } = require('../server/test');
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://127.0.0.1:8787';
 const WS_URL = BASE_URL.replace(/^http/, 'ws');
@@ -118,7 +119,8 @@ async function run() {
   assert.strictEqual(webNotified.role, 'vr');
   assert.strictEqual(webNotified.connected, true);
 
-  const fieldMsg = { type: 'field_update', points: [{ x: 12, z: 18 }] };
+  const field = { presetName: 'Standard', xs: [1, 2, 3], zs: [4, 5, 6] };
+  const fieldMsg = { type: 'field_update', field };
   web.send(JSON.stringify(fieldMsg));
   const vrField = (await vr.nextMessage()).json;
   assert.deepStrictEqual(vrField, fieldMsg);
@@ -142,7 +144,10 @@ async function run() {
   const rejoined = (await vr2.nextMessage()).json;
   assert.strictEqual(rejoined.type, 'room_joined');
   assert.deepStrictEqual(rejoined.matchState, state);
-  assert.deepStrictEqual(rejoined.lastField, fieldMsg);
+  assert.deepStrictEqual(rejoined.lastField, field);
+
+  // The worker's quiet limit is fixed at 35 s.
+  await abuseCases(WS_URL, created, 36000);
 
   web.send(JSON.stringify({ type: 'leave_room' }));
   vr2.send(JSON.stringify({ type: 'leave_room' }));

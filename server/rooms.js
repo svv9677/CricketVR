@@ -1,6 +1,34 @@
 'use strict';
 
+const { randomUUID } = require('crypto');
+
 const DEFAULT_GRACE_MS = 10 * 60 * 1000; // 10 minutes: survives Quest sleep during headset swap
+
+const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_CACHED_BYTES = 8 * 1024; // real snapshots are about 1 KB
+const STALE_PEER_MS = 35 * 1000; // clients ping every 15 s
+const LIMITS = {
+  create: { max: 20, windowMs: 10 * 60 * 1000 },
+  badJoin: { max: 30, windowMs: 60 * 1000 },
+};
+
+// Counts per client address, so one client cannot fill the code space or walk through it.
+function overLimit(counters, kind, ip) {
+  const now = Date.now();
+  const key = `${kind}:${ip}`;
+  let entry = counters.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (counters.size > 10000) counters.clear();
+    entry = { count: 0, resetAt: now + LIMITS[kind].windowMs };
+    counters.set(key, entry);
+  }
+  entry.count += 1;
+  return entry.count > LIMITS[kind].max;
+}
+
+function cacheable(value) {
+  return JSON.stringify(value).length <= MAX_CACHED_BYTES;
+}
 
 function randomCode(existing) {
   for (let i = 0; i < 100; i++) {
@@ -39,6 +67,10 @@ function safeSendBinary(ws, data) {
 class RoomManager {
   constructor(options = {}) {
     this.graceMs = options.graceMs ?? DEFAULT_GRACE_MS;
+    this.staleMs = options.staleMs ?? STALE_PEER_MS;
+    this.counters = new Map();
+    this.addresses = new WeakMap();
+    this.lastSeen = new WeakMap();
     this.rooms = new Map();
     this.socketMeta = new WeakMap();
   }
@@ -47,8 +79,16 @@ class RoomManager {
     return this.rooms.size;
   }
 
+  register(ws, ip) {
+    this.addresses.set(ws, ip);
+  }
+
   createRoom(ws, config) {
-    this.detachSocket(ws);
+    if (overLimit(this.counters, 'create', this.addresses.get(ws))) {
+      safeSendJson(ws, { type: 'error', reason: 'Too many rooms. Try again in a few minutes.' });
+      return null;
+    }
+    this.detachSocket(ws, true); // a socket holds one room: its old one is not left behind
     const code = randomCode(this.rooms);
     if (!code) {
       safeSendJson(ws, { type: 'error', reason: 'Server full: no room codes available.' });
@@ -57,11 +97,12 @@ class RoomManager {
     const room = {
       code,
       createdAt: Date.now(),
-      config: config || {},
+      config: config && cacheable(config) ? config : {},
       matchState: null,
       lastField: null,
       lastBowler: null,
       peers: { web: ws, vr: null },
+      tokens: { web: randomUUID(), vr: null },
       cleanupTimer: null,
     };
     this.rooms.set(code, room);
@@ -69,22 +110,38 @@ class RoomManager {
     safeSendJson(ws, {
       type: 'room_created',
       code,
+      token: room.tokens.web,
       config: room.config,
       vrConnected: false,
     });
     return room;
   }
 
-  joinRoom(ws, code, role) {
+  joinRoom(ws, code, role, token) {
     const normalized = String(code || '').trim();
     const targetRole = role === 'web' ? 'web' : 'vr';
+    const ip = this.addresses.get(ws);
     const room = this.rooms.get(normalized);
-    if (!room) {
-      safeSendJson(ws, { type: 'error', reason: `Room ${normalized} not found.` });
+    const holder = room?.peers[targetRole];
+    const owner = !!token && token === room?.tokens[targetRole];
+    const held = !!holder && holder !== ws && holder.readyState === 1 &&
+      Date.now() - (this.lastSeen.get(holder) ?? 0) < this.staleMs;
+    if (!room || (held && !owner)) {
+      const reason = overLimit(this.counters, 'badJoin', ip)
+        ? 'Too many attempts. Try again in a minute.'
+        : room ? `Room ${normalized} already has a player there.` : `Room ${normalized} not found.`;
+      safeSendJson(ws, { type: 'error', reason });
+      return null;
+    }
+    // Guessing stops here too: an address over its limit cannot join even with a right code.
+    if (!owner && (this.counters.get(`badJoin:${ip}`)?.count ?? 0) > LIMITS.badJoin.max &&
+        this.counters.get(`badJoin:${ip}`).resetAt > Date.now()) {
+      safeSendJson(ws, { type: 'error', reason: 'Too many attempts. Try again in a minute.' });
       return null;
     }
 
-    this.detachSocket(ws);
+    this.detachSocket(ws, this.socketMeta.get(ws)?.code !== normalized);
+    if (!owner) room.tokens[targetRole] = randomUUID();
     if (room.cleanupTimer) {
       clearTimeout(room.cleanupTimer);
       room.cleanupTimer = null;
@@ -97,6 +154,7 @@ class RoomManager {
     }
 
     room.peers[targetRole] = ws;
+    this.lastSeen.set(ws, Date.now());
     this.socketMeta.set(ws, { code: normalized, role: targetRole });
 
     const otherRole = targetRole === 'web' ? 'vr' : 'web';
@@ -106,6 +164,7 @@ class RoomManager {
     safeSendJson(ws, {
       type: 'room_joined',
       code: normalized,
+      token: room.tokens[targetRole],
       role: targetRole,
       config: room.config,
       matchState: room.matchState,
@@ -126,6 +185,7 @@ class RoomManager {
 
   handleMessage(ws, rawData, isBinary) {
     const meta = this.socketMeta.get(ws);
+    this.lastSeen.set(ws, Date.now());
 
     // Fast path: raw binary telemetry forwarded straight to the opposite peer without parsing.
     if (isBinary) {
@@ -154,7 +214,7 @@ class RoomManager {
         this.createRoom(ws, msg.config);
         return;
       case 'join_room':
-        this.joinRoom(ws, msg.code, msg.role || 'vr');
+        this.joinRoom(ws, msg.code, msg.role || 'vr', msg.token);
         return;
       case 'leave_room':
         this.detachSocket(ws, true);
@@ -171,13 +231,13 @@ class RoomManager {
     if (!room) return;
 
     // Cache key snapshots so a reconnecting headset or browser restores seamlessly.
-    if (msg.type === 'update_config' && msg.config) {
+    if (msg.type === 'update_config' && msg.config && cacheable(msg.config)) {
       room.config = msg.config;
-    } else if (msg.type === 'match_state' && msg.state) {
+    } else if (msg.type === 'match_state' && msg.state && cacheable(msg.state)) {
       room.matchState = msg.state;
-    } else if (msg.type === 'field_update') {
-      room.lastField = msg;
-    } else if (msg.type === 'bowler_selected') {
+    } else if (msg.type === 'field_update' && msg.field && cacheable(msg.field)) {
+      room.lastField = msg.field; // the client reads lastField as the field itself, not the envelope
+    } else if (msg.type === 'bowler_selected' && cacheable(msg)) {
       room.lastBowler = msg;
     }
 

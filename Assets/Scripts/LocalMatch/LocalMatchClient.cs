@@ -40,6 +40,8 @@ namespace CricketVR.LocalMatch
         private float reconnectAt;
         private float nextPingAt;
         private int reconnectAttempt;
+        private string roomCode;
+        private string roomToken;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         [DllImport("__Internal")] private static extern void LMWS_Connect(string url);
@@ -116,6 +118,8 @@ namespace CricketVR.LocalMatch
         {
             if (message == null || !IsConnected)
                 return;
+            if (message.type == "join_room" && message.code == roomCode)
+                message.token = roomToken;
             string json = JsonUtility.ToJson(message);
             SendText(json);
         }
@@ -237,8 +241,16 @@ namespace CricketVR.LocalMatch
             try
             {
                 LocalWireMessage msg = JsonUtility.FromJson<LocalWireMessage>(json);
-                if (msg != null && !string.IsNullOrEmpty(msg.type))
-                    MessageReceived?.Invoke(msg);
+                if (msg == null || string.IsNullOrEmpty(msg.type))
+                    return;
+                if (!string.IsNullOrEmpty(msg.token))
+                {
+                    roomCode = msg.code;
+                    roomToken = msg.token;
+                }
+                if (msg.type == "replaced")
+                    wantConnected = false; // or two clients take the slot from each other forever
+                MessageReceived?.Invoke(msg);
             }
             catch (Exception ex)
             {

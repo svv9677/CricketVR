@@ -26,8 +26,59 @@ function connect(url) {
   });
 }
 
+async function ask(url, payload) {
+  const ws = await connect(url);
+  ws.send(JSON.stringify(payload));
+  return { ws, reply: (await ws.nextMessage()).json };
+}
+
+const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+
+// vr2 holds the headset slot and `created` the laptop's when this runs.
+async function abuseCases(url, created, quietMs = 400) {
+  const join = { type: 'join_room', code: created.code, role: 'web' };
+
+  // A code alone does not take a slot someone is using.
+  const stranger = await ask(url, join);
+  assert.strictEqual(stranger.reply.type, 'error');
+  assert.strictEqual(stranger.reply.matchState, undefined);
+
+  // The token does, and so does the code once the holder has gone quiet.
+  const owner = await ask(url, { ...join, token: created.token });
+  assert.strictEqual(owner.reply.type, 'room_joined');
+  await pause(quietMs);
+  const later = await ask(url, join);
+  assert.strictEqual(later.reply.type, 'room_joined');
+  assert.notStrictEqual(later.reply.token, created.token);
+
+  // One socket holds one room however often it creates.
+  const rooms = async () => (await (await fetch(url.replace('ws', 'http') + '/health')).json()).rooms;
+  const before = await rooms();
+  const hoarder = await ask(url, { type: 'create_room' });
+  for (let i = 0; i < 5; i++) {
+    hoarder.ws.send(JSON.stringify({ type: 'create_room' }));
+    await hoarder.ws.nextMessage();
+  }
+  assert.strictEqual(await rooms(), before + 1);
+
+  // Creating and guessing are both rate limited.
+  let reply = hoarder.reply;
+  for (let i = 0; i < 20 && reply.type !== 'error'; i++) {
+    hoarder.ws.send(JSON.stringify({ type: 'create_room' }));
+    reply = (await hoarder.ws.nextMessage()).json;
+  }
+  assert.match(reply.reason, /Too many rooms/);
+  for (let i = 0; i < 31; i++) {
+    hoarder.ws.send(JSON.stringify({ type: 'join_room', code: '0000' }));
+    reply = (await hoarder.ws.nextMessage()).json;
+  }
+  assert.match(reply.reason, /Too many attempts/);
+
+  for (const c of [stranger, owner, later, hoarder]) c.ws.close();
+}
+
 async function run() {
-  const { server } = createRelayServer({ graceMs: 5000 });
+  const { server } = createRelayServer({ graceMs: 5000, staleMs: 300 });
   await new Promise((res) => server.listen(0, '127.0.0.1', res));
   const port = server.address().port;
   const url = `ws://127.0.0.1:${port}`;
@@ -62,7 +113,8 @@ async function run() {
     assert.strictEqual(webNotified.connected, true);
 
     // 4. Web sends field update and match state; VR receives it
-    const fieldMsg = { type: 'field_update', points: [{ x: 12, z: 18 }] };
+    const field = { presetName: 'Standard', xs: [1, 2, 3], zs: [4, 5, 6] };
+    const fieldMsg = { type: 'field_update', field };
     web.send(JSON.stringify(fieldMsg));
     const vrField = (await vr.nextMessage()).json;
     assert.deepStrictEqual(vrField, fieldMsg);
@@ -89,7 +141,9 @@ async function run() {
     const rejoined = (await vr2.nextMessage()).json;
     assert.strictEqual(rejoined.type, 'room_joined');
     assert.deepStrictEqual(rejoined.matchState, state);
-    assert.deepStrictEqual(rejoined.lastField, fieldMsg);
+    assert.deepStrictEqual(rejoined.lastField, field);
+
+    await abuseCases(url, created);
 
     web.close();
     vr2.close();
@@ -99,7 +153,11 @@ async function run() {
   }
 }
 
-run().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+module.exports = { abuseCases, connect };
+
+if (require.main === module) {
+  run().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
