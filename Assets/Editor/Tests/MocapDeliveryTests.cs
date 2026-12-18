@@ -126,6 +126,22 @@ public class MocapDeliveryTests
         }
     }
 
+    /// On a ball he oversteps, a full action's mark is that much further on: his front toe lands
+    /// NoBalls.OverstepBy past where it would, for either arm (FrontFoot moves only a jogging bowler).
+    [Test]
+    public void AnOverstepMovesAFullActionsMarkOn()
+    {
+        var mark = new AFInfo(new Vector3(-25f, 0f, 2.3f), new Vector3(0f, 90f, 0f), 4, 4.5f, 0, 2);
+        var d = Quick(null); d.full = true; d.toeForward = 9.315f; d.toeRight = 2.317f;
+        foreach (bool left in new[] { false, true })
+        {
+            AFInfo m = MocapDelivery.FullMark(mark, left, d, NoBalls.OverstepBy);
+            Vector3 toe = m.startPos + Quaternion.Euler(m.startRot) * new Vector3(left ? -d.toeRight : d.toeRight, 0f, d.toeForward);
+            Assert.AreEqual(MocapDelivery.ToeAtReleaseX + NoBalls.OverstepBy, toe.x, 1e-4f, left ? "left" : "right");
+            Assert.AreEqual(MocapDelivery.FullMark(mark, left, d).startPos.z, m.startPos.z, 1e-4f, "no wider or closer");
+        }
+    }
+
     /// MocapMalinga is a full-length action: its sidecar says so and carries where its front toe goes.
     [Test]
     public void MalingaIsAFullLengthAction()
@@ -206,6 +222,11 @@ public class MocapDeliveryTests
             UnityEditor.Animations.AnimatorState st = System.Array.Find(sm.states, c => c.state.name == d.state).state;
             Assert.IsNotNull(st, d.state);
             Assert.IsFalse(st.speedParameterActive, d.state + " plays at the ball's Time");
+            Assert.IsTrue(st.mirrorParameterActive, d.state + " is never mirrored");
+            MocapBowlerImport.Sidecar side = MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx");
+            Assert.IsTrue(System.Array.Exists(st.transitions, t => t.destinationState != null &&
+                t.destinationState.name == side.exit_to && Mathf.Approximately(t.exitTime, side.exit_time)),
+                d.state + ": does not leave for " + side.exit_to + " at " + side.exit_time);
             Assert.AreEqual(d.leftArmClip ? MocapDelivery.ClipMirrorParam : AnimatedBowler.MirrorParam, st.mirrorParameter, d.state);
             Assert.IsTrue(System.Array.Exists(idle.transitions, t => t.destinationState == st &&
                 System.Array.Exists(t.conditions, c => c.parameter == "Action" && c.threshold == d.action)), d.state + ": no way in from Idle");

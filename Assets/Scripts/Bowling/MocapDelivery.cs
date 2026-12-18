@@ -161,8 +161,9 @@ public static class MocapDelivery
     /// The first captured delivery's Action (kept for MocapBowlerImport's default).
     public const int Action = 5;
 
-    /// For trying an action out (the editor, a probe): true, every quick and medium-pacer bowls a
-    /// clip from here; false, every one bowls his own; null (the game), each his own draw. Not saved.
+    /// For trying an action out (the editor, a probe): true, every quick, medium-pacer and spinner
+    /// bowls a clip from here; false, every one bowls his own; null (the game), each his own draw.
+    /// Not saved.
     public static bool? Force;
 
     /// The pace bowler's own Action (Steyn), the spinner's (Lyon) and the medium-pacer's (Bumrah):
@@ -215,8 +216,10 @@ public static class MocapDelivery
         chosen = default;
         if (action == OpenNets.OwnAction)
             return false;
+        // A spinner's mark and Time suit only a full action (its own run-up) among the clips.
         foreach (Delivery d in Captured)
-            if (d.state == action && !(d.full && RoundTheWicket(animator)) && animator.HasState(0, Animator.StringToHash(d.state)))
+            if (d.state == action && !(d.full && RoundTheWicket(animator)) && (d.full || own != SpinAction) &&
+                animator.HasState(0, Animator.StringToHash(d.state)))
             {
                 chosen = own == MediumAction ? AsMedium(d) : d;
                 return true;
@@ -235,14 +238,16 @@ public static class MocapDelivery
     /// A full-length action's mark: his own mark's facing, placed so the clip's front toe lands on
     /// (ToeAtReleaseX, ToeAtReleaseZ), that much further out by the clip's creaseWide, mirrored for a
     /// left-armer (whose clip is mirrored: toe_forward / toe_right are a right-armer's, whichever arm
-    /// the clip was captured from).
-    public static AFInfo FullMark(AFInfo mark, bool leftArm, Delivery d)
+    /// the clip was captured from). `overstep` (m): that much further down the pitch, for a ball he
+    /// oversteps (NoBalls.OverstepBy) - placed on his mark while he stands, as FrontFoot cannot (it
+    /// moves him when he jogs, and a full action never does).
+    public static AFInfo FullMark(AFInfo mark, bool leftArm, Delivery d, float overstep = 0f)
     {
         if (mark == null)
             return null;
         Quaternion facing = Quaternion.Euler(mark.startRot);
         float z = ToeAtReleaseZ + d.creaseWide;
-        Vector3 toe = new Vector3(ToeAtReleaseX, mark.startPos.y, leftArm ? -z : z);
+        Vector3 toe = new Vector3(ToeAtReleaseX + overstep, mark.startPos.y, leftArm ? -z : z);
         Vector3 start = toe - facing * new Vector3(leftArm ? -d.toeRight : d.toeRight, 0f, d.toeForward);
         return mark.ShiftedCopy(start - mark.startPos);
     }

@@ -373,7 +373,7 @@ public static class MocapBowlerSetup
     private static bool Playback(AnimatorState st, MocapBowlerImport.Sidecar side)
     {
         bool changed = false;
-        if (side.full_action && st.speedParameterActive)
+        if (side.full_action && (st.speedParameterActive || !Mathf.Approximately(st.speed, side.state_speed)))
         {
             st.speedParameterActive = false;
             st.speed = side.state_speed;

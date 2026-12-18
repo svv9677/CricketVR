@@ -27,8 +27,9 @@ public class Bowler
     /// Fast, medium, off-spin, leg-spin or mystery: what he can bowl (BowlerRepertoire).
     public eBowlerKind Kind;
     public int Balls, Conceded, Wickets;   // HUDStats
-    /// His bowling action, drawn when the side is picked and kept all match: a quick bowls Steyn's
-    /// or a clip from Blender, a medium-pacer Bumrah's or one (MocapDelivery.TryChoose).
+    /// His bowling action, drawn when the side is picked and kept all match: one of the captured
+    /// full-length actions for his kind of bowling where there are any, otherwise Steyn's or a clip
+    /// for a quick, Bumrah's or one for a medium-pacer, Lyon's for a spinner (MocapDelivery.TryChoose).
     public int ActionRoll;
 
     public Bowler(string name, eSwingType typ = eSwingType.None)
