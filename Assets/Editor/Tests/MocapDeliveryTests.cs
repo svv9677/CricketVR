@@ -204,7 +204,9 @@ public class MocapDeliveryTests
         var found = System.Array.Find(MocapDelivery.Captured, d => d.state == "MocapMalinga");
         Assert.IsTrue(found.full);
         Assert.Greater(found.toeForward, 5f);
-        Assert.Greater(found.toeRight, 1f);
+        // toe_right is in the facing along his run-up (start_yaw_deg), so its side is the clip's own:
+        // FullActionSidecarsHoldWhatIsMeasured checks the value.
+        Assert.AreNotEqual(0f, found.toeRight);
     }
 
     /// A spinner draws only a clip marked "spin", and a quick or medium-pacer never does (2026-12-18:

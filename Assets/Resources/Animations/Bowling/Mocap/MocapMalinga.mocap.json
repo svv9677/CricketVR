@@ -15,11 +15,13 @@
   "full_action": true,
   "clip_arm": "right",
   "crease_wide": 0.6,
-  "toe_forward": 11.587,
-  "toe_right": 3.046,
+  "toe_forward": 11.913,
+  "toe_right": -1.617,
   "toe_why": "measured in Unity as the game plays it (CricketVR > Bowling > Measure Full Action Marks)",
   "source": "captured from video (cricket-bowler-mocap-from-video 796d7f4, bowlers/malinga.yaml): idle, whole run-up, delivery and follow-through at 60 fps; made and edited parts are listed in the export's sidecar (edits)",
   "state_speed_why": "a full action plays in real time, not scaled by the ball's Time (2026-12-18)",
   "clip_offset_why": "enters at frame 73, 0.4 s before his first step: the game's Idle stands him at his mark, so the clip's standing start before that is skipped and the 0.2 s blend from Idle ends while he is still standing",
-  "crease_wide_why": "round-arm release wide of his front toe: his mark further out so the ball leaves from his side of the stumps"
+  "crease_wide_why": "round-arm release wide of his front toe: his mark further out so the ball leaves from his side of the stumps",
+  "root_yaw_offset_deg": 22.370,
+  "start_yaw_deg": 22.369
 }
