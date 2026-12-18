@@ -10,8 +10,8 @@ using UnityEngine.SceneManagement;
 /// kept for the app session and read only in free nets (<see cref="Active"/>):
 ///
 ///   Action    the bowler's draw as in a match, his own action, or any clip in the Mocap folder by
-///             name, whoever is bowling it (MocapDelivery.TryChoose). Pace and medium bowlers only:
-///             a spinner keeps his own.
+///             name, whoever is bowling it (MocapDelivery.TryChoose). Spinners too since
+///             2026-12-18, when their own full actions came in.
 ///   Delivery  the bowler's own mix, or one ball from his repertoire every time (BowlingAttack.Next).
 ///   Wicket    over, round, or either at random each ball (AnimatedBowler.ChooseArm).
 /// </summary>

@@ -137,6 +137,81 @@ public class MocapDeliveryTests
         Assert.Greater(found.toeRight, 1f);
     }
 
+    /// A spinner draws only a clip marked "spin", and a quick or medium-pacer never does (2026-12-18:
+    /// the spinners' own full actions, Lyon and Muralitharan, Kuldeep and Jadeja).
+    [Test]
+    public void SpinnersDrawOnlySpinClips()
+    {
+        var spin = Quick(null); spin.pace = "spin";
+        var both = Quick(null);
+        Assert.IsTrue(MocapDelivery.Serves(spin, MocapDelivery.SpinAction));
+        Assert.IsFalse(MocapDelivery.Serves(spin, MocapDelivery.PaceAction));
+        Assert.IsFalse(MocapDelivery.Serves(spin, MocapDelivery.MediumAction));
+        Assert.IsFalse(MocapDelivery.Serves(both, MocapDelivery.SpinAction));
+    }
+
+    /// Where full-length actions serve him, a bowler draws only among them: not his own action and
+    /// not a clip bowled off the game's run (2026-12-18: "we want the full action for all the bowlers,
+    /// not the standard running animation"). Round the wicket, where no full action is bowled, he
+    /// draws as before.
+    [Test]
+    public void FullActionsReplaceTheGamesRun()
+    {
+        var run = Quick(null); run.state = "Run";
+        var fullA = Quick(null); fullA.state = "FullA"; fullA.full = true;
+        var fullB = Quick(null); fullB.state = "FullB"; fullB.full = true;
+        var spin = Quick(null); spin.state = "Spin"; spin.full = true; spin.pace = "spin";
+        var clips = new[] { run, fullA, spin, fullB };
+        var over = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, false, d => true);
+        CollectionAssert.AreEqual(new[] { "FullA", "FullB" }, over.ConvertAll(d => d.state));
+        var round = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, true, d => true);
+        CollectionAssert.AreEqual(new[] { "Run" }, round.ConvertAll(d => d.state));
+        var notInController = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, false, d => d.state == "Run");
+        CollectionAssert.AreEqual(new[] { "Run" }, notInController.ConvertAll(d => d.state));
+        var spinner = MocapDelivery.Usable(clips, MocapDelivery.SpinAction, false, d => true);
+        CollectionAssert.AreEqual(new[] { "Spin" }, spinner.ConvertAll(d => d.state));
+    }
+
+    /// The project's clips: a quick, a medium-pacer and a spinner each have full-length actions to
+    /// draw from, the left-armers' clips say so, and every full action has its measured front toe.
+    [Test]
+    public void EveryKindOfBowlerHasFullActions()
+    {
+        MocapDelivery.Reload();
+        foreach (int own in new[] { MocapDelivery.PaceAction, MocapDelivery.MediumAction, MocapDelivery.SpinAction })
+            Assert.GreaterOrEqual(MocapDelivery.Usable(MocapDelivery.Captured, own, false, d => true).FindAll(d => d.full).Count, 2,
+                                  $"own action {own}");
+        foreach (string left in new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja" })
+            Assert.IsTrue(System.Array.Find(MocapDelivery.Captured, d => d.state == left).leftArmClip, left);
+        foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
+            if (d.full)
+                Assert.Greater(d.toeForward, 1f, d.state + ": no measured toe (CricketVR > Bowling > Measure Full Action Marks)");
+    }
+
+    /// Each full action is wired as the game plays it: entered from Idle on its own Action, in real
+    /// time (not the ball's Time), and a left-armer's clip mirrored the other way from the bowler.
+    [Test]
+    public void FullActionsAreWiredFromIdleAtTheirOwnSpeed()
+    {
+        var ctrl = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEditor.Animations.AnimatorController>(BowlerMirrorSetup.ControllerPath);
+        Assert.IsNotNull(ctrl);
+        Assert.IsTrue(System.Array.Exists(ctrl.parameters, p => p.name == MocapDelivery.ClipMirrorParam));
+        UnityEditor.Animations.AnimatorStateMachine sm = ctrl.layers[0].stateMachine;
+        UnityEditor.Animations.AnimatorState idle = System.Array.Find(sm.states, c => c.state.name == "Idle").state;
+        MocapDelivery.Reload();
+        foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
+        {
+            if (!d.full)
+                continue;
+            UnityEditor.Animations.AnimatorState st = System.Array.Find(sm.states, c => c.state.name == d.state).state;
+            Assert.IsNotNull(st, d.state);
+            Assert.IsFalse(st.speedParameterActive, d.state + " plays at the ball's Time");
+            Assert.AreEqual(d.leftArmClip ? MocapDelivery.ClipMirrorParam : AnimatedBowler.MirrorParam, st.mirrorParameter, d.state);
+            Assert.IsTrue(System.Array.Exists(idle.transitions, t => t.destinationState == st &&
+                System.Array.Exists(t.conditions, c => c.parameter == "Action" && c.threshold == d.action)), d.state + ": no way in from Idle");
+        }
+    }
+
     /// The clips in the project: every one loads with an action speed, and a medium variant only
     /// when its sidecar has a medium run-up pace.
     [Test]

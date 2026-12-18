@@ -175,9 +175,13 @@ public partial class AnimatedBowler
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
         // Looked up each time (once a ball): the controller in place may be the fielding one.
+        // A clip captured from a left-armer is mirrored the other way (MocapDelivery.ClipMirrorParam):
+        // as it is for a left-armer, mirrored for a right-armer.
         foreach (AnimatorControllerParameter p in animator.parameters)
-            if (p.name == MirrorParam && p.type == AnimatorControllerParameterType.Bool)
+            if (p.type == AnimatorControllerParameterType.Bool && p.name == MirrorParam)
                 animator.SetBool(MirrorParam, LeftArm);
+            else if (p.type == AnimatorControllerParameterType.Bool && p.name == MocapDelivery.ClipMirrorParam)
+                animator.SetBool(MocapDelivery.ClipMirrorParam, !LeftArm);
     }
 
     /// The ball's holder (`hand`, made under the right hand) onto the bowling hand.
