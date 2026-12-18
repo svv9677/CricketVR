@@ -74,6 +74,10 @@ public static class MocapDelivery
         /// (MocapBowlerImport: its state mirrored by <see cref="ClipMirrorParam"/>), and its
         /// toe_forward / toe_right are measured as a right-armer bowls it, like every other clip.
         public bool leftArmClip;
+        /// The sidecar's <c>start_yaw_deg</c>: how far to a right-armer's right of straight down the
+        /// pitch he faces as the clip starts (along his run-up). His mark faces that way, so he does
+        /// not turn on the spot as Idle blends into the clip.
+        public float startYaw;
     }
 
     /// The bowling controller's bool that mirrors a left-armer's clip: the opposite of Mirror
@@ -118,6 +122,7 @@ public static class MocapDelivery
         public bool full_action;
         public float toe_forward, toe_right;
         public string clip_arm = "";
+        public float start_yaw_deg;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
         public float medium_trim_forward, medium_trim_wide, medium_left_back;
@@ -142,7 +147,7 @@ public static class MocapDelivery
                 leftBack = s.left_back, runPace = s.run_pace > 0f ? s.run_pace : 1f, actionSpeed = 1f,
                 armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide, followArm = s.follow_arm,
                 pace = s.pace ?? "", full = s.full_action, toeForward = s.toe_forward, toeRight = s.toe_right,
-                leftArmClip = s.clip_arm == "left",
+                leftArmClip = s.clip_arm == "left", startYaw = s.start_yaw_deg,
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
@@ -187,13 +192,17 @@ public static class MocapDelivery
             return false;
         bool round = RoundTheWicket(animator);
         var usable = Usable(Captured, own, round, d => animator.HasState(0, Animator.StringToHash(d.state)));
-        bool fullOnly = usable.Count > 0 && usable[0].full;
-        int pick = Pick(Force == true || fullOnly ? 0 : 1, usable.Count, bowler != null ? bowler.ActionRoll : 0);
+        int pick = Pick(OwnChoices(Force == true, usable), usable.Count, bowler != null ? bowler.ActionRoll : 0);
         if (pick < 0)
             return false;
         chosen = own == MediumAction ? AsMedium(usable[pick]) : usable[pick];
         return true;
     }
+
+    /// How many of the draw's choices are his own action: none when forced onto a clip, or when the
+    /// clips he may draw are full-length actions (they replace his own run and action); else one.
+    public static int OwnChoices(bool forced, System.Collections.Generic.List<Delivery> usable) =>
+        forced || (usable.Count > 0 && usable[0].full) ? 0 : 1;
 
     /// The clips a bowler whose own action is `own` may draw this ball, in the order given: the
     /// full-length actions that serve him when there are any (none round the wicket), otherwise the
@@ -238,18 +247,21 @@ public static class MocapDelivery
     /// A full-length action's mark: his own mark's facing, placed so the clip's front toe lands on
     /// (ToeAtReleaseX, ToeAtReleaseZ), that much further out by the clip's creaseWide, mirrored for a
     /// left-armer (whose clip is mirrored: toe_forward / toe_right are a right-armer's, whichever arm
-    /// the clip was captured from). `overstep` (m): that much further down the pitch, for a ball he
+    /// the clip was captured from), facing along his run-up (startYaw, the other way for a left-armer:
+    /// toe_forward / toe_right are measured in that facing). `overstep` (m): that much further down the pitch, for a ball he
     /// oversteps (NoBalls.OverstepBy) - placed on his mark while he stands, as FrontFoot cannot (it
     /// moves him when he jogs, and a full action never does).
     public static AFInfo FullMark(AFInfo mark, bool leftArm, Delivery d, float overstep = 0f)
     {
         if (mark == null)
             return null;
-        Quaternion facing = Quaternion.Euler(mark.startRot);
+        Quaternion facing = Quaternion.Euler(mark.startRot) * Quaternion.Euler(0f, leftArm ? -d.startYaw : d.startYaw, 0f);
         float z = ToeAtReleaseZ + d.creaseWide;
         Vector3 toe = new Vector3(ToeAtReleaseX + overstep, mark.startPos.y, leftArm ? -z : z);
         Vector3 start = toe - facing * new Vector3(leftArm ? -d.toeRight : d.toeRight, 0f, d.toeForward);
-        return mark.ShiftedCopy(start - mark.startPos);
+        AFInfo m = mark.ShiftedCopy(start - mark.startPos);
+        m.startRot = facing.eulerAngles;
+        return m;
     }
 
     /// The full-length action this bowler bowls this ball, if his draw fell on one.

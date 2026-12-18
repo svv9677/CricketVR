@@ -55,6 +55,11 @@ public static class MocapBowlerImport
         // "left": captured from a left-armer, so its state is mirrored by MocapDelivery.ClipMirrorParam
         // (the opposite of the bowler's Mirror) and a right-armer bowls it mirrored.
         public string clip_arm = "";
+        // A full action's turn on import (the clip's Root Transform Rotation offset, degrees), so he
+        // faces straight ahead where the clip starts, as he stands on his mark facing his run-up
+        // (start_yaw_deg, MocapDelivery.FullMark). Both measured by FullActionMarks.
+        public float root_yaw_offset_deg;
+        public float start_yaw_deg;
     }
 
     public static Sidecar ReadSidecar(string fbxPath)
@@ -138,6 +143,7 @@ public static class MocapBowlerImport
         clip.keepOriginalOrientation = true;
         clip.keepOriginalPositionY = true;
         clip.keepOriginalPositionXZ = true;
+        clip.rotationOffset = side != null ? side.root_yaw_offset_deg : 0f;
         if (side != null && side.frames > 1)
             clip.events = new[]
             {
@@ -157,7 +163,8 @@ public static class MocapBowlerImport
         a.name == b.name && a.loopTime == b.loopTime && a.lockRootRotation == b.lockRootRotation &&
         a.lockRootHeightY == b.lockRootHeightY && a.lockRootPositionXZ == b.lockRootPositionXZ &&
         a.keepOriginalOrientation == b.keepOriginalOrientation && a.keepOriginalPositionY == b.keepOriginalPositionY &&
-        a.keepOriginalPositionXZ == b.keepOriginalPositionXZ && a.events.Length == b.events.Length &&
+        a.keepOriginalPositionXZ == b.keepOriginalPositionXZ && Mathf.Approximately(a.rotationOffset, b.rotationOffset) &&
+        a.events.Length == b.events.Length &&
         (a.events.Length == 0 || (a.events[0].functionName == b.events[0].functionName &&
                                   Mathf.Abs(a.events[0].time - b.events[0].time) < 1e-4f));
 }
@@ -170,7 +177,9 @@ public static class MocapBowlerImport
 /// Only adds what is missing. A state or transition that is already there is left exactly as it is,
 /// so timings tuned in the Animator window stay (2026-11-15: they used to be put back from the
 /// sidecar on every script reload, entering Play included). The sidecar's timings are only the
-/// starting values for a new clip. Runs only from the menu (MocapBowlerImport.SetUpAll).
+/// starting values for a new clip. Except, on every run, what is not a timing (Playback): a full
+/// action's own speed (its sidecar's state_speed, not the ball's Time) and the mirror its arm needs.
+/// Runs only from the menu (MocapBowlerImport.SetUpAll).
 /// </summary>
 public static class MocapBowlerSetup
 {

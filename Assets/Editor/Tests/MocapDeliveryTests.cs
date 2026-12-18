@@ -142,6 +142,60 @@ public class MocapDeliveryTests
         }
     }
 
+    /// A full action that starts turned along his run-up: his mark faces that way (to a right-armer's
+    /// right, a left-armer's left) and his front toe still lands on the crease.
+    [Test]
+    public void AFullActionsMarkFacesAlongHisRunUp()
+    {
+        var mark = new AFInfo(new Vector3(-25f, 0f, 2.3f), new Vector3(0f, 90f, 0f), 4, 4.5f, 0, 2);
+        var d = Quick(null); d.full = true; d.toeForward = 12f; d.toeRight = -1.5f; d.startYaw = 20f;
+        foreach (bool left in new[] { false, true })
+        {
+            AFInfo m = MocapDelivery.FullMark(mark, left, d);
+            Assert.AreEqual(left ? 70f : 110f, m.startRot.y, 1e-3f, left ? "left" : "right");
+            Vector3 toe = m.startPos + Quaternion.Euler(m.startRot) * new Vector3(left ? -d.toeRight : d.toeRight, 0f, d.toeForward);
+            Assert.AreEqual(MocapDelivery.ToeAtReleaseX, toe.x, 1e-4f, left ? "left" : "right");
+            Assert.AreEqual(left ? -MocapDelivery.ToeAtReleaseZ : MocapDelivery.ToeAtReleaseZ, toe.z, 1e-4f, left ? "left" : "right");
+        }
+    }
+
+    /// His own action is a choice in the draw only when the clips he may draw are bowled off the
+    /// game's run: never beside full-length actions, never when forced.
+    [Test]
+    public void HisOwnActionIsNeverDrawnBesideFullActions()
+    {
+        var run = Quick(null);
+        var full = Quick(null); full.full = true;
+        var runs = new System.Collections.Generic.List<MocapDelivery.Delivery> { run };
+        var fulls = new System.Collections.Generic.List<MocapDelivery.Delivery> { full };
+        Assert.AreEqual(1, MocapDelivery.OwnChoices(false, runs));
+        Assert.AreEqual(0, MocapDelivery.OwnChoices(false, fulls));
+        Assert.AreEqual(0, MocapDelivery.OwnChoices(true, runs));
+        for (int roll = 0; roll < 50; roll++)
+            Assert.GreaterOrEqual(MocapDelivery.Pick(MocapDelivery.OwnChoices(false, fulls), fulls.Count, roll), 0);
+    }
+
+    /// Every full action's sidecar holds what FullActionMarks measures as the game plays it: he faces
+    /// straight ahead where the clip starts (its import turn and his mark's facing), and his front toe
+    /// at the release is where the sidecar says. Fails until Measure Full Action Marks has been run
+    /// after a clip, sidecar or controller change.
+    [Test]
+    public void FullActionSidecarsHoldWhatIsMeasured()
+    {
+        MocapDelivery.Reload();
+        foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
+        {
+            if (!d.full)
+                continue;
+            MocapBowlerImport.Sidecar side = MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx");
+            FullActionMarks.Result r = FullActionMarks.Measure(d.state, side, false);
+            Assert.IsTrue(r.reached, d.state + " never reached its release");
+            Assert.AreEqual(0f, r.entryYaw, 3f, d.state + ": turns on the spot from Idle");
+            Assert.AreEqual(d.toeForward, r.frontToe.z, 0.03f, d.state + " toe forward");
+            Assert.AreEqual(d.toeRight, r.frontToe.x, 0.03f, d.state + " toe right");
+        }
+    }
+
     /// MocapMalinga is a full-length action: its sidecar says so and carries where its front toe goes.
     [Test]
     public void MalingaIsAFullLengthAction()
