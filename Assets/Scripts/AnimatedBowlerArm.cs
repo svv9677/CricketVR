@@ -64,6 +64,7 @@ public partial class AnimatedBowler
     private bool roundCaptured;
     /// This ball is a full-length action (MocapDelivery.FullMark): its own run-up, not steered.
     private bool fullAction;
+    private int fullStateHash;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -109,10 +110,12 @@ public partial class AnimatedBowler
         fullAction = baseBowlerInfo != null && MocapDelivery.TryChooseFull(animator, baseBowlerInfo.myIndex, BowlerOn, out full);
         if (fullAction)
         {
+            fullStateHash = Animator.StringToHash(full.state);
             // His clip's own run-up from a mark that puts its front toe on the crease, a little
             // wider or closer each ball (creaseJitter) like everyone else.
             float jitter = (left ? -1f : 1f) * creaseJitter;
-            currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full).ShiftedCopy(new Vector3(0f, 0f, jitter));
+            float overstep = NoBalls.Overstep ? NoBalls.OverstepBy : 0f;
+            currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full, overstep).ShiftedCopy(new Vector3(0f, 0f, jitter));
             roundCaptured = true;
             creaseShift = jitter;
         }
@@ -175,9 +178,13 @@ public partial class AnimatedBowler
         if (animator == null || animator.runtimeAnimatorController == null)
             return;
         // Looked up each time (once a ball): the controller in place may be the fielding one.
+        // A clip captured from a left-armer is mirrored the other way (MocapDelivery.ClipMirrorParam):
+        // as it is for a left-armer, mirrored for a right-armer.
         foreach (AnimatorControllerParameter p in animator.parameters)
-            if (p.name == MirrorParam && p.type == AnimatorControllerParameterType.Bool)
+            if (p.type == AnimatorControllerParameterType.Bool && p.name == MirrorParam)
                 animator.SetBool(MirrorParam, LeftArm);
+            else if (p.type == AnimatorControllerParameterType.Bool && p.name == MocapDelivery.ClipMirrorParam)
+                animator.SetBool(MocapDelivery.ClipMirrorParam, !LeftArm);
     }
 
     /// The ball's holder (`hand`, made under the right hand) onto the bowling hand.
@@ -238,7 +245,7 @@ public partial class AnimatedBowler
 
     /// Root motion, applied here: a right-armer, and anyone with it off, exactly as the Animator
     /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored
-    /// (a full-length action: the clip's step with its turn mirrored throughout, never steered).
+    /// (a full-length action: the clip's step and turn as they come, its state already mirrored).
     private void OnAnimatorMove()
     {
         if (animator == null)
@@ -247,6 +254,12 @@ public partial class AnimatedBowler
             return;
         Vector3 step = animator.rootPosition - transform.position;
         Quaternion turn = animator.rootRotation * Quaternion.Inverse(transform.rotation);
+        // Blending out of a full action into its exit_to state, his facing holds: the clip's own
+        // turn after the release would swing him through the blend (Starc ~50 degrees in 0.25 s)
+        // and hand the next state a facing well off the pitch (FullActionMarks measures the same).
+        if (fullAction && !Fielding && animator.IsInTransition(0) &&
+            animator.GetCurrentAnimatorStateInfo(0).shortNameHash == fullStateHash)
+            turn = Quaternion.identity;
         if (!ballInHand && !Fielding)
             KeepOffTheLine(ref step);
         if (!LeftArm || Fielding)
@@ -260,9 +273,25 @@ public partial class AnimatedBowler
             Steer(step, turn);
             return;
         }
+        if (fullAction)
+        {
+            // A full action's turn is root motion, and where its state is mirrored (a right-arm capture
+            // for a left-armer, a left-arm capture for a right-armer) the Animator mirrors the turn
+            // too, so its turn is already his, either arm (FullActionMarks measures both the same way).
+            transform.position += step;
+            transform.rotation = turn * transform.rotation;
+            return;
+        }
         transform.position += step;
         transform.rotation = MirrorTurn(turn) * transform.rotation;
     }
+
+    /// The line his ball goes down, flat, for its seam and spin (BowlerGrip): his facing, but a full
+    /// action's facing follows his body, up to ~23 degrees off the pitch at the release, so for one it
+    /// is his mark's line before FullMark turned it along his run-up: straight down the pitch.
+    public Vector3 BallLine => Vector3.ProjectOnPlane(
+        fullAction && baseBowlerInfo != null ? Quaternion.Euler(baseBowlerInfo.startRot) * Vector3.forward : transform.forward,
+        Vector3.up).normalized;
 
     /// A turn about the vertical, the other way (mirrored across the pitch).
     private static Quaternion MirrorTurn(Quaternion q) => new Quaternion(-q.x, -q.y, q.z, q.w);

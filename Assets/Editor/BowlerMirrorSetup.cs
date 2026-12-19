@@ -38,6 +38,9 @@ public static class BowlerMirrorSetup
         int n = 0;
         foreach (ChildAnimatorState c in sm.states)
         {
+            // A left-armer's captured clip keeps its own, opposite mirror (MocapBowlerImport).
+            if (c.state.mirrorParameterActive && c.state.mirrorParameter == MocapDelivery.ClipMirrorParam)
+                continue;
             c.state.mirrorParameterActive = true;
             c.state.mirrorParameter = AnimatedBowler.MirrorParam;
             EditorUtility.SetDirty(c.state);

@@ -49,7 +49,15 @@ public static class MocapBowlerImport
         public float loadup_blend = 0.2f;
         // A full-length action (run-up, delivery, follow-through in one clip): entered from Idle
         // when Action is its value, no Jog or Run first, blend seconds in (MocapDelivery.FullMark).
+        // It plays at state_speed in real time, not scaled by the ball's Time: a captured run-up and
+        // delivery at their own speed (2026-12-18).
         public bool full_action;
+        // "left": captured from a left-armer, so its state is mirrored by MocapDelivery.ClipMirrorParam
+        // (the opposite of the bowler's Mirror) and a right-armer bowls it mirrored.
+        public string clip_arm = "";
+        // How far to his right of the pitch line he faces where a full action starts (along his
+        // run-up): his mark faces that way (MocapDelivery.FullMark). Measured by FullActionMarks.
+        public float start_yaw_deg;
     }
 
     public static Sidecar ReadSidecar(string fbxPath)
@@ -81,7 +89,9 @@ public static class MocapBowlerImport
     /// Avatar Rig Configuration mis-match. Transform hierarchy does not match", 2026-11-13). The
     /// skeleton and its T-pose are Bowler.fbx's own (Tools/mocap round trip: rest bones within
     /// 1e-6 m), so the humanoid retarget onto the bowler is exact either way.</summary>
-    public static void Configure(string path)
+    /// `bakeTurn`: a full action imported with its turn in the pose like every other clip, only so
+    /// FullActionMarks can measure which way he faces where it starts.
+    public static void Configure(string path, bool bakeTurn = false)
     {
         var importer = AssetImporter.GetAtPath(path) as ModelImporter;
         if (importer == null)
@@ -101,7 +111,7 @@ public static class MocapBowlerImport
             importer.animationCompression = ModelImporterAnimationCompression.Off;
             importer.SaveAndReimport();
         }
-        ModelImporterClipAnimation clip = Clip(importer, path);
+        ModelImporterClipAnimation clip = Clip(importer, path, bakeTurn);
         ModelImporterClipAnimation[] now = importer.clipAnimations;
         if (clip == null)
         {
@@ -117,7 +127,7 @@ public static class MocapBowlerImport
         }
     }
 
-    private static ModelImporterClipAnimation Clip(ModelImporter importer, string path)
+    private static ModelImporterClipAnimation Clip(ModelImporter importer, string path, bool bakeTurn)
     {
         ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
         if (takes == null || takes.Length == 0)
@@ -126,11 +136,18 @@ public static class MocapBowlerImport
         ModelImporterClipAnimation clip = takes[0];
         clip.name = Path.GetFileNameWithoutExtension(path);
         clip.loopTime = false;
-        // As Steyn Cleaned.anim: turn and height in the pose, ground travel as root motion.
-        clip.lockRootRotation = true;
+        // As Steyn Cleaned.anim: turn and height in the pose, ground travel as root motion. A full
+        // action's turn is root motion too (2026-12-19): he turns with his run-up, so he faces the
+        // way his body does from his mark to the end of his follow-through - no turn on the spot into
+        // the clip or out of it to Idle, and his ball's seam (BowlerGrip) along his body's facing.
+        clip.lockRootRotation = side == null || !side.full_action || bakeTurn;
+        bool turnsWithBody = side != null && side.full_action && !bakeTurn;
         clip.lockRootHeightY = true;
         clip.lockRootPositionXZ = false;
-        clip.keepOriginalOrientation = true;
+        // A full action's root follows his body (Based Upon: Body Orientation), not the capture's frame,
+        // so his facing is his body's from start to end; his mark gives the start (MocapDelivery.FullMark).
+        clip.keepOriginalOrientation = !turnsWithBody;
+        clip.rotationOffset = 0f;
         clip.keepOriginalPositionY = true;
         clip.keepOriginalPositionXZ = true;
         if (side != null && side.frames > 1)
@@ -152,7 +169,8 @@ public static class MocapBowlerImport
         a.name == b.name && a.loopTime == b.loopTime && a.lockRootRotation == b.lockRootRotation &&
         a.lockRootHeightY == b.lockRootHeightY && a.lockRootPositionXZ == b.lockRootPositionXZ &&
         a.keepOriginalOrientation == b.keepOriginalOrientation && a.keepOriginalPositionY == b.keepOriginalPositionY &&
-        a.keepOriginalPositionXZ == b.keepOriginalPositionXZ && a.events.Length == b.events.Length &&
+        a.keepOriginalPositionXZ == b.keepOriginalPositionXZ && Mathf.Approximately(a.rotationOffset, b.rotationOffset) &&
+        a.events.Length == b.events.Length &&
         (a.events.Length == 0 || (a.events[0].functionName == b.events[0].functionName &&
                                   Mathf.Abs(a.events[0].time - b.events[0].time) < 1e-4f));
 }
@@ -165,7 +183,9 @@ public static class MocapBowlerImport
 /// Only adds what is missing. A state or transition that is already there is left exactly as it is,
 /// so timings tuned in the Animator window stay (2026-11-15: they used to be put back from the
 /// sidecar on every script reload, entering Play included). The sidecar's timings are only the
-/// starting values for a new clip. Runs only from the menu (MocapBowlerImport.SetUpAll).
+/// starting values for a new clip. Except, on every run, what is not a timing (Playback): a full
+/// action's own speed (its sidecar's state_speed, not the ball's Time) and the mirror its arm needs.
+/// Runs only from the menu (MocapBowlerImport.SetUpAll).
 /// </summary>
 public static class MocapBowlerSetup
 {
@@ -184,7 +204,7 @@ public static class MocapBowlerSetup
             Debug.LogError("[MocapBowlerSetup] the bowling controller has no Run or Idle state");
             return;
         }
-        int changed = EnsureRunPace(ctrl, run) ? 1 : 0, ready = 0;
+        int changed = (EnsureRunPace(ctrl, run) ? 1 : 0) + (EnsureClipMirror(ctrl) ? 1 : 0), ready = 0;
         foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { MocapBowlerImport.Folder.TrimEnd('/') }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -231,6 +251,19 @@ public static class MocapBowlerSetup
             changed = true;
         }
         return changed;
+    }
+
+    /// The bool that mirrors a left-armer's captured clip (MocapDelivery.ClipMirrorParam), default on:
+    /// a right-armer, the bowler before AnimatedBowler.ApplyMirror first sets it.
+    private static bool EnsureClipMirror(AnimatorController ctrl)
+    {
+        if (ctrl.parameters.Any(p => p.name == MocapDelivery.ClipMirrorParam))
+            return false;
+        ctrl.AddParameter(new AnimatorControllerParameter
+        {
+            name = MocapDelivery.ClipMirrorParam, type = AnimatorControllerParameterType.Bool, defaultBool = true
+        });
+        return true;
     }
 
     /// The states of a mocap clip that has been deleted (its FBX gone, so the state has no motion):
@@ -294,6 +327,7 @@ public static class MocapBowlerSetup
             st.motion = clip;              // its clip was re-imported: the rest of the state is left as it is
             changed = true;
         }
+        changed |= Playback(st, side);
         AnimatorState lu = Find(sm, clip.name + "LoadUp");
         if (luClip != null && lu == null)
         {
@@ -346,6 +380,30 @@ public static class MocapBowlerSetup
             if (t.hasExitTime && t.exitTime <= release)
                 Debug.LogWarning($"[MocapBowlerSetup] {clip.name}: it blends out at exit time {t.exitTime:F3}, before the " +
                                  $"release at {release:F3}, so he will keep the ball");
+    }
+
+    /// What a full action and a left-armer's clip need of their state, put right even on a state that
+    /// is already there (tuned timings are left alone; these are not timings): a full action at its own
+    /// speed, not the ball's Time; a left-armer's clip on its own mirror.
+    private static bool Playback(AnimatorState st, MocapBowlerImport.Sidecar side)
+    {
+        bool changed = false;
+        if (side.full_action && (st.speedParameterActive || !Mathf.Approximately(st.speed, side.state_speed)))
+        {
+            st.speedParameterActive = false;
+            st.speed = side.state_speed;
+            changed = true;
+        }
+        string mirror = side.clip_arm == "left" ? MocapDelivery.ClipMirrorParam : AnimatedBowler.MirrorParam;
+        if (!st.mirrorParameterActive || st.mirrorParameter != mirror)
+        {
+            st.mirrorParameterActive = true;
+            st.mirrorParameter = mirror;
+            changed = true;
+        }
+        if (changed)
+            EditorUtility.SetDirty(st);
+        return changed;
     }
 
     private static void Configure(AnimatorState st, AnimationClip clip, float speed)
