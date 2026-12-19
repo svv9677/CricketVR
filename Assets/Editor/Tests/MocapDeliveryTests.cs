@@ -348,15 +348,26 @@ public class MocapDeliveryTests
         ("MocapMalinga", "Medium", ""), ("MocapBumrah", "Medium", ""),
         ("MocapLyon", "OffSpin", "right"), ("MocapJadeja", "OffSpin", "left"),
         ("MocapKuldeep", "LegSpin", ""), ("MocapMuralitharan", "Mystery", ""),
+        // 2026-12-20 batch: the same table, each by his own kind and arm (Narine is an off-spinner:
+        // the user's rule is that a mystery spinner is always Muralitharan).
+        ("MocapLee", "Fast", "right"), ("MocapAkhtar", "Fast", "right"), ("MocapCummins", "Fast", "right"),
+        ("MocapAnderson", "Fast", "right"), ("MocapArcher", "Fast", "right"),
+        ("MocapAkram", "Fast", "left"), ("MocapShaheen", "Fast", "left"), ("MocapBoult", "Fast", "left"),
+        ("MocapBhuvneshwar", "Medium", "right"),
+        ("MocapNarine", "OffSpin", "right"), ("MocapAshwin", "OffSpin", "right"), ("MocapHarbhajan", "OffSpin", "right"),
+        ("MocapShakib", "OffSpin", "left"),
+        ("MocapRashid", "LegSpin", "right"), ("MocapChahal", "LegSpin", "right"),
     };
 
     /// The clips each kind of bowler draws over the wicket, right arm then left.
     private static readonly (eBowlerKind kind, string[] right, string[] left)[] Table =
     {
-        (eBowlerKind.Fast, new[] { "MocapSteyn" }, new[] { "MocapStarc" }),
-        (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah" }, new[] { "MocapMalinga", "MocapBumrah" }),
-        (eBowlerKind.OffSpin, new[] { "MocapLyon" }, new[] { "MocapJadeja" }),
-        (eBowlerKind.LegSpin, new[] { "MocapKuldeep" }, new[] { "MocapKuldeep" }),
+        (eBowlerKind.Fast, new[] { "MocapSteyn", "MocapLee", "MocapAkhtar", "MocapCummins", "MocapAnderson", "MocapArcher" },
+                           new[] { "MocapStarc", "MocapAkram", "MocapShaheen", "MocapBoult" }),
+        (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah", "MocapBhuvneshwar" }, new[] { "MocapMalinga", "MocapBumrah" }),
+        (eBowlerKind.OffSpin, new[] { "MocapLyon", "MocapNarine", "MocapAshwin", "MocapHarbhajan" },
+                              new[] { "MocapJadeja", "MocapShakib" }),
+        (eBowlerKind.LegSpin, new[] { "MocapKuldeep", "MocapRashid", "MocapChahal" }, new[] { "MocapKuldeep" }),
         (eBowlerKind.Mystery, new[] { "MocapMuralitharan" }, new[] { "MocapMuralitharan" }),
     };
 
@@ -372,8 +383,8 @@ public class MocapDeliveryTests
         return list.ToArray();
     }
 
-    /// Over the wicket each kind of bowler, of each arm, draws exactly his own full actions: a quick
-    /// Steyn right-arm and Starc left-arm, an off-spinner Lyon and Jadeja, and the rest either arm.
+    /// Over the wicket each kind of bowler, of each arm, draws exactly his own full actions (the Table:
+    /// quicks and off-spinners by arm, Kuldeep, Malinga, Bumrah and Muralitharan either arm).
     [Test]
     public void EachKindAndArmDrawsExactlyItsOwnFullActions()
     {
@@ -388,9 +399,10 @@ public class MocapDeliveryTests
             }
     }
 
-    /// A medium-pacer of either arm can draw Malinga or Bumrah (his ActionRoll picks) and nothing else.
+    /// A medium-pacer of either arm can draw Malinga or Bumrah, and a right-armer Bhuvneshwar too (his
+    /// ActionRoll picks), and nothing else.
     [Test]
-    public void AMediumPacerOfEitherArmDrawsBothMediumClips()
+    public void AMediumPacerOfEitherArmDrawsEveryMediumClipForHisArm()
     {
         MocapDelivery.Delivery[] clips = TableClips(false);
         foreach (bool left in new[] { false, true })
@@ -399,7 +411,10 @@ public class MocapDeliveryTests
             var drawn = new System.Collections.Generic.HashSet<string>();
             for (int roll = 0; roll < 20; roll++)
                 drawn.Add(usable[MocapDelivery.Pick(MocapDelivery.OwnChoices(false, usable), usable.Count, roll)].state);
-            CollectionAssert.AreEquivalent(new[] { "MocapMalinga", "MocapBumrah" }, drawn, left ? "left" : "right");
+            // Malinga and Bumrah either arm; Bhuvneshwar (2026-12-20) a right-armer's only.
+            CollectionAssert.AreEquivalent(left ? new[] { "MocapMalinga", "MocapBumrah" }
+                                                : new[] { "MocapMalinga", "MocapBumrah", "MocapBhuvneshwar" },
+                                           drawn, left ? "left" : "right");
         }
     }
 
@@ -464,7 +479,7 @@ public class MocapDeliveryTests
             }
     }
 
-    /// The project's eight captured actions carry the 2026-12-19 table in their sidecars (kind and
+    /// The project's captured actions carry the 2026-12-19 table in their sidecars (kind and
     /// for_arm), and over the wicket each kind and arm draws exactly its own of them.
     [Test]
     public void CapturedActionsFollowTheTable()
