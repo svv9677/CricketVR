@@ -28,8 +28,11 @@ public class Bowler
     public eBowlerKind Kind;
     public int Balls, Conceded, Wickets;   // HUDStats
     /// His bowling action, drawn when the side is picked and kept all match: one of the captured
-    /// full-length actions for his kind of bowling where there are any, otherwise Steyn's or a clip
-    /// for a quick, Bumrah's or one for a medium-pacer, Lyon's for a spinner (MocapDelivery.TryChoose).
+    /// full-length actions for his Kind and the arm he bowls that ball with where there are any
+    /// (2026-12-19: a quick Steyn right-arm, Starc left-arm; a medium-pacer Malinga or Bumrah, either
+    /// arm; an off-spinner Lyon right-arm, Jadeja left-arm; a leg-spinner Kuldeep and a mystery spinner
+    /// Muralitharan, either arm), otherwise Steyn's or a clip for a quick, Bumrah's or one for a
+    /// medium-pacer, Lyon's for a spinner (MocapDelivery.TryChoose).
     public int ActionRoll;
 
     public Bowler(string name, eSwingType typ = eSwingType.None)

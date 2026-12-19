@@ -95,16 +95,18 @@ public class MocapDeliveryTests
     }
 
     /// MocapMalinga is a medium-pacer's action (its arm speed, measured 2026-12-11): it loads, and
-    /// only a medium-pacer may draw it.
+    /// only a medium-pacer may draw it, with either arm.
     [Test]
     public void MalingaIsAMediumPacersAction()
     {
         MocapDelivery.Reload();
         var found = System.Array.Find(MocapDelivery.Captured, d => d.state == "MocapMalinga");
         Assert.AreEqual("MocapMalinga", found.state, "no MocapMalinga sidecar loaded");
-        Assert.AreEqual("medium", found.pace);
-        Assert.IsFalse(MocapDelivery.Serves(found, MocapDelivery.PaceAction));
-        Assert.IsTrue(MocapDelivery.Serves(found, MocapDelivery.MediumAction));
+        foreach (bool left in new[] { false, true })
+        {
+            Assert.IsFalse(MocapDelivery.Serves(found, MocapDelivery.PaceAction, eBowlerKind.Fast, left), "a quick");
+            Assert.IsTrue(MocapDelivery.Serves(found, MocapDelivery.MediumAction, eBowlerKind.Medium, left), "a medium-pacer");
+        }
     }
 
     /// A full-length action's mark puts the clip's own front toe on the crease where every bowler's
@@ -223,8 +225,8 @@ public class MocapDeliveryTests
         Assert.AreNotEqual(0f, found.toeRight);
     }
 
-    /// A spinner draws only a clip marked "spin", and a quick or medium-pacer never does (2026-12-18:
-    /// the spinners' own full actions, Lyon and Muralitharan, Kuldeep and Jadeja).
+    /// Of the clips that name no kind (the pace rule), a spinner draws only one marked "spin", and a
+    /// quick or medium-pacer never does (2026-12-18, before the clips named their kind on 2026-12-19).
     [Test]
     public void SpinnersDrawOnlySpinClips()
     {
@@ -248,25 +250,27 @@ public class MocapDeliveryTests
         var fullB = Quick(null); fullB.state = "FullB"; fullB.full = true;
         var spin = Quick(null); spin.state = "Spin"; spin.full = true; spin.pace = "spin";
         var clips = new[] { run, fullA, spin, fullB };
-        var over = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, false, d => true);
+        const int pace = MocapDelivery.PaceAction;
+        var over = MocapDelivery.Usable(clips, pace, eBowlerKind.Fast, false, false, d => true);
         CollectionAssert.AreEqual(new[] { "FullA", "FullB" }, over.ConvertAll(d => d.state));
-        var round = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, true, d => true);
+        var round = MocapDelivery.Usable(clips, pace, eBowlerKind.Fast, false, true, d => true);
         CollectionAssert.AreEqual(new[] { "Run" }, round.ConvertAll(d => d.state));
-        var notInController = MocapDelivery.Usable(clips, MocapDelivery.PaceAction, false, d => d.state == "Run");
+        var notInController = MocapDelivery.Usable(clips, pace, eBowlerKind.Fast, false, false, d => d.state == "Run");
         CollectionAssert.AreEqual(new[] { "Run" }, notInController.ConvertAll(d => d.state));
-        var spinner = MocapDelivery.Usable(clips, MocapDelivery.SpinAction, false, d => true);
+        var spinner = MocapDelivery.Usable(clips, MocapDelivery.SpinAction, eBowlerKind.OffSpin, false, false, d => true);
         CollectionAssert.AreEqual(new[] { "Spin" }, spinner.ConvertAll(d => d.state));
     }
 
-    /// The project's clips: a quick, a medium-pacer and a spinner each have full-length actions to
-    /// draw from, the left-armers' clips say so, and every full action has its measured front toe.
+    /// The project's clips: every kind of bowler, of either arm, has a full-length action to draw
+    /// from, the left-armers' clips say so, and every full action has its measured front toe.
     [Test]
     public void EveryKindOfBowlerHasFullActions()
     {
         MocapDelivery.Reload();
-        foreach (int own in new[] { MocapDelivery.PaceAction, MocapDelivery.MediumAction, MocapDelivery.SpinAction })
-            Assert.GreaterOrEqual(MocapDelivery.Usable(MocapDelivery.Captured, own, false, d => true).FindAll(d => d.full).Count, 2,
-                                  $"own action {own}");
+        foreach (eBowlerKind kind in System.Enum.GetValues(typeof(eBowlerKind)))
+            foreach (bool left in new[] { false, true })
+                Assert.GreaterOrEqual(MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(kind), kind, left, false, d => true)
+                                          .FindAll(d => d.full).Count, 1, $"{kind} {(left ? "left" : "right")}-arm");
         foreach (string left in new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja" })
             Assert.IsTrue(System.Array.Find(MocapDelivery.Captured, d => d.state == left).leftArmClip, left);
         foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
@@ -318,5 +322,162 @@ public class MocapDeliveryTests
                 Assert.Greater(d.medium.actionSpeed, 0f, d.state);
             }
         }
+    }
+
+    // ---- Each kind of bowler, by arm (2026-12-19) --------------------------------------------------
+
+    /// The own action of a kind of bowler (Bowler.Kind's BaseType): Steyn's, Bumrah's or Lyon's.
+    private static int OwnFor(eBowlerKind kind) =>
+        kind == eBowlerKind.Fast ? MocapDelivery.PaceAction
+        : kind == eBowlerKind.Medium ? MocapDelivery.MediumAction : MocapDelivery.SpinAction;
+
+    private static MocapDelivery.Delivery Clip(string state, string kind, string forArm, bool full = true, string pace = "")
+    {
+        var d = Quick(null);
+        d.state = state; d.kind = kind; d.forArm = forArm; d.full = full; d.pace = pace;
+        return d;
+    }
+
+    /// Who bowls which captured action (2026-12-19): each clip's sidecar kind and for_arm.
+    private static readonly (string state, string kind, string forArm)[] Sidecars =
+    {
+        ("MocapSteyn", "Fast", "right"), ("MocapStarc", "Fast", "left"),
+        ("MocapMalinga", "Medium", ""), ("MocapBumrah", "Medium", ""),
+        ("MocapLyon", "OffSpin", "right"), ("MocapJadeja", "OffSpin", "left"),
+        ("MocapKuldeep", "LegSpin", ""), ("MocapMuralitharan", "Mystery", ""),
+    };
+
+    /// The clips each kind of bowler draws over the wicket, right arm then left.
+    private static readonly (eBowlerKind kind, string[] right, string[] left)[] Table =
+    {
+        (eBowlerKind.Fast, new[] { "MocapSteyn" }, new[] { "MocapStarc" }),
+        (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah" }, new[] { "MocapMalinga", "MocapBumrah" }),
+        (eBowlerKind.OffSpin, new[] { "MocapLyon" }, new[] { "MocapJadeja" }),
+        (eBowlerKind.LegSpin, new[] { "MocapKuldeep" }, new[] { "MocapKuldeep" }),
+        (eBowlerKind.Mystery, new[] { "MocapMuralitharan" }, new[] { "MocapMuralitharan" }),
+    };
+
+    /// The synthetic clips of the table, an old clip bowled off the game's run with no kind
+    /// (HandAnderson's: pace empty) and an old spinner's full action with no kind (pace "spin").
+    private static MocapDelivery.Delivery[] TableClips(bool withOldSpin)
+    {
+        var list = new System.Collections.Generic.List<MocapDelivery.Delivery> { Clip("OldRun", "", "", full: false) };
+        foreach (var s in Sidecars)
+            list.Add(Clip(s.state, s.kind, s.forArm, pace: s.kind == "Fast" ? "fast" : s.kind == "Medium" ? "medium" : "spin"));
+        if (withOldSpin)
+            list.Add(Clip("OldSpin", "", "", pace: "spin"));
+        return list.ToArray();
+    }
+
+    /// Over the wicket each kind of bowler, of each arm, draws exactly his own full actions: a quick
+    /// Steyn right-arm and Starc left-arm, an off-spinner Lyon and Jadeja, and the rest either arm.
+    [Test]
+    public void EachKindAndArmDrawsExactlyItsOwnFullActions()
+    {
+        MocapDelivery.Delivery[] clips = TableClips(false);
+        foreach (var row in Table)
+            foreach (bool left in new[] { false, true })
+            {
+                var usable = MocapDelivery.Usable(clips, OwnFor(row.kind), row.kind, left, false, d => true);
+                CollectionAssert.AreEquivalent(left ? row.left : row.right, usable.ConvertAll(d => d.state),
+                                               $"{row.kind} {(left ? "left" : "right")}-arm");
+                Assert.AreEqual(0, MocapDelivery.OwnChoices(false, usable), "never his own action beside full ones");
+            }
+    }
+
+    /// A medium-pacer of either arm can draw Malinga or Bumrah (his ActionRoll picks) and nothing else.
+    [Test]
+    public void AMediumPacerOfEitherArmDrawsBothMediumClips()
+    {
+        MocapDelivery.Delivery[] clips = TableClips(false);
+        foreach (bool left in new[] { false, true })
+        {
+            var usable = MocapDelivery.Usable(clips, MocapDelivery.MediumAction, eBowlerKind.Medium, left, false, d => true);
+            var drawn = new System.Collections.Generic.HashSet<string>();
+            for (int roll = 0; roll < 20; roll++)
+                drawn.Add(usable[MocapDelivery.Pick(MocapDelivery.OwnChoices(false, usable), usable.Count, roll)].state);
+            CollectionAssert.AreEquivalent(new[] { "MocapMalinga", "MocapBumrah" }, drawn, left ? "left" : "right");
+        }
+    }
+
+    /// A clip with a kind is drawn by that kind only, whatever its pace says; one for an arm only by a
+    /// bowler of that arm; a mystery spinner (whose own action is the off-spinner's) only Muralitharan.
+    [Test]
+    public void AClipsKindAndArmDecideWhoDrawsIt()
+    {
+        var steyn = Clip("S", "Fast", "right", pace: "medium");
+        Assert.IsTrue(MocapDelivery.Serves(steyn, MocapDelivery.PaceAction, eBowlerKind.Fast, false));
+        Assert.IsFalse(MocapDelivery.Serves(steyn, MocapDelivery.PaceAction, eBowlerKind.Fast, true), "wrong arm");
+        Assert.IsFalse(MocapDelivery.Serves(steyn, MocapDelivery.MediumAction, eBowlerKind.Medium, false), "pace ignored");
+        var murali = Clip("M", "Mystery", "", pace: "spin");
+        foreach (bool left in new[] { false, true })
+        {
+            Assert.IsTrue(MocapDelivery.Serves(murali, MocapDelivery.SpinAction, eBowlerKind.Mystery, left));
+            Assert.IsFalse(MocapDelivery.Serves(murali, MocapDelivery.SpinAction, eBowlerKind.OffSpin, left));
+            Assert.IsFalse(MocapDelivery.Serves(murali, MocapDelivery.SpinAction, eBowlerKind.LegSpin, left));
+        }
+        Assert.AreEqual(eBowlerKind.Fast, MocapDelivery.KindFor(MocapDelivery.PaceAction));
+        Assert.AreEqual(eBowlerKind.Medium, MocapDelivery.KindFor(MocapDelivery.MediumAction));
+        Assert.AreEqual(eBowlerKind.OffSpin, MocapDelivery.KindFor(MocapDelivery.SpinAction));
+    }
+
+    /// A clip that names no kind is drawn by its pace, as before 2026-12-19, by any kind and either arm:
+    /// an old "spin" full action joins every spinner's draw, and none of the others'.
+    [Test]
+    public void AClipWithoutAKindFollowsThePaceRule()
+    {
+        foreach (string pace in new[] { "", "fast", "medium", "spin" })
+            foreach (eBowlerKind kind in System.Enum.GetValues(typeof(eBowlerKind)))
+                foreach (bool left in new[] { false, true })
+                {
+                    var d = Clip("Old", "", "", pace: pace);
+                    Assert.AreEqual(MocapDelivery.Serves(d, OwnFor(kind)), MocapDelivery.Serves(d, OwnFor(kind), kind, left),
+                                    $"pace '{pace}', {kind}, {(left ? "left" : "right")}");
+                }
+        MocapDelivery.Delivery[] clips = TableClips(true);
+        foreach (var row in Table)
+        {
+            var usable = MocapDelivery.Usable(clips, OwnFor(row.kind), row.kind, false, false, d => true).ConvertAll(d => d.state);
+            Assert.AreEqual(OwnFor(row.kind) == MocapDelivery.SpinAction, usable.Contains("OldSpin"), row.kind.ToString());
+        }
+    }
+
+    /// Round the wicket no full action is bowled: every kind and arm falls back to the clips bowled off
+    /// the game's run that serve him (the old run clip serves quicks and medium-pacers; spinners none).
+    [Test]
+    public void RoundTheWicketStillFallsBackToTheGamesRun()
+    {
+        MocapDelivery.Delivery[] clips = TableClips(false);
+        foreach (var row in Table)
+            foreach (bool left in new[] { false, true })
+            {
+                var usable = MocapDelivery.Usable(clips, OwnFor(row.kind), row.kind, left, true, d => true);
+                bool pacer = OwnFor(row.kind) != MocapDelivery.SpinAction;
+                CollectionAssert.AreEqual(pacer ? new[] { "OldRun" } : new string[0], usable.ConvertAll(d => d.state),
+                                          $"{row.kind} {(left ? "left" : "right")}-arm");
+                Assert.AreEqual(pacer ? 1 : 0, MocapDelivery.OwnChoices(false, usable), "his own action back in the draw");
+            }
+    }
+
+    /// The project's eight captured actions carry the 2026-12-19 table in their sidecars (kind and
+    /// for_arm), and over the wicket each kind and arm draws exactly its own of them.
+    [Test]
+    public void CapturedActionsFollowTheTable()
+    {
+        MocapDelivery.Reload();
+        foreach (var s in Sidecars)
+        {
+            var d = System.Array.Find(MocapDelivery.Captured, c => c.state == s.state);
+            Assert.AreEqual(s.state, d.state, $"no {s.state} sidecar loaded");
+            Assert.IsTrue(d.full, $"{s.state}: sidecar's \"full_action\" is not true");
+            Assert.AreEqual(s.kind, d.kind, $"{s.state}: sidecar's \"kind\" is '{d.kind}' (empty: missing), want '{s.kind}'");
+            Assert.AreEqual(s.forArm, d.forArm, $"{s.state}: sidecar's \"for_arm\" is '{d.forArm}' (empty: missing or either arm), want '{s.forArm}'");
+        }
+        foreach (var row in Table)
+            foreach (bool left in new[] { false, true })
+                CollectionAssert.AreEquivalent(left ? row.left : row.right,
+                    MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(row.kind), row.kind, left, false, d => true)
+                        .FindAll(d => d.full).ConvertAll(d => d.state),
+                    $"{row.kind} {(left ? "left" : "right")}-arm: check each clip's \"kind\" and \"for_arm\"");
     }
 }
