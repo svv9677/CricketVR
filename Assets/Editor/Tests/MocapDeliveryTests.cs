@@ -198,8 +198,10 @@ public class MocapDeliveryTests
                 // His facing is his body's from his mark to the clip's end (its turn is root motion), so
                 // nothing turns him on the spot into it from Idle or out of it to its exit_to state.
                 // (Unity's body facing, which the root follows, and the hips and shoulders measured here
-                // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19.)
-                Assert.AreEqual(0f, r.entryYaw, 12f, who + ": turns on the spot from Idle");
+                // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19. With his mark set from
+                // his facing at the release (FullActionMarks.MeasureOne, corrected 2026-12-19) his body is
+                // 12.9 degrees off it as the blend in ends, turning as he steps off, as captured.)
+                Assert.AreEqual(0f, r.entryYaw, 15f, who + ": turns on the spot from Idle");
                 Assert.AreEqual(0f, r.endTurn, 20f, who + ": turns on the spot as it hands over");
                 Assert.LessOrEqual(r.exitSwing, 20f, who + ": swings round in the blend out");
                 // His mark faces start_yaw_deg (mirrored for a left-armer): with it he delivers down the
@@ -455,7 +457,9 @@ public class MocapDeliveryTests
                 bool pacer = OwnFor(row.kind) != MocapDelivery.SpinAction;
                 CollectionAssert.AreEqual(pacer ? new[] { "OldRun" } : new string[0], usable.ConvertAll(d => d.state),
                                           $"{row.kind} {(left ? "left" : "right")}-arm");
-                Assert.AreEqual(pacer ? 1 : 0, MocapDelivery.OwnChoices(false, usable), "his own action back in the draw");
+                // His own action is back in the draw; with no clip at all (a spinner) it is the only choice.
+                Assert.AreEqual(1, MocapDelivery.OwnChoices(false, usable), "his own action back in the draw");
+                Assert.AreEqual(-1, MocapDelivery.Pick(MocapDelivery.OwnChoices(false, usable), usable.Count, 0), "a roll of 0 is his own action");
             }
     }
 

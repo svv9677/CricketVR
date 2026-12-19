@@ -15,8 +15,9 @@ using UnityEngine.SceneManagement;
 /// controller on the real Bowler prefab, from Idle into the clip on its Action (the blend and the
 /// clip offset included), root motion summed from the start. Writes into each sidecar:
 ///
-///   start_yaw_deg         how far to his right of the pitch line he faces where the clip starts
-///                         (along his run-up), measured with the clip's turn in the pose. His mark
+///   start_yaw_deg         how far to his right of the pitch line his mark faces: his facing at the
+///                         release with the clip's turn in the pose, less his facing there as the
+///                         game plays it from a mark facing down the pitch (MeasureOne). His mark
 ///                         faces that way (MocapDelivery.FullMark), and with its turn as root motion
 ///                         (MocapBowlerImport) the run-up then goes where it was captured, and he
 ///                         turns with his body: none on the spot into the clip or out of it.
@@ -54,7 +55,7 @@ public static class FullActionMarks
     [MenuItem("CricketVR/Bowling/Measure Full Action Marks")]
     public static void MeasureAll()
     {
-        var sb = new StringBuilder("[FullActionMarks] facing where the clip starts and front toe at the release, from his mark (x his right, z forward):\n");
+        var sb = new StringBuilder("[FullActionMarks] his mark's facing and front toe at the release, from his mark (x his right, z forward):\n");
         foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { MocapBowlerImport.Folder.TrimEnd('/') }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
@@ -67,30 +68,38 @@ public static class FullActionMarks
         Debug.Log(sb.ToString());
     }
 
-    /// One clip: which way he faces where it starts (its turn in the pose, as every other clip), then,
-    /// with its turn as root motion as the game plays it, where his toe goes.
+    /// One clip: which way his mark faces, then, with the clip's turn as root motion as the game plays it,
+    /// where his toe goes. His facing at the release with the turn in the pose (the capture's own, its
+    /// delivery down +Z) less his facing there as the game plays it from a mark facing down the pitch:
+    /// the game then turns him through the clip as captured, the run-up where it was captured.
+    ///
+    /// CORRECTED 2026-12-19: this was his facing with the turn in the pose once the blend in was done
+    /// (0.3 s in), taken as where the clip starts. A bowler turning as he steps off (Bumrah 7 degrees to his
+    /// left in those 0.3 s) then had his mark turned that much too far, and his whole run-up with it:
+    /// Bumrah's straight run-up came in from 1.2 m across the stumps' line.
     private static string MeasureOne(string path, MocapBowlerImport.Sidecar side)
     {
         string name = Path.GetFileNameWithoutExtension(path), json = Path.ChangeExtension(path, ".mocap.json");
-        float y0;
+        Result captured;
         try
         {
             MocapBowlerImport.Configure(path, bakeTurn: true);
-            y0 = Measure(name, side, false).entryYaw;
+            captured = Measure(name, side, false);
         }
         finally
         {
             MocapBowlerImport.Configure(path);      // back as the game plays it, whatever happened
         }
         Result right = Measure(name, side, false), left = Measure(name, side, true);
-        if (!right.reached || !left.reached)
+        if (!captured.reached || !right.reached || !left.reached)
             return $"{name}: never reached its release from Idle (Action {side.action}): not written";
+        float y0 = Mathf.DeltaAngle(right.releaseYaw, captured.releaseYaw);
         string text = File.ReadAllText(json);
         text = Set(text, "start_yaw_deg", y0);
         text = Set(text, "toe_forward", right.frontToe.z);
         text = Set(text, "toe_right", right.frontToe.x);
         File.WriteAllText(json, text);
-        return $"{name}: faces {y0:F1} deg right where it starts (body {right.entryYaw:F1} off his mark as it starts); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
+        return $"{name}: mark faces {y0:F1} deg right (body {right.entryYaw:F1} off his mark as the blend in ends); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
                $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
                $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})";
     }
