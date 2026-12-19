@@ -47,6 +47,8 @@ public static class FullActionMarks
         /// Degrees his body faces to the right of his own facing (the transform's) as the clip hands
         /// over: the turn on the spot its exit_to state would make.
         public float endTurn;
+        /// Degrees his body swings through the blend out (his facing held, as OnAnimatorMove does).
+        public float exitSwing;
     }
 
     [MenuItem("CricketVR/Bowling/Measure Full Action Marks")]
@@ -89,8 +91,8 @@ public static class FullActionMarks
         text = Set(text, "toe_right", right.frontToe.x);
         File.WriteAllText(json, text);
         return $"{name}: faces {y0:F1} deg right where it starts (body {right.entryYaw:F1} off his mark as it starts); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
-               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
-               $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1})";
+               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
+               $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})";
     }
 
     public static Result Measure(string clipName, MocapBowlerImport.Sidecar side, bool leftArm)
@@ -147,18 +149,22 @@ public static class FullActionMarks
         Vector3 root = Vector3.zero;
         Quaternion rot = Quaternion.identity;
         float settled = side.blend + 0.1f, limit = side.frames / Mathf.Max(1f, side.fps) / Mathf.Max(0.1f, side.state_speed) + 2f;
-        bool faced = false;
+        bool faced = false, handing = false;
+        float handYaw = 0f;
         for (float t = 0f; t < limit; t += Step)
         {
             graph.Evaluate(Step);
+            AnimatorStateInfo now = play.GetCurrentAnimatorStateInfo(0);
+            // Blending out of the clip his facing holds (AnimatedBowler.OnAnimatorMove).
+            bool leaving = r.reached && play.IsInTransition(0) && now.shortNameHash == hash;
             root += rot * anim.deltaPosition;
-            rot = anim.deltaRotation * rot;
+            if (!leaving)
+                rot = anim.deltaRotation * rot;
             if (!faced && t + Step >= settled)
             {
                 faced = true;
                 r.entryYaw = Yaw(rot * Facing(anim));
             }
-            AnimatorStateInfo now = play.GetCurrentAnimatorStateInfo(0);
             if (!r.reached && now.shortNameHash == hash && now.normalizedTime >= release)
             {
                 r.reached = true;
@@ -167,11 +173,17 @@ public static class FullActionMarks
                 r.hand = root + rot * (hand.position - root0.position);
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
-            if (r.reached && (play.IsInTransition(0) || now.shortNameHash != hash))
+            if (r.reached && !handing && (leaving || now.shortNameHash != hash))
             {
-                r.endYaw = Yaw(rot * Facing(anim));
+                handing = true;
+                r.endYaw = handYaw = Yaw(rot * Facing(anim));
                 r.endTurn = Yaw(Facing(anim));
-                break;
+            }
+            if (handing)
+            {
+                r.exitSwing = Mathf.Max(r.exitSwing, Mathf.Abs(Mathf.DeltaAngle(handYaw, Yaw(rot * Facing(anim)))));
+                if (!play.IsInTransition(0))
+                    break;
             }
         }
         return r;

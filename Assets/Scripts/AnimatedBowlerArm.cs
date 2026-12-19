@@ -64,6 +64,7 @@ public partial class AnimatedBowler
     private bool roundCaptured;
     /// This ball is a full-length action (MocapDelivery.FullMark): its own run-up, not steered.
     private bool fullAction;
+    private int fullStateHash;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -109,6 +110,7 @@ public partial class AnimatedBowler
         fullAction = baseBowlerInfo != null && MocapDelivery.TryChooseFull(animator, baseBowlerInfo.myIndex, BowlerOn, out full);
         if (fullAction)
         {
+            fullStateHash = Animator.StringToHash(full.state);
             // His clip's own run-up from a mark that puts its front toe on the crease, a little
             // wider or closer each ball (creaseJitter) like everyone else.
             float jitter = (left ? -1f : 1f) * creaseJitter;
@@ -252,6 +254,12 @@ public partial class AnimatedBowler
             return;
         Vector3 step = animator.rootPosition - transform.position;
         Quaternion turn = animator.rootRotation * Quaternion.Inverse(transform.rotation);
+        // Blending out of a full action into its exit_to state, his facing holds: the clip's own
+        // turn after the release would swing him through the blend (Starc ~50 degrees in 0.25 s)
+        // and hand the next state a facing well off the pitch (FullActionMarks measures the same).
+        if (fullAction && !Fielding && animator.IsInTransition(0) &&
+            animator.GetCurrentAnimatorStateInfo(0).shortNameHash == fullStateHash)
+            turn = Quaternion.identity;
         if (!ballInHand && !Fielding)
             KeepOffTheLine(ref step);
         if (!LeftArm || Fielding)

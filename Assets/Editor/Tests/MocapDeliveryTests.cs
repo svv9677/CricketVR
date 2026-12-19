@@ -199,6 +199,7 @@ public class MocapDeliveryTests
                 // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19.)
                 Assert.AreEqual(0f, r.entryYaw, 12f, who + ": turns on the spot from Idle");
                 Assert.AreEqual(0f, r.endTurn, 20f, who + ": turns on the spot as it hands over");
+                Assert.LessOrEqual(r.exitSwing, 20f, who + ": swings round in the blend out");
                 // His mark faces start_yaw_deg (mirrored for a left-armer): with it he delivers down the
                 // pitch, as captured; with it wrong or the wrong way round he delivers across it.
                 float yaw = left ? -d.startYaw : d.startYaw;

@@ -169,7 +169,11 @@ public partial class AnimatedBowler : MonoBehaviour
             // -24.5 before the jog began; run-ups 12.2 s against 4.6 s from the mark). It had a reset
             // in the SelectDelivery state, but Main moves on from that state within its own Update,
             // so this LateUpdate never saw it.
-            if (!hasRun_StartBowling && animator.GetInteger("Action") != 0)
+            // Also when he is not standing yet: the walk back's last step (Action already 0, its
+            // Walk cycle still playing) would carry him ~1.2 m off the new mark before Idle came.
+            if (!hasRun_StartBowling && (animator.GetInteger("Action") != 0 ||
+                                         !animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") ||
+                                         animator.IsInTransition(0)))
                 ReturnToMark();
             if (!hasRun_StartBowling && animator.GetInteger("Action") == 0)
             {
@@ -419,7 +423,7 @@ public partial class AnimatedBowler : MonoBehaviour
 
         // Not once the next ball has begun (it was `||`, always true): the Walk clip's step event kept
         // gliding him for 0.6 s under a full action's start, 7 cm off its toe mark (2026-12-19).
-        // SelectDeliveryLoop puts him on his mark itself (ReturnToMark).
+        // SelectDeliveryLoop puts him on his mark itself (ReturnToMark, whenever he is not standing).
         if (inst.gameState != eGameState.InGame_SelectDelivery &&
             inst.gameState != eGameState.InGame_SelectDeliveryLoop)
         {
