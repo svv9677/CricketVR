@@ -174,6 +174,9 @@ public partial class AnimatedBowler : MonoBehaviour
             if (!hasRun_StartBowling && animator.GetInteger("Action") == 0)
             {
                 ChooseArm();
+                // On his mark now: the walk back's last glide onto the old one (CheckDistanceToStart)
+                // must not go on setting his position under the new run-up.
+                glide = false;
                 transform.position = currentBowlerInfo.startPos;
                 transform.rotation = Quaternion.Euler(currentBowlerInfo.startRot);
                 startBowling = StartCoroutine(StartBowling());
@@ -414,7 +417,10 @@ public partial class AnimatedBowler : MonoBehaviour
     {
         Main inst = Main.Instance;
 
-        if (inst.gameState != eGameState.InGame_SelectDelivery ||
+        // Not once the next ball has begun (it was `||`, always true): the Walk clip's step event kept
+        // gliding him for 0.6 s under a full action's start, 7 cm off its toe mark (2026-12-19).
+        // SelectDeliveryLoop puts him on his mark itself (ReturnToMark).
+        if (inst.gameState != eGameState.InGame_SelectDelivery &&
             inst.gameState != eGameState.InGame_SelectDeliveryLoop)
         {
             float distance = Vector3.Distance(transform.position, currentBowlerInfo.startPos);

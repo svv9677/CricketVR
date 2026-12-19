@@ -267,8 +267,9 @@ public partial class AnimatedBowler
         }
         if (fullAction)
         {
-            // A full action's turn is root motion and its state is mirrored for a left-armer, so the
-            // Animator's turn is already his (FullActionMarks measures both arms the same way).
+            // A full action's turn is root motion, and where its state is mirrored (a right-arm capture
+            // for a left-armer, a left-arm capture for a right-armer) the Animator mirrors the turn
+            // too, so its turn is already his, either arm (FullActionMarks measures both the same way).
             transform.position += step;
             transform.rotation = turn * transform.rotation;
             return;
@@ -276,6 +277,13 @@ public partial class AnimatedBowler
         transform.position += step;
         transform.rotation = MirrorTurn(turn) * transform.rotation;
     }
+
+    /// The line his ball goes down, flat, for its seam and spin (BowlerGrip): his facing, but a full
+    /// action's facing follows his body, up to ~23 degrees off the pitch at the release, so for one it
+    /// is his mark's line before FullMark turned it along his run-up: straight down the pitch.
+    public Vector3 BallLine => Vector3.ProjectOnPlane(
+        fullAction && baseBowlerInfo != null ? Quaternion.Euler(baseBowlerInfo.startRot) * Vector3.forward : transform.forward,
+        Vector3.up).normalized;
 
     /// A turn about the vertical, the other way (mirrored across the pitch).
     private static Quaternion MirrorTurn(Quaternion q) => new Quaternion(-q.x, -q.y, q.z, q.w);

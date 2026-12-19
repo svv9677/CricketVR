@@ -70,9 +70,16 @@ public static class FullActionMarks
     private static string MeasureOne(string path, MocapBowlerImport.Sidecar side)
     {
         string name = Path.GetFileNameWithoutExtension(path), json = Path.ChangeExtension(path, ".mocap.json");
-        MocapBowlerImport.Configure(path, bakeTurn: true);
-        float y0 = Measure(name, side, false).entryYaw;
-        MocapBowlerImport.Configure(path);
+        float y0;
+        try
+        {
+            MocapBowlerImport.Configure(path, bakeTurn: true);
+            y0 = Measure(name, side, false).entryYaw;
+        }
+        finally
+        {
+            MocapBowlerImport.Configure(path);      // back as the game plays it, whatever happened
+        }
         Result right = Measure(name, side, false), left = Measure(name, side, true);
         if (!right.reached || !left.reached)
             return $"{name}: never reached its release from Idle (Action {side.action}): not written";

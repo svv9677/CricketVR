@@ -230,7 +230,7 @@ public class BowlerGrip : MonoBehaviour
     private void Wrist(float w, float offSign)
     {
         if (w <= 0f) return;
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 travel = Line();
         Vector3 right = Vector3.Cross(Vector3.up, travel);
         // Swing: the seam angled toward the slips (outswing) or fine leg (inswing). A turn about
         // up by +a takes the seam's line from the batter toward the bowler's right (-off side).
@@ -369,6 +369,10 @@ public class BowlerGrip : MonoBehaviour
     /// The ball has left his hand (MatchSounds: his effort at the release).
     public static event System.Action<AnimatedBowler, BowlingParams> Released;
 
+    /// The line of the ball, flat: down the pitch for a full action (AnimatedBowler.BallLine).
+    private Vector3 Line() =>
+        bowler != null ? bowler.BallLine : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+
     /// The ball has gone: give it the spin the fingers put on it.
     private void OnReleased(Main inst)
     {
@@ -377,7 +381,7 @@ public class BowlerGrip : MonoBehaviour
         if (offset != null) offset.localPosition = offsetLocal;
         if (ballVisual == null) return;
         Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side);
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 travel = Line();
         BowlingParams p = inst.currentBowlingConfig;
         float off = (inst.BattingStyle == eBattingStyle.LeftHanded ? -1f : 1f) * (p != null ? BowlerArm.EffectSign(p.swingType, bowler.LeftArm) : 1f);
         float turn = p != null ? p.Effects(off).turnDegrees : 0f;
@@ -393,7 +397,7 @@ public class BowlerGrip : MonoBehaviour
         Vector3 held = (fwd * grip.seamAxis.x + palm * grip.seamAxis.y + side * grip.seamAxis.z).normalized;
         if (!grip.seamDownThePitch || into <= 0f)
             return held;
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 travel = Line();
         Vector3 across = Quaternion.AngleAxis(-grip.seamAngle * offSign, Vector3.up) * Vector3.Cross(Vector3.up, travel);
         if (Vector3.Dot(across, held) < 0f) across = -across;       // the nearer way round
         return Vector3.Slerp(held, across, into).normalized;
