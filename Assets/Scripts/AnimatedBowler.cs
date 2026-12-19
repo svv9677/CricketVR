@@ -52,9 +52,11 @@ public partial class AnimatedBowler : MonoBehaviour
     public bool CarryingBall => ballInHand;
 
     /// <summary>
-    /// Where the hand was at the exact frame the release animation event fired. This is the single
+    /// Where the hand was on the frame the release animation event fired. This is the single
     /// source of truth for where a delivery starts; reading the ball's own transform instead meant
-    /// reading whatever the ball had drifted to.
+    /// reading whatever the ball had drifted to. CORRECTED 2026-12-19: this said "at the exact
+    /// frame". Read in the event itself it was last frame's hand, 0.12-0.23 m behind the drawn one.
+    /// It is now taken from the posed hand in that frame's LateUpdate (AnimatedBowlerRelease).
     /// </summary>
     public Vector3 ReleasePosition { get; private set; }
 
@@ -150,6 +152,7 @@ public partial class AnimatedBowler : MonoBehaviour
 
         WidenArm();      // before the ball is put on the hand (AnimatedBowlerWide)
         FollowArm(Time.deltaTime * animator.speed);
+        TakeRelease(inst);   // the release frame: the posed hand is the release point (AnimatedBowlerRelease)
 
         // First, before anything below can fail: keep the ball on the hand. The old pin sat at the
         // bottom of LateUpdate, so any exception above it silently left the ball behind.
@@ -347,6 +350,7 @@ public partial class AnimatedBowler : MonoBehaviour
     public void ReleaseBall()
     {
         ballInHand = false;
+        releasing = true;    // LateUpdate retakes it from the posed hand (AnimatedBowlerRelease)
         WidenArm();
         if (hand != null)
         {

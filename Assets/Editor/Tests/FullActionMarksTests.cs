@@ -37,4 +37,30 @@ public class FullActionMarksTests
                             d.state + ": his mark turns his run-up off where it was captured");
         }
     }
+
+    /// The front foot is the reference the marks are set by (MocapDelivery.FullMark puts its toe on
+    /// the popping crease at the release). It must be down before the release and stay where it came
+    /// down, or the toe the mark is set by is not where the foot lands. Measured 2026-12-19: every
+    /// clip, both arms, lands 0.06-0.14 s before the release and slides at most 9 mm (Bumrah).
+    [Test]
+    public void TheFrontFootLandsWhereTheMarkPutsItAndStays()
+    {
+        MocapDelivery.Reload();
+        foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
+        {
+            if (!d.full)
+                continue;
+            MocapBowlerImport.Sidecar side = MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx");
+            foreach (bool left in new[] { false, true })
+            {
+                string who = d.state + (left ? " (left-armer)" : "");
+                FullActionMarks.Result r = FullActionMarks.Measure(d.state, side, left);
+                Assert.IsTrue(r.reached, who + " never reached its release");
+                Assert.Greater(r.landedBefore, 0.04f, who + ": front foot not down before the release");
+                Vector3 slide = r.frontToe - r.landedToe;
+                slide.y = 0f;
+                Assert.Less(slide.magnitude, 0.02f, who + ": front foot slides from where it landed");
+            }
+        }
+    }
 }

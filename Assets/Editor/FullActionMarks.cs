@@ -50,7 +50,18 @@ public static class FullActionMarks
         public float endTurn;
         /// Degrees his body swings through the blend out (his facing held, as OnAnimatorMove does).
         public float exitSwing;
+        /// His front toe where it came down for the delivery stride (same frame as frontToe), and
+        /// seconds before the release it did: the step back from the release over which the toe stays
+        /// within LandedUp of its height at the release and moves slower than LandedSpeed. (By height
+        /// alone, Jadeja's toe skimming in at 3-5 m/s counts as down 4 cm early.)
+        public Vector3 landedToe;
+        public float landedBefore;
     }
+
+    /// How far above its height at the release the front toe may be and still count as down (m).
+    public const float LandedUp = 0.03f;
+    /// The fastest the front toe may move along the ground and still count as down (m/s).
+    public const float LandedSpeed = 0.5f;
 
     [MenuItem("CricketVR/Bowling/Measure Full Action Marks")]
     public static void MeasureAll()
@@ -160,6 +171,7 @@ public static class FullActionMarks
         float settled = side.blend + 0.1f, limit = side.frames / Mathf.Max(1f, side.fps) / Mathf.Max(0.1f, side.state_speed) + 2f;
         bool faced = false, handing = false;
         float handYaw = 0f;
+        var toes = new System.Collections.Generic.List<Vector3>();   // the front toe, every step to the release
         for (float t = 0f; t < limit; t += Step)
         {
             graph.Evaluate(Step);
@@ -174,11 +186,19 @@ public static class FullActionMarks
                 faced = true;
                 r.entryYaw = Yaw(rot * Facing(anim));
             }
+            if (!r.reached)
+                toes.Add(root + rot * (toe.position - root0.position));
             if (!r.reached && now.shortNameHash == hash && now.normalizedTime >= release)
             {
                 r.reached = true;
                 r.releaseAt = t + Step;
                 r.frontToe = root + rot * (toe.position - root0.position);
+                int j = toes.Count - 1;
+                while (j > 0 && toes[j - 1].y < r.frontToe.y + LandedUp &&
+                       new Vector2(toes[j].x - toes[j - 1].x, toes[j].z - toes[j - 1].z).magnitude < LandedSpeed * Step)
+                    j--;
+                r.landedToe = toes[j];
+                r.landedBefore = (toes.Count - 1 - j) * Step;
                 r.hand = root + rot * (hand.position - root0.position);
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
