@@ -198,9 +198,9 @@ public class MocapDeliveryTests
                 // His facing is his body's from his mark to the clip's end (its turn is root motion), so
                 // nothing turns him on the spot into it from Idle or out of it to its exit_to state.
                 // (Unity's body facing, which the root follows, and the hips and shoulders measured here
-                // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19. With his mark set from
-                // his facing at the release (FullActionMarks.MeasureOne, corrected 2026-12-19) his body is
-                // 12.9 degrees off it as the blend in ends, turning as he steps off, as captured.)
+                // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19. Re-exported on
+                // 2026-12-19 with no action turn, Jadeja's clip measures 12.9 degrees here: his body
+                // turns that much on the spot in the 0.2 s blend in. This was 11.7 before.)
                 Assert.AreEqual(0f, r.entryYaw, 15f, who + ": turns on the spot from Idle");
                 Assert.AreEqual(0f, r.endTurn, 20f, who + ": turns on the spot as it hands over");
                 Assert.LessOrEqual(r.exitSwing, 20f, who + ": swings round in the blend out");
@@ -305,7 +305,8 @@ public class MocapDeliveryTests
                 d.state + ": does not leave for " + side.exit_to + " at " + side.exit_time);
             Assert.AreEqual(d.leftArmClip ? MocapDelivery.ClipMirrorParam : AnimatedBowler.MirrorParam, st.mirrorParameter, d.state);
             Assert.IsTrue(System.Array.Exists(idle.transitions, t => t.destinationState == st &&
-                System.Array.Exists(t.conditions, c => c.parameter == "Action" && c.threshold == d.action)), d.state + ": no way in from Idle");
+                System.Array.Exists(t.conditions, c => c.parameter == "Action" && c.threshold == d.action) &&
+                Mathf.Abs(t.offset - side.clip_offset) < 1e-4f), d.state + ": no way in from Idle at clip_offset " + side.clip_offset);
         }
     }
 

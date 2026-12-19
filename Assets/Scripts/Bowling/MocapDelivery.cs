@@ -90,9 +90,11 @@ public static class MocapDelivery
         /// toe_forward / toe_right are measured as a right-armer bowls it, like every other clip.
         public bool leftArmClip;
         /// The sidecar's <c>start_yaw_deg</c>: how far to a right-armer's right of straight down the
-        /// pitch he faces as the clip starts (along his run-up). His mark faces that way, so he does
-        /// not turn on the spot as Idle blends into the clip; from there his facing follows his body
-        /// (the clip's turn is root motion: MocapBowlerImport), so he does not turn on the spot out of it.
+        /// pitch his mark faces. CORRECTED 2026-12-19: this was "he faces as the clip starts (along his
+        /// run-up)". It is now set so that his facing at the release, from that mark with the clip's
+        /// turn as root motion, is the capture's own (FullActionMarks.MeasureOne). From his mark his
+        /// facing follows his body (the clip's turn is root motion: MocapBowlerImport), so he does not
+        /// turn on the spot out of the clip.
         public float startYaw;
     }
 
