@@ -264,7 +264,7 @@ public class MocapDeliveryTests
     }
 
     /// The project's clips: every kind of bowler, of either arm, has a full-length action to draw
-    /// from, the left-armers' clips say so, and every full action has its measured front toe.
+    /// from, exactly the left-armers' clips say so, and every full action has its measured front toe.
     [Test]
     public void EveryKindOfBowlerHasFullActions()
     {
@@ -273,11 +273,15 @@ public class MocapDeliveryTests
             foreach (bool left in new[] { false, true })
                 Assert.GreaterOrEqual(MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(kind), kind, left, false, d => true)
                                           .FindAll(d => d.full).Count, 1, $"{kind} {(left ? "left" : "right")}-arm");
-        foreach (string left in new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja" })
-            Assert.IsTrue(System.Array.Find(MocapDelivery.Captured, d => d.state == left).leftArmClip, left);
+        var leftArmers = new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja", "MocapShakib", "MocapAkram", "MocapShaheen", "MocapBoult" };
+        foreach (string left in leftArmers)
+            Assert.IsTrue(System.Array.Exists(MocapDelivery.Captured, d => d.state == left), left + " not loaded");
         foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
             if (d.full)
+            {
+                Assert.AreEqual(System.Array.IndexOf(leftArmers, d.state) >= 0, d.leftArmClip, d.state + ": clip_arm");
                 Assert.Greater(d.toeForward, 1f, d.state + ": no measured toe (CricketVR > Bowling > Measure Full Action Marks)");
+            }
     }
 
     /// Each full action is wired as the game plays it: entered from Idle on its own Action, in real
@@ -384,7 +388,8 @@ public class MocapDeliveryTests
     }
 
     /// Over the wicket each kind of bowler, of each arm, draws exactly his own full actions (the Table:
-    /// quicks and off-spinners by arm, Kuldeep, Malinga, Bumrah and Muralitharan either arm).
+    /// quicks, off-spinners and the right-arm-only leg-spinners and medium pacer by arm; Kuldeep, Malinga,
+    /// Bumrah and Muralitharan either arm).
     [Test]
     public void EachKindAndArmDrawsExactlyItsOwnFullActions()
     {

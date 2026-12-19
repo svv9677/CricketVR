@@ -19,11 +19,21 @@ public class OpenNetsTests
         CollectionAssert.AllItemsAreUnique(list);
     }
 
+    /// No two choices read the same: the captured MocapAnderson and the hand-made HandAnderson both exist.
+    [Test]
+    public void EveryActionReadsDifferently()
+    {
+        MocapDelivery.Reload();
+        var labels = OpenNets.Actions().ConvertAll(OpenNets.ActionLabel);
+        CollectionAssert.AllItemsAreUnique(labels);
+    }
+
     [Test]
     public void ClipsReadAsTheBowlersName()
     {
         Assert.AreEqual("Malinga", OpenNets.ClipLabel("MocapMalinga"));
-        Assert.AreEqual("Anderson", OpenNets.ClipLabel("HandAnderson"));
+        Assert.AreEqual("Anderson (hand-made)", OpenNets.ClipLabel("HandAnderson"));
+        Assert.AreEqual("Anderson", OpenNets.ClipLabel("MocapAnderson"));
         Assert.AreEqual("Steyn", OpenNets.ClipLabel("Steyn"));
         Assert.AreEqual("As in a match", OpenNets.ActionLabel(""));
         Assert.AreEqual("His own", OpenNets.ActionLabel(OpenNets.OwnAction));
