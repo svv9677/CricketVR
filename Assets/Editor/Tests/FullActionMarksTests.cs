@@ -41,7 +41,9 @@ public class FullActionMarksTests
     /// The front foot is the reference the marks are set by (MocapDelivery.FullMark puts its toe on
     /// the popping crease at the release). It must be down before the release and stay where it came
     /// down, or the toe the mark is set by is not where the foot lands. Measured 2026-12-19: every
-    /// clip, both arms, lands 0.06-0.14 s before the release and slides at most 9 mm (Bumrah).
+    /// clip, both arms, lands 0.06-0.15 s before the release and slides at most 1.0 cm (Bumrah); the
+    /// toe first touches (within 1 cm of the ground) at most 3.6 cm back (Muralitharan's swings in
+    /// low, the last 1 cm along the ground).
     [Test]
     public void TheFrontFootLandsWhereTheMarkPutsItAndStays()
     {
@@ -57,9 +59,9 @@ public class FullActionMarksTests
                 FullActionMarks.Result r = FullActionMarks.Measure(d.state, side, left);
                 Assert.IsTrue(r.reached, who + " never reached its release");
                 Assert.Greater(r.landedBefore, 0.04f, who + ": front foot not down before the release");
-                Vector3 slide = r.frontToe - r.landedToe;
-                slide.y = 0f;
-                Assert.Less(slide.magnitude, 0.02f, who + ": front foot slides from where it landed");
+                Assert.Less(r.frontToe.y - r.toeGroundY, 0.03f, who + ": front toe off the ground at the release");
+                Assert.Less(FullActionMarks.Flat(r.frontToe - r.landedToe), 0.02f, who + ": front foot slides from where it landed");
+                Assert.Less(FullActionMarks.Flat(r.frontToe - r.touchedToe), 0.05f, who + ": front foot skids in to where it plants");
             }
         }
     }

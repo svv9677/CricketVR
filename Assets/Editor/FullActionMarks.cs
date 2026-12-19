@@ -56,10 +56,18 @@ public static class FullActionMarks
         /// alone, Jadeja's toe skimming in at 3-5 m/s counts as down 4 cm early.)
         public Vector3 landedToe;
         public float landedBefore;
+        /// Where the toe first came within TouchedUp of its release height, however fast (a skid
+        /// into the plant shows as the distance from here to landedToe), and the lowest the toe
+        /// went from the Action to the release (the ground, for the toe at the release).
+        public Vector3 touchedToe;
+        public float toeGroundY;
     }
 
     /// How far above its height at the release the front toe may be and still count as down (m).
     public const float LandedUp = 0.03f;
+    /// How close to its release height the toe must be to touch the ground (m). LandedUp is looser:
+    /// a toe steeply coming down is within it a few cm out (Lyon: 3 cm up 5.9 cm out, 2026-12-19).
+    public const float TouchedUp = 0.01f;
     /// The fastest the front toe may move along the ground and still count as down (m/s).
     public const float LandedSpeed = 0.5f;
 
@@ -111,7 +119,8 @@ public static class FullActionMarks
         text = Set(text, "toe_right", right.frontToe.x);
         File.WriteAllText(json, text);
         return $"{name}: mark faces {y0:F1} deg right (body {right.entryYaw:F1} off his mark as the blend in ends); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
-               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
+               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s; " +
+               $"front foot down {right.landedBefore:F2} s before it, slides {Flat(right.frontToe - right.landedToe) * 100f:F1} cm (touched {Flat(right.frontToe - right.touchedToe) * 100f:F1} cm back)" +
                $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})";
     }
 
@@ -199,6 +208,12 @@ public static class FullActionMarks
                     j--;
                 r.landedToe = toes[j];
                 r.landedBefore = (toes.Count - 1 - j) * Step;
+                while (j > 0 && toes[j - 1].y < r.frontToe.y + TouchedUp)
+                    j--;
+                r.touchedToe = toes[j];
+                r.toeGroundY = float.MaxValue;
+                foreach (Vector3 p in toes)
+                    r.toeGroundY = Mathf.Min(r.toeGroundY, p.y);
                 r.hand = root + rot * (hand.position - root0.position);
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
@@ -219,6 +234,9 @@ public static class FullActionMarks
     }
 
     private static float Yaw(Vector3 f) => Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+
+    /// Length along the ground.
+    public static float Flat(Vector3 v) => new Vector2(v.x, v.z).magnitude;
 
     /// The way his hips and shoulders face, flat on the ground.
     private static Vector3 Facing(Animator anim)

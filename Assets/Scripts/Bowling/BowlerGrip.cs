@@ -378,7 +378,10 @@ public class BowlerGrip : MonoBehaviour
     {
         releasedAt = Time.time;
         Released?.Invoke(bowler, inst.currentBowlingConfig);
-        if (offset != null) offset.localPosition = offsetLocal;
+        // The holder stays at this grip's centre until the grip has blended out (LateUpdate puts it
+        // back then): on the release frame AnimatedBowler takes the release point from it, after
+        // this runs (AnimatedBowlerRelease). Putting it back here moved the release point off the
+        // grip's centre onto the bare holder (2026-12-19 review).
         if (ballVisual == null) return;
         Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side);
         Vector3 travel = Line();

@@ -221,9 +221,9 @@ public partial class Main
         theBall.transform.SetParent(null);
         Vector3 torque = new Vector3(currentBowlingConfig.torqueX, 0f, 0f);
 
-        // Take the release point from the bowler's hand, captured by the release
-        // animation event itself (AnimatedBowler.ReleaseBall), not from the ball's
-        // own transform. The ball is supposed to be sitting on the hand, so in the
+        // Take the release point from the bowler's hand (AnimatedBowler.ReleasePosition:
+        // the holder as posed on the release frame, AnimatedBowlerRelease), not from the
+        // ball's own transform. The ball is supposed to be sitting on the hand, so in the
         // healthy case these are the same point and nothing moves. They are not the
         // same when carrying the ball has failed - on device the ball was orbiting
         // the hand on a 12 m arm and its transform read (-1.36, 7.11, 8.10), eight
@@ -231,6 +231,8 @@ public partial class Main
         // player watches, so it is the thing the delivery should start from.
         Vector3 releaseFrom = theBall.transform.position;
         AnimatedBowler bowler = AnimatedBowler.Instance;
+        if (bowler != null)
+            bowler.SettleRelease();   // an AnimatePhysics bowler (the Nets) released before this Update
         if (bowler != null && bowler.HasReleasePosition)
             releaseFrom = bowler.ReleasePosition;
 
