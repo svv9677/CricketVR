@@ -188,11 +188,24 @@ public class MocapDeliveryTests
             if (!d.full)
                 continue;
             MocapBowlerImport.Sidecar side = MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx");
-            FullActionMarks.Result r = FullActionMarks.Measure(d.state, side, false);
-            Assert.IsTrue(r.reached, d.state + " never reached its release");
-            Assert.AreEqual(0f, r.entryYaw, 3f, d.state + ": turns on the spot from Idle");
-            Assert.AreEqual(d.toeForward, r.frontToe.z, 0.03f, d.state + " toe forward");
-            Assert.AreEqual(d.toeRight, r.frontToe.x, 0.03f, d.state + " toe right");
+            foreach (bool left in new[] { false, true })
+            {
+                string who = d.state + (left ? " (left-armer)" : "");
+                FullActionMarks.Result r = FullActionMarks.Measure(d.state, side, left);
+                Assert.IsTrue(r.reached, who + " never reached its release");
+                // His facing is his body's from his mark to the clip's end (its turn is root motion), so
+                // nothing turns him on the spot into it from Idle or out of it to its exit_to state.
+                // (Unity's body facing, which the root follows, and the hips and shoulders measured here
+                // differ by up to 12 degrees as Jadeja stands: measured 2026-12-19.)
+                Assert.AreEqual(0f, r.entryYaw, 12f, who + ": turns on the spot from Idle");
+                Assert.AreEqual(0f, r.endTurn, 20f, who + ": turns on the spot as it hands over");
+                // His mark faces start_yaw_deg (mirrored for a left-armer): with it he delivers down the
+                // pitch, as captured; with it wrong or the wrong way round he delivers across it.
+                float yaw = left ? -d.startYaw : d.startYaw;
+                Assert.AreEqual(0f, Mathf.DeltaAngle(0f, yaw + r.releaseYaw), 30f, who + ": delivers across the pitch");
+                Assert.AreEqual(d.toeForward, r.frontToe.z, 0.03f, who + " toe forward");
+                Assert.AreEqual(left ? -d.toeRight : d.toeRight, r.frontToe.x, 0.03f, who + " toe right");
+            }
         }
     }
 

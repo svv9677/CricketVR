@@ -55,10 +55,8 @@ public static class MocapBowlerImport
         // "left": captured from a left-armer, so its state is mirrored by MocapDelivery.ClipMirrorParam
         // (the opposite of the bowler's Mirror) and a right-armer bowls it mirrored.
         public string clip_arm = "";
-        // A full action's turn on import (the clip's Root Transform Rotation offset, degrees), so he
-        // faces straight ahead where the clip starts, as he stands on his mark facing his run-up
-        // (start_yaw_deg, MocapDelivery.FullMark). Both measured by FullActionMarks.
-        public float root_yaw_offset_deg;
+        // How far to his right of the pitch line he faces where a full action starts (along his
+        // run-up): his mark faces that way (MocapDelivery.FullMark). Measured by FullActionMarks.
         public float start_yaw_deg;
     }
 
@@ -91,7 +89,9 @@ public static class MocapBowlerImport
     /// Avatar Rig Configuration mis-match. Transform hierarchy does not match", 2026-11-13). The
     /// skeleton and its T-pose are Bowler.fbx's own (Tools/mocap round trip: rest bones within
     /// 1e-6 m), so the humanoid retarget onto the bowler is exact either way.</summary>
-    public static void Configure(string path)
+    /// `bakeTurn`: a full action imported with its turn in the pose like every other clip, only so
+    /// FullActionMarks can measure which way he faces where it starts.
+    public static void Configure(string path, bool bakeTurn = false)
     {
         var importer = AssetImporter.GetAtPath(path) as ModelImporter;
         if (importer == null)
@@ -111,7 +111,7 @@ public static class MocapBowlerImport
             importer.animationCompression = ModelImporterAnimationCompression.Off;
             importer.SaveAndReimport();
         }
-        ModelImporterClipAnimation clip = Clip(importer, path);
+        ModelImporterClipAnimation clip = Clip(importer, path, bakeTurn);
         ModelImporterClipAnimation[] now = importer.clipAnimations;
         if (clip == null)
         {
@@ -127,7 +127,7 @@ public static class MocapBowlerImport
         }
     }
 
-    private static ModelImporterClipAnimation Clip(ModelImporter importer, string path)
+    private static ModelImporterClipAnimation Clip(ModelImporter importer, string path, bool bakeTurn)
     {
         ModelImporterClipAnimation[] takes = importer.defaultClipAnimations;
         if (takes == null || takes.Length == 0)
@@ -136,14 +136,20 @@ public static class MocapBowlerImport
         ModelImporterClipAnimation clip = takes[0];
         clip.name = Path.GetFileNameWithoutExtension(path);
         clip.loopTime = false;
-        // As Steyn Cleaned.anim: turn and height in the pose, ground travel as root motion.
-        clip.lockRootRotation = true;
+        // As Steyn Cleaned.anim: turn and height in the pose, ground travel as root motion. A full
+        // action's turn is root motion too (2026-12-19): he turns with his run-up, so he faces the
+        // way his body does from his mark to the end of his follow-through - no turn on the spot into
+        // the clip or out of it to Idle, and his ball's seam (BowlerGrip) along his body's facing.
+        clip.lockRootRotation = side == null || !side.full_action || bakeTurn;
+        bool turnsWithBody = side != null && side.full_action && !bakeTurn;
         clip.lockRootHeightY = true;
         clip.lockRootPositionXZ = false;
-        clip.keepOriginalOrientation = true;
+        // A full action's root follows his body (Based Upon: Body Orientation), not the capture's frame,
+        // so his facing is his body's from start to end; his mark gives the start (MocapDelivery.FullMark).
+        clip.keepOriginalOrientation = !turnsWithBody;
+        clip.rotationOffset = 0f;
         clip.keepOriginalPositionY = true;
         clip.keepOriginalPositionXZ = true;
-        clip.rotationOffset = side != null ? side.root_yaw_offset_deg : 0f;
         if (side != null && side.frames > 1)
             clip.events = new[]
             {

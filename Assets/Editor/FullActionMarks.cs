@@ -15,12 +15,13 @@ using UnityEngine.SceneManagement;
 /// controller on the real Bowler prefab, from Idle into the clip on its Action (the blend and the
 /// clip offset included), root motion summed from the start. Writes into each sidecar:
 ///
-///   start_yaw_deg         how far to his right of straight ahead he faces where the clip starts
-///                         (along his run-up), with no turn on import. His mark faces that way
-///                         (MocapDelivery.FullMark), so he does not turn on the spot from Idle.
-///   root_yaw_offset_deg   the clip's turn on import that cancels it (its sign found by measuring
-///                         twice), so the run-up still goes where it was captured.
-///   toe_forward/right     his front toe at the release, in that facing, as a right-armer bowls it.
+///   start_yaw_deg         how far to his right of the pitch line he faces where the clip starts
+///                         (along his run-up), measured with the clip's turn in the pose. His mark
+///                         faces that way (MocapDelivery.FullMark), and with its turn as root motion
+///                         (MocapBowlerImport) the run-up then goes where it was captured, and he
+///                         turns with his body: none on the spot into the clip or out of it.
+///   toe_forward/right     his front toe at the release, from his mark in that facing, as a
+///                         right-armer bowls it.
 ///
 /// Until 2026-12-18 the toe was measured by hand (MocapMalinga) or taken from the capture's export,
 /// which measured in the bowler's own first facing while the game moved him in the capture's frame:
@@ -40,8 +41,12 @@ public static class FullActionMarks
         public Vector3 frontToe, hand;
         /// Seconds from the Action to the release.
         public float releaseAt;
-        /// Degrees to his right of +z that his body faces once the blend from Idle is done.
-        public float entryYaw;
+        /// Degrees to his right of +z that his body faces once the blend from Idle is done, at the
+        /// release, and as the clip hands over to its exit_to state.
+        public float entryYaw, releaseYaw, endYaw;
+        /// Degrees his body faces to the right of his own facing (the transform's) as the clip hands
+        /// over: the turn on the spot its exit_to state would make.
+        public float endTurn;
     }
 
     [MenuItem("CricketVR/Bowling/Measure Full Action Marks")]
@@ -60,39 +65,25 @@ public static class FullActionMarks
         Debug.Log(sb.ToString());
     }
 
-    /// One clip: the turn that faces him straight ahead where it starts, then where his toe goes.
+    /// One clip: which way he faces where it starts (its turn in the pose, as every other clip), then,
+    /// with its turn as root motion as the game plays it, where his toe goes.
     private static string MeasureOne(string path, MocapBowlerImport.Sidecar side)
     {
         string name = Path.GetFileNameWithoutExtension(path), json = Path.ChangeExtension(path, ".mocap.json");
-        float y0 = Turned(path, json, name, side, 0f);
-        float offset = 0f;
-        if (Mathf.Abs(y0) >= 1f)
-        {
-            float first = -y0, y1 = Turned(path, json, name, side, first);
-            float k = (y1 - y0) / first;          // how his facing answers the import's turn: +-1
-            offset = Mathf.Abs(k) > 0.5f ? -y0 / k : first;
-            Turned(path, json, name, side, offset);
-        }
+        MocapBowlerImport.Configure(path, bakeTurn: true);
+        float y0 = Measure(name, side, false).entryYaw;
+        MocapBowlerImport.Configure(path);
         Result right = Measure(name, side, false), left = Measure(name, side, true);
-        if (!right.reached)
+        if (!right.reached || !left.reached)
             return $"{name}: never reached its release from Idle (Action {side.action}): not written";
         string text = File.ReadAllText(json);
         text = Set(text, "start_yaw_deg", y0);
-        text = Set(text, "root_yaw_offset_deg", offset);
         text = Set(text, "toe_forward", right.frontToe.z);
         text = Set(text, "toe_right", right.frontToe.x);
         File.WriteAllText(json, text);
-        return $"{name}: faces {y0:F1} deg right at the start, turned {offset:F1} on import (now {right.entryYaw:F1}); " +
-               $"toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right; hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
-               $" | left-armer: faces {left.entryYaw:F1}, toe {left.frontToe.z:F3}, {left.frontToe.x:F3}";
-    }
-
-    /// The clip imported with this turn, and how far to his right he then faces where it starts.
-    private static float Turned(string path, string json, string name, MocapBowlerImport.Sidecar side, float offset)
-    {
-        File.WriteAllText(json, Set(File.ReadAllText(json), "root_yaw_offset_deg", offset));
-        MocapBowlerImport.Configure(path);
-        return Measure(name, side, false).entryYaw;
+        return $"{name}: faces {y0:F1} deg right where it starts (body {right.entryYaw:F1} off his mark as it starts); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
+               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s" +
+               $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1})";
     }
 
     public static Result Measure(string clipName, MocapBowlerImport.Sidecar side, bool leftArm)
@@ -158,21 +149,28 @@ public static class FullActionMarks
             if (!faced && t + Step >= settled)
             {
                 faced = true;
-                Vector3 f = rot * Facing(anim);
-                r.entryYaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+                r.entryYaw = Yaw(rot * Facing(anim));
             }
             AnimatorStateInfo now = play.GetCurrentAnimatorStateInfo(0);
-            if (now.shortNameHash == hash && now.normalizedTime >= release)
+            if (!r.reached && now.shortNameHash == hash && now.normalizedTime >= release)
             {
                 r.reached = true;
                 r.releaseAt = t + Step;
                 r.frontToe = root + rot * (toe.position - root0.position);
                 r.hand = root + rot * (hand.position - root0.position);
+                r.releaseYaw = Yaw(rot * Facing(anim));
+            }
+            if (r.reached && (play.IsInTransition(0) || now.shortNameHash != hash))
+            {
+                r.endYaw = Yaw(rot * Facing(anim));
+                r.endTurn = Yaw(Facing(anim));
                 break;
             }
         }
         return r;
     }
+
+    private static float Yaw(Vector3 f) => Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
 
     /// The way his hips and shoulders face, flat on the ground.
     private static Vector3 Facing(Animator anim)

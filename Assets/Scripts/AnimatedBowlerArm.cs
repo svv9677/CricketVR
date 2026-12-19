@@ -243,7 +243,7 @@ public partial class AnimatedBowler
 
     /// Root motion, applied here: a right-armer, and anyone with it off, exactly as the Animator
     /// would; a left-armer steered until he lets go, then the clip's step with its turn mirrored
-    /// (a full-length action: the clip's step with its turn mirrored throughout, never steered).
+    /// (a full-length action: the clip's step and turn as they come, its state already mirrored).
     private void OnAnimatorMove()
     {
         if (animator == null)
@@ -263,6 +263,14 @@ public partial class AnimatedBowler
         if (ballInHand && currentBowlerInfo != null && !fullAction)
         {
             Steer(step, turn);
+            return;
+        }
+        if (fullAction)
+        {
+            // A full action's turn is root motion and its state is mirrored for a left-armer, so the
+            // Animator's turn is already his (FullActionMarks measures both arms the same way).
+            transform.position += step;
+            transform.rotation = turn * transform.rotation;
             return;
         }
         transform.position += step;

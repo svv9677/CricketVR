@@ -76,7 +76,8 @@ public static class MocapDelivery
         public bool leftArmClip;
         /// The sidecar's <c>start_yaw_deg</c>: how far to a right-armer's right of straight down the
         /// pitch he faces as the clip starts (along his run-up). His mark faces that way, so he does
-        /// not turn on the spot as Idle blends into the clip.
+        /// not turn on the spot as Idle blends into the clip; from there his facing follows his body
+        /// (the clip's turn is root motion: MocapBowlerImport), so he does not turn on the spot out of it.
         public float startYaw;
     }
 
