@@ -42,16 +42,19 @@ public class FullActionMarksTests
     /// the popping crease at the release). It must be down before the release and stay where it came
     /// down, or the toe the mark is set by is not where the foot lands. Measured 2026-12-19 (Measure
     /// Full Action Marks logs the right-armer; this checks both arms): every clip lands 0.06-0.15 s
-    /// before the release and slides at most 1.0 cm (Bumrah); the toe first touches (within 1 cm of
-    /// the ground) at most 3.5 cm back (Muralitharan's swings in low, the last 1 cm along the ground).
+    /// before the release and slides at most 1.0 cm (Bumrah); the toe first comes within 1 cm of its
+    /// height at the release at most 3.5 cm back (Muralitharan's swings in low, the last 1 cm along
+    /// the ground). At the release that height is within 3 cm of the lowest the toe went.
     [Test]
     public void TheFrontFootLandsWhereTheMarkPutsItAndStays()
     {
         MocapDelivery.Reload();
+        int measured = 0;
         foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
         {
             if (!d.full)
                 continue;
+            measured++;
             MocapBowlerImport.Sidecar side = MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx");
             foreach (bool left in new[] { false, true })
             {
@@ -64,5 +67,6 @@ public class FullActionMarksTests
                 Assert.Less(FullActionMarks.Flat(r.frontToe - r.touchedToe), 0.05f, who + ": front foot skids in to where it plants");
             }
         }
+        Assert.Greater(measured, 0, "no full actions to measure");
     }
 }

@@ -21,7 +21,8 @@ using UnityEngine;
 /// </summary>
 public partial class AnimatedBowler
 {
-    /// Set by ReleaseBall, cleared once the release point has been taken from the posed holder.
+    /// Set by ReleaseBall; cleared by the release frame's LateUpdate (which takes the release point
+    /// from the posed holder whenever the game is still delivering), or by SettleRelease.
     private bool releasing;
     private int releasingFrame = -1;
 
@@ -50,13 +51,13 @@ public partial class AnimatedBowler
         releasing = false;
         if (hand == null || inst == null || inst.theBall == null || inst.gameState != eGameState.InGame_DeliverBall)
             return;
+        ReleasePosition = hand.transform.position;
+        HasReleasePosition = true;
         // As HoldBall: move the rigidbody as well, or interpolation puts the Transform back. And never
         // a live ball (DeliverBall makes it dynamic and solves its flight from ReleasePosition).
         Rigidbody rb = inst.theBallRigidBody;
         if (rb != null && !rb.isKinematic)
             return;
-        ReleasePosition = hand.transform.position;
-        HasReleasePosition = true;
         if (rb != null)
             rb.position = ReleasePosition;
         inst.theBall.transform.position = ReleasePosition;
