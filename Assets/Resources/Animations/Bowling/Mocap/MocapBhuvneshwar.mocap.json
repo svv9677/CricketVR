@@ -17,13 +17,13 @@
   "kind_why": "who bowls it (MocapDelivery.Serves): this kind of bowler, and with for_arm set only that arm (2026-12-19)",
   "full_action": true,
   "clip_arm": "right",
-  "crease_wide": 0.1,
+  "crease_wide": 0.2,
   "toe_forward": 12.302,
   "toe_right": 2.082,
   "toe_why": "measured in Unity as the game plays it (CricketVR > Bowling > Measure Full Action Marks)",
-  "source": "captured from video (cricket-bowler-mocap-from-video a93629a, bowlers/bhuvneshwar.yaml): idle, whole run-up, delivery and follow-through at 60 fps; made and edited parts are listed in the export's sidecar (edits)",
+  "source": "captured from video (cricket-bowler-mocap-from-video ac68569, bowlers/bhuvneshwar.yaml): idle, whole run-up, delivery and follow-through at 60 fps; made and edited parts are listed in the export's sidecar (edits)",
   "state_speed_why": "a full action plays in real time, not scaled by the ball's Time (2026-12-18)",
   "clip_offset_why": "enters the clip 0.4 s before his first step (frame 111), past the made standing start (frames 0-111): the game's Idle stands him at his mark",
-  "start_yaw_deg": 4.804,
-  "crease_wide_why": "measured in Unity (2026-12-20, each clip stepped as the game plays it): from 0.49 m out his bowling hand is +0.03 m to his side of the middle stump's line at the release and his hips pass the stumps 0.26 m out (0.25 at the closest over his last 3 m). 0.1 m wider puts the hand +0.13 m and the hips 0.36 m (0.35) out, as Starc, Steyn, Bumrah and Muralitharan (hand at least +0.05, hips 0.3-0.5)"
+  "crease_wide_why": "measured in Unity (2026-12-20, each clip stepped as the game plays it): from 0.49 m out his bowling hand is +0.03 m to his side of the middle stump's line at the release and his hips pass the stumps 0.26 m out (0.25 at the closest over his last 3 m). Rule: his own mark, else the smallest 0.05 m step (0.01 m when none does) that puts the hand at least +0.05 m to his side and the hips past the stumps 0.43-0.50 m (Bumrah 0.43, Starc and Steyn 0.50). 0.20 m wider puts the hand +0.23 m and the hips 0.46 m (0.45) out.",
+  "start_yaw_deg": 4.804
 }
