@@ -57,7 +57,7 @@ public static class FullActionMarks
         public Vector3 landedToe;
         public float landedBefore;
         /// Where the toe first came within TouchedUp of its release height, however fast (a skid
-        /// into the plant shows as the distance from here to landedToe), and the lowest the toe
+        /// into the plant shows as the distance from here to frontToe), and the lowest the toe
         /// went from the Action to the release (the ground, for the toe at the release).
         public Vector3 touchedToe;
         public float toeGroundY;

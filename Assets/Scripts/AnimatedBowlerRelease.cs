@@ -9,22 +9,27 @@ using UnityEngine;
 /// Measured 2026-12-19 in the Nets: the ball started 0.13-0.26 m behind the hand drawn that frame at
 /// about 230 fps, and 0.73 m behind on a 50 ms frame, for every action, the game's own included.
 ///
-/// When DeliverBall runs depends on the Animator's update mode:
-///   Normal (the match scene): the event fires after Update, so DeliverBall runs on the next frame.
-///     This frame's LateUpdate takes the release point from the posed holder and puts the ball on it.
-///   AnimatePhysics (the Nets scene sets it on the bowler): the event fires in the fixed step,
-///     before Update, so DeliverBall runs this same frame, before any LateUpdate. It calls
-///     SettleRelease first, which takes the release point from the holder as posed now.
-/// Either way the flight is solved from the point the ball leaves from. TakeRelease only moves the
-/// ball while it is still being carried (InGame_DeliverBall, kinematic): never once it is live.
+/// When the release fires depends on the Animator's update mode: after Update in Normal (the match
+/// scene), in the fixed step before Update in AnimatePhysics (the Nets scene sets it on the bowler).
+/// Either way this frame's LateUpdate takes the release point from the holder once BowlerGrip has
+/// turned the wrist and WidenArm and FollowArm have run, and puts the still-carried ball on it;
+/// DeliverBall waits for that (ReleasingThisFrame) and solves the flight from it on the next
+/// frame. An earlier version took the point in DeliverBall in the Nets, before the grip's wrist turn
+/// (up to 130 degrees for a googly: BowlerGrips), and before that moved the live ball after its
+/// flight was solved (2026-12-19 reviews). SettleRelease is the fallback if that LateUpdate never
+/// ran. TakeRelease only moves a ball that is still carried (InGame_DeliverBall, kinematic).
 /// </summary>
 public partial class AnimatedBowler
 {
     /// Set by ReleaseBall, cleared once the release point has been taken from the posed holder.
     private bool releasing;
+    private int releasingFrame = -1;
+
+    /// The release fired this frame and its LateUpdate has not yet taken the release point.
+    public bool ReleasingThisFrame => releasing && releasingFrame == Time.frameCount;
 
     /// MainStates.DeliverBall, before it reads ReleasePosition: the release point from the holder as
-    /// posed now, if this frame's LateUpdate has not taken it yet.
+    /// posed now, if the release frame's LateUpdate never took it (a fallback; see the summary).
     public void SettleRelease()
     {
         if (!releasing)

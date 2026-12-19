@@ -40,10 +40,10 @@ public class FullActionMarksTests
 
     /// The front foot is the reference the marks are set by (MocapDelivery.FullMark puts its toe on
     /// the popping crease at the release). It must be down before the release and stay where it came
-    /// down, or the toe the mark is set by is not where the foot lands. Measured 2026-12-19: every
-    /// clip, both arms, lands 0.06-0.15 s before the release and slides at most 1.0 cm (Bumrah); the
-    /// toe first touches (within 1 cm of the ground) at most 3.6 cm back (Muralitharan's swings in
-    /// low, the last 1 cm along the ground).
+    /// down, or the toe the mark is set by is not where the foot lands. Measured 2026-12-19 (Measure
+    /// Full Action Marks logs the right-armer; this checks both arms): every clip lands 0.06-0.15 s
+    /// before the release and slides at most 1.0 cm (Bumrah); the toe first touches (within 1 cm of
+    /// the ground) at most 3.5 cm back (Muralitharan's swings in low, the last 1 cm along the ground).
     [Test]
     public void TheFrontFootLandsWhereTheMarkPutsItAndStays()
     {

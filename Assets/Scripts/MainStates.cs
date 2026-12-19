@@ -215,6 +215,12 @@ public partial class Main
     /// The ball leaves the bowler's hand (the release animation event set InGame_DeliverBall).
     private void DeliverBall()
     {
+        // Not before the release frame's LateUpdate has taken the release point from the fully posed
+        // holder (AnimatedBowlerRelease): an AnimatePhysics bowler (the Nets) fires the release
+        // before this Update, so this waits one frame there, as a Normal one always does.
+        AnimatedBowler releasing = AnimatedBowler.Instance;
+        if (releasing != null && releasing.ReleasingThisFrame)
+            return;
         // The umpire calls a front-foot no-ball as the ball is bowled.
         NoBalls.Released();
         // Remove hand parent
@@ -232,7 +238,7 @@ public partial class Main
         Vector3 releaseFrom = theBall.transform.position;
         AnimatedBowler bowler = AnimatedBowler.Instance;
         if (bowler != null)
-            bowler.SettleRelease();   // an AnimatePhysics bowler (the Nets) released before this Update
+            bowler.SettleRelease();   // only if the release frame's LateUpdate never took it
         if (bowler != null && bowler.HasReleasePosition)
             releaseFrom = bowler.ReleasePosition;
 

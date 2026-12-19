@@ -353,6 +353,7 @@ public partial class AnimatedBowler : MonoBehaviour
     {
         ballInHand = false;
         releasing = true;    // retaken from the posed holder (AnimatedBowlerRelease)
+        releasingFrame = Time.frameCount;
         WidenArm();
         if (hand != null)
         {
