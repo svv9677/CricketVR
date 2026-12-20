@@ -38,12 +38,22 @@ public class CreaseRuleTests
     /// Every full action, approved or new, lets the ball go to his side of the middle stump and passes
     /// the stumps with his hips out (2026-12-19: "the reference point is the landing foot position on the
     /// crease, as well as the hand release point").
+    /// Two approved clips' nearest grip leaves nearer than HandMin from the mark they were approved at
+    /// (Starc +0.037, Muralitharan -0.021: CreaseRule); every ball's shift keeps theirs out instead
+    /// (MocapDelivery.FullJitter, TheShiftEachBallKeepsHisHandOnHisSide). No other clip may need it.
+    private static readonly string[] KeptOutByTheShift = { "MocapStarc", "MocapMuralitharan" };
+
     [Test]
     public void EveryFullActionBowlsFromHisSide()
     {
         foreach ((MocapDelivery.Delivery d, MocapBowlerImport.Sidecar side) in FullActions())
-            Assert.IsTrue(CreaseRule.Holds(side.release_hand_out, side.stumps_hips_out, 0f),
+        {
+            bool kept = System.Array.IndexOf(KeptOutByTheShift, d.state) >= 0;
+            Assert.AreEqual(kept, side.release_hand_out < MocapDelivery.HandMin - 1e-3f,
+                $"{d.state}: ball {side.release_hand_out:F3} m his side from his mark; listed as kept out by the shift: {kept}");
+            Assert.IsTrue(CreaseRule.Holds(kept ? MocapDelivery.HandMin : side.release_hand_out, side.stumps_hips_out, 0f),
                 $"{d.state}: ball {side.release_hand_out:F3} m his side (least {MocapDelivery.HandMin}), hips {side.stumps_hips_out:F3} m out (least {CreaseRule.HipsMin})");
+        }
     }
 
     /// Each clip added since the rule sits on the mark it gives; the approved ones keep theirs.
@@ -100,8 +110,22 @@ public class CreaseRuleTests
             }
             spread += room ? 0 : 1;
         }
-        // 2026-12-20: Starc, Muralitharan, Akhtar, Archer and Akram have less room than the whole draw.
-        Assert.AreEqual(5, spread, "clips whose shift is spread over less than the draw");
+        // 2026-12-20, with the nearest grip: Starc, Muralitharan and Kuldeep (approved), Lee, Akhtar,
+        // Archer, Akram and Boult have less room than the whole draw.
+        Assert.AreEqual(8, spread, "clips whose shift is spread over less than the draw");
+    }
+
+    /// The grips each kind's release is measured with: his stock ball's and every variation's.
+    [Test]
+    public void EachKindIsMeasuredWithEveryGripItBowls()
+    {
+        string Names(string kind) => string.Join(",", CreaseRule.Grips(kind).ConvertAll(g => g.name));
+        Assert.AreEqual("Seam up,Off-cutter,Leg-cutter,Inswinger,Outswinger,Slower ball", Names("Fast"));
+        Assert.AreEqual("Seam up,Outswinger,Inswinger,Off-cutter,Leg-cutter,Slower ball", Names("Medium"));
+        Assert.AreEqual("Off-break,Top-spinner,Arm ball,Flighted", Names("OffSpin"));
+        Assert.AreEqual("Leg-break,Googly,Top-spinner,Flipper,Flighted", Names("LegSpin"));
+        Assert.AreEqual("Seam up,Off-break,Leg-break,Googly,Carrom ball,Top-spinner", Names("Mystery"));
+        Assert.Greater(CreaseRule.Grips("").Count, CreaseRule.Grips("Mystery").Count, "an unknown kind gets every kind's grips");
     }
 
     /// Each full action has its own Action: two on one value would both be wired from Idle and one

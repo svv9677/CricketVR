@@ -97,26 +97,31 @@ public static class MocapDelivery
         /// turn on the spot out of the clip.
         public float startYaw;
         /// The sidecar's <c>release_hand_out</c>: how far to his own side of the middle stump's line the
-        /// ball leaves his hand, from his mark at <see cref="creaseWide"/> (FullActionMarks measures it as
-        /// the game plays the clip). NaN when not measured.
+        /// ball leaves his hand, from his mark at <see cref="creaseWide"/>, with the nearest grip his kind
+        /// bowls (FullActionMarks measures it as the game plays the clip: CreaseRule.Sides). Load gives NaN
+        /// when the sidecar has none; a Delivery made in code has 0 unless it sets it, and FullJitter
+        /// treats that as measured.
         public float handOut;
     }
 
     /// The least a full action's ball may leave his hand to his own side of the middle stump's line
-    /// (m), just inside the approved clips' closest (MocapMuralitharan +0.055 m, measured 2026-12-20:
-    /// CreaseRule).
+    /// (m), with the nearest grip his kind bowls (CreaseRule). Two approved clips leave nearer at the
+    /// marks they were approved at, MocapMuralitharan -0.021 (across the line) and MocapStarc +0.037;
+    /// FullJitter keeps theirs out.
     public const float HandMin = 0.05f;
 
     /// His mark's shift on the crease from ball to ball for a full action, from the shift drawn for
     /// it (`jitter`, m, + further out, uniform over +/-`vary`: AnimatedBowler's creaseJitter). A clip
     /// with room for the whole draw gets it unchanged. A clip without it gets the draw spread over the
     /// room it has (from nearer the stumps than keeps the ball <see cref="HandMin"/> to his side, out to
-    /// +`vary`), so the hand never goes nearer and no two balls share a spot. On 2026-12-20 the draw
-    /// took two clips' hands across the middle stump: MocapMuralitharan (+0.055, approved) on about one
-    /// ball in five, and MocapAkhtar (+0.071 at his first mark) on about one in seven. Spread (2026-12-20):
-    /// Starc (+0.103) over -0.053 to +0.10, Muralitharan -0.005 to +0.10, Akhtar (now +0.110) -0.060 to
-    /// +0.10, Archer (+0.118) -0.068 to +0.10, Akram (+0.149) -0.099 to +0.10; every other clip unchanged.
-    /// A clip with none measured: unchanged.
+    /// +`vary`), so the hand never goes nearer (as FullActionMarks measures it; Play mode within 1.5 cm:
+    /// CreaseRule) and no two balls share a spot; with less room than that
+    /// (handOut below HandMin), every ball's shift is out by at least what keeps it there. Spread, at
+    /// handOut with the nearest grip (2026-12-20): Starc (+0.037) over +0.013 to +0.10 and Muralitharan
+    /// (-0.021) over +0.071 to +0.10, both approved and always out from their approved marks now; Kuldeep
+    /// (+0.133) -0.083, Lee (+0.144) -0.094, Akhtar (+0.062) -0.012, Archer (+0.089) -0.039, Akram (+0.109)
+    /// -0.059 and Boult (+0.120) -0.070, each to +0.10; every other clip unchanged. A clip with none
+    /// measured: unchanged.
     public static float FullJitter(Delivery d, float jitter, float vary)
     {
         float lo = HandMin - d.handOut;

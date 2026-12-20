@@ -24,8 +24,8 @@
   "source": "captured from video (cricket-bowler-mocap-from-video ac68569, bowlers/rashid.yaml): idle, whole run-up, delivery and follow-through at 60 fps; made and edited parts are listed in the export's sidecar (edits)",
   "state_speed_why": "a full action plays in real time, not scaled by the ball's Time (2026-12-18)",
   "clip_offset_why": "enters the clip at frame 72, 0.2 s into the export's made step-off (it stands frames 0-60 and steps off to frame 96, edits.lead_in_stand), his hips at 0.32 m/s (Starc, Bumrah, Malinga and Muralitharan are entered at the same point of their made step-off, hips 0.27-0.37 m/s): the game's Idle stands him at his mark",
-  "crease_wide_why": "measured in Unity as the game plays the clip (FullActionMarks: release_hand_out, stumps_hips_out): from every bowler's mark (0) the ball leaves his hand +0.22 m to his side of the middle stump's line and his hips pass his stumps 0.40 m out. Rule (CreaseRule, 2026-12-20): his own mark when the ball leaves at least +0.05 m his side and his hips pass at least 0.43 m out (the approved clips' closest: Muralitharan +0.055, Bumrah 0.43), else the smallest 0.05 m step out that does both. 0.05 m out puts the ball +0.27 m his side and his hips 0.45 m out.",
+  "crease_wide_why": "measured in Unity as the game plays the clip (FullActionMarks: release_hand_out, stumps_hips_out): from every bowler's mark (0) the ball leaves his hand +0.14 m to his side of the middle stump's line (the nearest of his kind's grips, the wrist turned as the game turns it) and his hips pass his stumps 0.40 m out. Rule (CreaseRule, 2026-12-20): his own mark when the ball leaves at least +0.05 m his side and his hips pass at least 0.43 m out (Bumrah's 0.43), else the smallest 0.05 m step out that does both. 0.05 m out puts the ball +0.19 m his side and his hips 0.45 m out.",
   "start_yaw_deg": 3.925,
-  "release_hand_out": 0.269,
+  "release_hand_out": 0.193,
   "stumps_hips_out": 0.447
 }

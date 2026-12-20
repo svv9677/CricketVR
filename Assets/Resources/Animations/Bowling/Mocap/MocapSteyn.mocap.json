@@ -26,6 +26,6 @@
   "state_speed_why": "a full action plays in real time, not scaled by the ball's Time (2026-12-18)",
   "clip_offset_why": "enters the clip 0.4 s before his first step (frame 106): the game's Idle stands him at his mark, so the clip's made standing start up to then is skipped",
   "start_yaw_deg": 14.039,
-  "release_hand_out": 0.465,
+  "release_hand_out": 0.392,
   "stumps_hips_out": 0.502
 }

@@ -58,11 +58,12 @@ public static class MocapBowlerImport
         // How far to his right of the pitch line he faces where a full action starts (along his
         // run-up): his mark faces that way (MocapDelivery.FullMark). Measured by FullActionMarks.
         public float start_yaw_deg;
-        // How much further out than every bowler's front toe his mark is (MocapDelivery.FullMark), who
-        // bowls it, and from that mark where the ball leaves his hand and his hips pass the stumps
-        // (FullActionMarks writes the last two: CreaseRule).
+        // How much further out than every bowler's front toe his mark is (MocapDelivery.FullMark), the
+        // kind of bowler it serves (whose grips CreaseRule turns the wrist through), and from that mark
+        // where the ball leaves his hand and his hips pass the stumps (FullActionMarks writes the last
+        // two: CreaseRule).
         public float crease_wide;
-        public string pace = "";
+        public string kind = "";
         public float release_hand_out = float.NaN, stumps_hips_out = float.NaN;
     }
 

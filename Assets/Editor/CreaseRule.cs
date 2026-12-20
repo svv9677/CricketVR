@@ -1,38 +1,53 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
 /// How far out a full action's mark is (its sidecar's <c>crease_wide</c>: MocapDelivery.FullMark), from
 /// two things measured as the game plays the clip (FullActionMarks writes them into the sidecar):
 ///
-///   release_hand_out   how far to his own side of the middle stump's line the ball leaves his hand
+///   release_hand_out   how far to his own side of the middle stump's line the ball leaves his hand,
+///                      with the nearest of the grips his kind bowls (Sides)
 ///   stumps_hips_out    how far out his hips are as they pass his stumps (BallDelivery.BowlerStumpsX)
 ///
 /// Both from his mark at its crease_wide, the lesser of the two arms' (the mirrored clip differs by up to
-/// 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved clips, measured 2026-12-20 at their own crease_wide:
+/// 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved
+/// clips, measured 2026-12-20 at their own crease_wide (hand: the nearest grip; bare: the holder with no
+/// wrist turn, the first measure):
 ///
-///   clip           crease_wide  hand     hips
-///   Starc          0.10         +0.103   0.500
-///   Steyn          0.25         +0.465   0.502
-///   Bumrah         0.25         +0.250   0.432
-///   Malinga        0.60         +0.497   0.793
-///   Jadeja         0.25         +0.496   0.489
-///   Muralitharan   0.15         +0.055   0.496
-///   Lyon           0.00         +0.536   0.830
-///   Kuldeep        0.00         +0.230   0.826
+///   clip           crease_wide  hand     bare     hips
+///   Starc          0.10         +0.037   +0.103   0.500
+///   Steyn          0.25         +0.392   +0.465   0.502
+///   Bumrah         0.25         +0.208   +0.250   0.432
+///   Malinga        0.60         +0.457   +0.497   0.793
+///   Jadeja         0.25         +0.487   +0.496   0.489
+///   Muralitharan   0.15         -0.021   +0.055   0.496
+///   Lyon           0.00         +0.537   +0.536   0.830
+///   Kuldeep        0.00         +0.133   +0.230   0.826
 ///
 /// The rule (2026-12-20), for every clip added since: his mark stays where every bowler's is (0) when
 /// the ball leaves his hand at least <see cref="MocapDelivery.HandMin"/> (+0.05) to his side and his hips
 /// pass the stumps at least <see cref="HipsMin"/> (0.43) out; else it moves out by the smallest 0.05 m
 /// step that does both (both are least distances, so moving in never helps). His mark's shift from ball
-/// to ball never takes his hand nearer than HandMin (MocapDelivery.FullJitter: for Starc and
-/// Muralitharan among the approved clips too). The approved clips keep the marks they were approved
-/// at; under the rule four would move: Starc 0.10 -> 0.05, Steyn 0.25 -> 0.20, Jadeja 0.25 -> 0.20 and
-/// Malinga 0.60 -> 0.25.
+/// to ball never takes his hand nearer than HandMin (MocapDelivery.FullJitter: for Starc, Muralitharan
+/// and Kuldeep among the approved clips too; Starc's and Muralitharan's shift is now always out). The
+/// approved clips keep the marks they were approved at; under the rule five would move: Starc 0.10 ->
+/// 0.15, Steyn 0.25 -> 0.20, Jadeja 0.25 -> 0.20, Malinga 0.60 -> 0.25 and Muralitharan 0.15 -> 0.25.
+///
+/// CORRECTED 2026-12-20 (review): release_hand_out was first measured on the ball's holder with the
+/// hand as the animation poses it. The game lets the ball go from the grip's centre with the wrist
+/// turned by the grip (BowlerGrip.ReleaseCentre), up to 10.6 cm nearer the stumps (MocapChahal);
+/// Muralitharan's leg-break left 2.1 cm across the middle stump's line at his approved mark. The
+/// leg-cutter, the leg-break and the leg-spinner's flighted ball turn the ball nearer; the off-cutter
+/// and the off-spinner's balls turn it away. Checked in Play mode (the Nets, 2026-12-20, each grip
+/// forced on one ball, the ball's own shift taken off): Muralitharan's leg-break -0.031 (R) and -0.035
+/// (L) against -0.017 and -0.021 here, his off-break +0.096 against +0.111, Starc's leg-cutter +0.043
+/// against +0.039, Kuldeep's flighted ball +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
+/// +0.090: within 1.5 cm either way, inside HandMin's 5 cm.
 ///
 /// CORRECTED 2026-12-20: the rule first also held a quick's and a medium-pacer's hips to at most 0.50 m
 /// out (Starc, Steyn), which moved MocapAkhtar in to -0.04: his hand +0.06 m out on the hand bone (the
-/// first measure), +0.071 on the ball's holder (this one), so with his mark's +/-0.10 m shift from ball
-/// to ball the ball left across the middle stump on about one ball in seven. Malinga, a
+/// first measure), +0.071 on the bare holder, so with his mark's +/-0.10 m shift from ball to ball the
+/// ball left across the middle stump on about one ball in seven. Malinga, a
 /// medium-pacer, is approved at 0.79, so the bound was never the approved clips' either. It is gone; the hand's room is
 /// kept in play instead.
 /// </summary>
@@ -47,16 +62,27 @@ public static class CreaseRule
         "MocapStarc", "MocapSteyn", "MocapBumrah", "MocapMalinga", "MocapJadeja", "MocapMuralitharan", "MocapLyon", "MocapKuldeep",
     };
 
-    /// From a right-armer's measured clip (FullActionMarks.Measure) and where its mark puts him (`d`: its
-    /// toe_forward, toe_right, start_yaw_deg and crease_wide), how far to his side of the middle stump's
-    /// line the ball leaves his hand, and how far out his hips are as they last cross his stumps.
+    /// From a measured clip (FullActionMarks.Measure) and where its mark puts him (`d`: its toe_forward,
+    /// toe_right, start_yaw_deg, crease_wide and kind), how far to his side of the middle stump's line the
+    /// ball leaves his hand, and how far out his hips are as they last cross his stumps. The ball leaves
+    /// where the game lets it go (BowlerGrip.ReleaseCentre): his hand turned by the grip's wrist work.
+    /// That differs by grip, by up to 9 cm across, so this is the nearest of every grip his kind bowls
+    /// (Grips), to a right- and a left-handed batter.
     public static void Sides(FullActionMarks.Result r, MocapDelivery.Delivery d, out float handOut, out float hipsOut)
     {
         var mark = new AFInfo(Vector3.zero, new Vector3(0f, 90f, 0f), 0, 1f, 0, 0);
         AFInfo m = MocapDelivery.FullMark(mark, r.leftArm, d);
         Quaternion facing = Quaternion.Euler(m.startRot);
         float side = r.leftArm ? -1f : 1f;
-        handOut = side * (m.startPos + facing * r.ball).z;
+        // The ball's line (AnimatedBowler.BallLine): his mark's before FullMark turned it, from his mark.
+        Vector3 travel = Quaternion.Inverse(facing) * (Quaternion.Euler(mark.startRot) * Vector3.forward);
+        handOut = float.PositiveInfinity;
+        foreach (BowlerGrips.Grip g in Grips(d.kind))
+            for (float off = -1f; off <= 1f; off += 2f)
+            {
+                Vector3 ball = BowlerGrip.ReleaseCentre(g, r.hand, r.index1, r.middle1, r.little1, r.leftArm, travel, off);
+                handOut = Mathf.Min(handOut, side * (m.startPos + facing * ball).z);
+            }
         hipsOut = float.NaN;
         for (int i = 1; i < r.hipsPath.Length; i++)
         {
@@ -64,6 +90,28 @@ public static class CreaseRule
             if (a.x < BallDelivery.BowlerStumpsX && b.x >= BallDelivery.BowlerStumpsX)
                 hipsOut = side * Mathf.Lerp(a.z, b.z, (BallDelivery.BowlerStumpsX - a.x) / (b.x - a.x));
         }
+    }
+
+    /// The grips a kind of bowler bowls with (BowlerGrips.For): his stock ball's and every variation's
+    /// (BowlerRepertoire), each once. A kind the game does not know gets every kind's.
+    public static List<BowlerGrips.Grip> Grips(string kind)
+    {
+        var grips = new List<BowlerGrips.Grip>();
+        eBowlerKind[] kinds = System.Enum.TryParse(kind, out eBowlerKind k)
+            ? new[] { k } : (eBowlerKind[])System.Enum.GetValues(typeof(eBowlerKind));
+        foreach (eBowlerKind each in kinds)
+        {
+            var deliveries = new List<eDelivery> { BowlerRepertoire.StockBall(each) };
+            foreach (BowlerRepertoire.Weighted w in BowlerRepertoire.VariationWeights(each))
+                deliveries.Add(w.delivery);
+            foreach (eDelivery del in deliveries)
+            {
+                BowlerGrips.Grip g = BowlerGrips.For(new BowlingParams { kind = each, delivery = del });
+                if (!grips.Contains(g))
+                    grips.Add(g);
+            }
+        }
+        return grips;
     }
 
     /// Whether a mark `wide` further out than his measured one does both.

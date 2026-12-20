@@ -62,15 +62,12 @@ public static class FullActionMarks
         /// went from the Action to the release (the ground, for the toe at the release).
         public Vector3 touchedToe;
         public float toeGroundY;
-        /// The ball's holder (AnimatedBowler's hand: BallHolder on the bowling hand) at the release, and
-        /// his hips every step from the Action to the release, from his mark like frontToe (CreaseRule).
-        public Vector3 ball;
+        /// The bowling hand's index, middle and little fingers' first joints at the release (with `hand`,
+        /// what BowlerGrip.ReleaseCentre puts each grip's ball on), and his hips every step from the
+        /// Action to the release, from his mark like frontToe (CreaseRule).
+        public Vector3 index1, middle1, little1;
         public Vector3[] hipsPath;
     }
-
-    /// Where the ball sits on the right hand: the Offset under RightHand in Assets/Prefabs/Scene/Main.prefab
-    /// (local -0.02, 0.13, 0.044), mirrored onto the left hand as AnimatedBowlerArm.MoveHand does.
-    public static readonly Vector3 BallHolder = new Vector3(-0.02f, 0.13f, 0.044f);
 
     /// How far above its height at the release the front toe may be and still count as down (m).
     public const float LandedUp = 0.03f;
@@ -129,6 +126,7 @@ public static class FullActionMarks
         var placed = new MocapDelivery.Delivery
         {
             full = true, toeForward = right.frontToe.z, toeRight = right.frontToe.x, startYaw = y0, creaseWide = side.crease_wide,
+            kind = side.kind,
         };
         // The ball's room on the crease is the arm with less of it (the clip mirrored for the other arm
         // differs by up to 2 cm: CreaseRuleTests.SidecarSidesAreWhatItDoes).
@@ -199,7 +197,8 @@ public static class FullActionMarks
         Transform toe = anim.GetBoneTransform(leftArm ? HumanBodyBones.RightToes : HumanBodyBones.LeftToes);
         Transform hand = anim.GetBoneTransform(leftArm ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
         Transform hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
-        Vector3 holder = leftArm ? new Vector3(-BallHolder.x, BallHolder.y, BallHolder.z) : BallHolder;
+        if (!BowlerGrip.Knuckles(hand, leftArm, out Transform index1, out Transform middle1, out Transform little1))
+            throw new System.InvalidOperationException($"{clipName}: no finger bones under {hand.name}");
         var hips = new System.Collections.Generic.List<Vector3>();
         Vector3 root = Vector3.zero;
         Quaternion rot = Quaternion.identity;
@@ -244,7 +243,9 @@ public static class FullActionMarks
                 foreach (Vector3 p in toes)
                     r.toeGroundY = Mathf.Min(r.toeGroundY, p.y);
                 r.hand = root + rot * (hand.position - root0.position);
-                r.ball = root + rot * (hand.TransformPoint(holder) - root0.position);
+                r.index1 = root + rot * (index1.position - root0.position);
+                r.middle1 = root + rot * (middle1.position - root0.position);
+                r.little1 = root + rot * (little1.position - root0.position);
                 r.hipsPath = hips.ToArray();
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
