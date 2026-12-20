@@ -72,13 +72,14 @@ public class CreaseRuleTests
         Assert.GreaterOrEqual(checkedNew, 15, "the fifteen clips of 2026-12-20");
     }
 
-    /// The rule: his own mark when it does both, else the smallest 0.05 m step out that does.
+    /// The rule: his own mark when it does both, else the smallest 0.05 m step out that does. The named
+    /// clips' figures are theirs from his mark at 0 (2026-12-20, the nearest grip: sidecar less crease_wide).
     [Test]
     public void ChooseKeepsHisMarkElseTheSmallestStep()
     {
-        Assert.AreEqual(0f, CreaseRule.Choose(0.10f, 0.53f), 1e-4f, "MocapAkhtar: his own mark does both");
-        Assert.AreEqual(0.05f, CreaseRule.Choose(0.22f, 0.40f), 1e-4f, "MocapRashid: 0.05 m out for his hips");
-        Assert.AreEqual(0.45f, CreaseRule.Choose(0.20f, 0.02f), 1e-4f, "MocapAnderson: 0.45 m out for his hips");
+        Assert.AreEqual(0f, CreaseRule.Choose(0.062f, 0.531f), 1e-4f, "MocapAkhtar: his own mark does both");
+        Assert.AreEqual(0.05f, CreaseRule.Choose(0.143f, 0.397f), 1e-4f, "MocapRashid: 0.05 m out for his hips");
+        Assert.AreEqual(0.45f, CreaseRule.Choose(0.135f, 0.020f), 1e-4f, "MocapAnderson: 0.45 m out for his hips");
         Assert.AreEqual(0.05f, CreaseRule.Choose(0.02f, 0.60f), 1e-4f, "his hand short of +0.05 by 0.03: one step out");
         Assert.AreEqual(0.10f, CreaseRule.Choose(-0.04f, 0.60f), 1e-4f, "his hand across the middle stump by 0.04: two steps out");
     }

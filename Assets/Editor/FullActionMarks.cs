@@ -23,6 +23,9 @@ using UnityEngine.SceneManagement;
 ///                         turns with his body: none on the spot into the clip or out of it.
 ///   toe_forward/right     his front toe at the release, from his mark in that facing, as a
 ///                         right-armer bowls it.
+///   release_hand_out      how far to his side of the middle stump's line the ball leaves his hand,
+///                         and how far out his hips pass his stumps, from his mark at crease_wide,
+///   stumps_hips_out       the lesser of the two arms' (CreaseRule.Sides).
 ///
 /// Until 2026-12-18 the toe was measured by hand (MocapMalinga) or taken from the capture's export,
 /// which measured in the bowler's own first facing while the game moved him in the capture's frame:

@@ -41,7 +41,7 @@ using UnityEngine;
 /// and the off-spinner's balls turn it away. Checked in Play mode (the Nets, 2026-12-20, each grip
 /// forced on one ball, the ball's own shift taken off): Muralitharan's leg-break -0.031 (R) and -0.035
 /// (L) against -0.017 and -0.021 here, his off-break +0.096 against +0.111, Starc's leg-cutter +0.043
-/// against +0.039, Kuldeep's flighted ball +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
+/// (R) against +0.039, Kuldeep's flighted ball (R) +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
 /// +0.090: within 1.5 cm either way, inside HandMin's 5 cm.
 ///
 /// CORRECTED 2026-12-20: the rule first also held a quick's and a medium-pacer's hips to at most 0.50 m
@@ -66,7 +66,8 @@ public static class CreaseRule
     /// toe_right, start_yaw_deg, crease_wide and kind), how far to his side of the middle stump's line the
     /// ball leaves his hand, and how far out his hips are as they last cross his stumps. The ball leaves
     /// where the game lets it go (BowlerGrip.ReleaseCentre): his hand turned by the grip's wrist work.
-    /// That differs by grip, by up to 9 cm across, so this is the nearest of every grip his kind bowls
+    /// That differs by grip, by up to 13.7 cm across (a quick's off-cutter against his leg-cutter: Starc,
+/// Steyn, Boult; 2026-12-20), so this is the nearest of every grip his kind bowls
     /// (Grips), to a right- and a left-handed batter.
     public static void Sides(FullActionMarks.Result r, MocapDelivery.Delivery d, out float handOut, out float hipsOut)
     {
@@ -93,7 +94,9 @@ public static class CreaseRule
     }
 
     /// The grips a kind of bowler bowls with (BowlerGrips.For): his stock ball's and every variation's
-    /// (BowlerRepertoire), each once. A kind the game does not know gets every kind's.
+    /// (BowlerRepertoire), each once. A mystery spinner's "stock ball" (seam up) he never bowls in a
+    /// match (OpenNets, OverPlanner); kept, it can only make the least stricter. A kind the game does not
+    /// know gets every kind's.
     public static List<BowlerGrips.Grip> Grips(string kind)
     {
         var grips = new List<BowlerGrips.Grip>();
