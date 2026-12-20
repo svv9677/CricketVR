@@ -273,7 +273,7 @@ public class MocapDeliveryTests
             foreach (bool left in new[] { false, true })
                 Assert.GreaterOrEqual(MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(kind), kind, left, false, d => true)
                                           .FindAll(d => d.full).Count, 1, $"{kind} {(left ? "left" : "right")}-arm");
-        var leftArmers = new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja", "MocapShakib", "MocapAkram", "MocapShaheen", "MocapBoult" };
+        var leftArmers = new[] { "MocapStarc", "MocapKuldeep", "MocapJadeja", "MocapShakib", "MocapShaheen", "MocapBoult" };
         foreach (string left in leftArmers)
             Assert.IsTrue(System.Array.Exists(MocapDelivery.Captured, d => d.state == left), left + " not loaded");
         foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
@@ -356,7 +356,7 @@ public class MocapDeliveryTests
         // the user's rule is that a mystery spinner is always Muralitharan).
         ("MocapLee", "Fast", "right"), ("MocapAkhtar", "Fast", "right"), ("MocapCummins", "Fast", "right"),
         ("MocapAnderson", "Fast", "right"), ("MocapArcher", "Fast", "right"),
-        ("MocapAkram", "Fast", "left"), ("MocapShaheen", "Fast", "left"), ("MocapBoult", "Fast", "left"),
+        ("MocapShaheen", "Fast", "left"), ("MocapBoult", "Fast", "left"),
         ("MocapBhuvneshwar", "Medium", "right"),
         ("MocapNarine", "OffSpin", "right"), ("MocapAshwin", "OffSpin", "right"), ("MocapHarbhajan", "OffSpin", "right"),
         ("MocapShakib", "OffSpin", "left"),
@@ -367,7 +367,7 @@ public class MocapDeliveryTests
     private static readonly (eBowlerKind kind, string[] right, string[] left)[] Table =
     {
         (eBowlerKind.Fast, new[] { "MocapSteyn", "MocapLee", "MocapAkhtar", "MocapCummins", "MocapAnderson", "MocapArcher" },
-                           new[] { "MocapStarc", "MocapAkram", "MocapShaheen", "MocapBoult" }),
+                           new[] { "MocapStarc", "MocapShaheen", "MocapBoult" }),
         (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah", "MocapBhuvneshwar" }, new[] { "MocapMalinga", "MocapBumrah" }),
         (eBowlerKind.OffSpin, new[] { "MocapLyon", "MocapNarine", "MocapAshwin", "MocapHarbhajan" },
                               new[] { "MocapJadeja", "MocapShakib" }),

@@ -69,7 +69,7 @@ public class CreaseRuleTests
             Assert.AreEqual(want, side.crease_wide, 1e-3f, d.state + " crease_wide");
             checkedNew++;
         }
-        Assert.GreaterOrEqual(checkedNew, 15, "the fifteen clips of 2026-12-20");
+        Assert.GreaterOrEqual(checkedNew, 14, "the fourteen clips of 2026-12-20 (fifteen less Akram, removed in round 2)");
     }
 
     /// The rule: his own mark when it does both, else the smallest 0.05 m step out that does. The named
@@ -77,9 +77,9 @@ public class CreaseRuleTests
     [Test]
     public void ChooseKeepsHisMarkElseTheSmallestStep()
     {
-        Assert.AreEqual(0f, CreaseRule.Choose(0.062f, 0.531f), 1e-4f, "MocapAkhtar: his own mark does both");
+        Assert.AreEqual(0f, CreaseRule.Choose(0.142f, 0.556f), 1e-4f, "MocapAkhtar: his own mark does both");
         Assert.AreEqual(0.05f, CreaseRule.Choose(0.143f, 0.397f), 1e-4f, "MocapRashid: 0.05 m out for his hips");
-        Assert.AreEqual(0.45f, CreaseRule.Choose(0.135f, 0.020f), 1e-4f, "MocapAnderson: 0.45 m out for his hips");
+        Assert.AreEqual(0.40f, CreaseRule.Choose(0.122f, 0.071f), 1e-4f, "MocapAnderson: 0.40 m out for his hips");
         Assert.AreEqual(0.05f, CreaseRule.Choose(0.02f, 0.60f), 1e-4f, "his hand short of +0.05 by 0.03: one step out");
         Assert.AreEqual(0.10f, CreaseRule.Choose(-0.04f, 0.60f), 1e-4f, "his hand across the middle stump by 0.04: two steps out");
         Assert.IsNaN(CreaseRule.Choose(float.NaN, 0.60f), "a clip not measured gets no mark (and the search ends)");
@@ -113,9 +113,10 @@ public class CreaseRuleTests
             }
             spread += room ? 0 : 1;
         }
-        // 2026-12-20, with the nearest grip: Starc, Muralitharan and Kuldeep (approved), Lee, Akhtar,
-        // Archer, Akram and Boult have less room than the whole draw.
-        Assert.AreEqual(8, spread, "clips whose shift is spread over less than the draw");
+        // 2026-12-20 (round 2, re-measured), with the nearest grip: Starc, Muralitharan and Kuldeep
+        // (approved), Lee, Akhtar and Archer have less room than the whole draw. Akram is removed; Boult's
+        // re-made clip, on its new mark, releases 0.168 m out and has room.
+        Assert.AreEqual(6, spread, "clips whose shift is spread over less than the draw");
     }
 
     /// The grips each kind's release is measured with: his stock ball's and every variation's.
