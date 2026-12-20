@@ -62,7 +62,15 @@ public static class FullActionMarks
         /// went from the Action to the release (the ground, for the toe at the release).
         public Vector3 touchedToe;
         public float toeGroundY;
+        /// The ball's holder (AnimatedBowler's hand: BallHolder on the bowling hand) at the release, and
+        /// his hips every step from the Action to the release, from his mark like frontToe (CreaseRule).
+        public Vector3 ball;
+        public Vector3[] hipsPath;
     }
+
+    /// Where the ball sits on the right hand: the Offset under RightHand in Assets/Prefabs/Scene/Main.prefab
+    /// (local -0.02, 0.13, 0.044), mirrored onto the left hand as AnimatedBowlerArm.MoveHand does.
+    public static readonly Vector3 BallHolder = new Vector3(-0.02f, 0.13f, 0.044f);
 
     /// How far above its height at the release the front toe may be and still count as down (m).
     public const float LandedUp = 0.03f;
@@ -118,9 +126,16 @@ public static class FullActionMarks
         text = Set(text, "start_yaw_deg", y0);
         text = Set(text, "toe_forward", right.frontToe.z);
         text = Set(text, "toe_right", right.frontToe.x);
+        var placed = new MocapDelivery.Delivery
+        {
+            full = true, toeForward = right.frontToe.z, toeRight = right.frontToe.x, startYaw = y0, creaseWide = side.crease_wide,
+        };
+        CreaseRule.Sides(right, placed, out float handOut, out float hipsOut);
+        text = Set(text, "release_hand_out", handOut);
+        text = Set(text, "stumps_hips_out", hipsOut);
         File.WriteAllText(json, text);
         return $"{name}: mark faces {y0:F1} deg right (body {right.entryYaw:F1} off his mark as the blend in ends); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
-               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); hand {right.hand.x:F2} right; release {right.releaseAt:F2} s; " +
+               $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); ball {handOut:+0.00;-0.00} m his side of the middle stump at the release, hips {hipsOut:F2} m out at the stumps; release {right.releaseAt:F2} s; " +
                $"front foot down {right.landedBefore:F2} s before it, slides {Flat(right.frontToe - right.landedToe) * 100f:F1} cm (touched {Flat(right.frontToe - right.touchedToe) * 100f:F1} cm back)" +
                $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})";
     }
@@ -176,6 +191,9 @@ public static class FullActionMarks
         float release = side.release_frame / (float)Mathf.Max(1, side.frames - 1);
         Transform toe = anim.GetBoneTransform(leftArm ? HumanBodyBones.RightToes : HumanBodyBones.LeftToes);
         Transform hand = anim.GetBoneTransform(leftArm ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand);
+        Transform hipsBone = anim.GetBoneTransform(HumanBodyBones.Hips);
+        Vector3 holder = leftArm ? new Vector3(-BallHolder.x, BallHolder.y, BallHolder.z) : BallHolder;
+        var hips = new System.Collections.Generic.List<Vector3>();
         Vector3 root = Vector3.zero;
         Quaternion rot = Quaternion.identity;
         float settled = side.blend + 0.1f, limit = side.frames / Mathf.Max(1f, side.fps) / Mathf.Max(0.1f, side.state_speed) + 2f;
@@ -197,7 +215,10 @@ public static class FullActionMarks
                 r.entryYaw = Yaw(rot * Facing(anim));
             }
             if (!r.reached)
+            {
                 toes.Add(root + rot * (toe.position - root0.position));
+                hips.Add(root + rot * (hipsBone.position - root0.position));
+            }
             if (!r.reached && now.shortNameHash == hash && now.normalizedTime >= release)
             {
                 r.reached = true;
@@ -216,6 +237,8 @@ public static class FullActionMarks
                 foreach (Vector3 p in toes)
                     r.toeGroundY = Mathf.Min(r.toeGroundY, p.y);
                 r.hand = root + rot * (hand.position - root0.position);
+                r.ball = root + rot * (hand.TransformPoint(holder) - root0.position);
+                r.hipsPath = hips.ToArray();
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
             if (r.reached && !handing && (leaving || now.shortNameHash != hash))

@@ -26,5 +26,7 @@
   "clip_offset_why": "enters at frame 72, 0.4 s before his first step: the game's Idle stands him at his mark, so the clip's standing start before that is skipped and the 0.2 s blend from Idle ends while he is still standing",
   "crease_wide_why": "his bowling hand is 0.46 m to his right of his front toe at the release, 3 cm from the middle stump's line from 0.49 m out: 0.1 m wider keeps it on his side of the stumps (measured in Unity, 2026-12-18)",
   "exit_why": "2026-12-19, the user: \"lets have mocap starc also go to idle instead of follow through\": into Idle over 0.25 s from 0.06 s after the release. His footage ends 0.43 s after the release still at a run and turning off the pitch; measured (FullActionMarks.Measure), leaving at the clip's end (0.9541) his body sat 28.7 degrees off his facing and swung 28.1 in the blend, at 0.9266 14.0, at 0.935 11.3, at 0.945 22.0 (a 0.4 s blend swung more at each)",
-  "start_yaw_deg": 28.233
+  "start_yaw_deg": 28.233,
+  "release_hand_out": 0.105,
+  "stumps_hips_out": 0.500
 }

@@ -58,6 +58,12 @@ public static class MocapBowlerImport
         // How far to his right of the pitch line he faces where a full action starts (along his
         // run-up): his mark faces that way (MocapDelivery.FullMark). Measured by FullActionMarks.
         public float start_yaw_deg;
+        // How much further out than every bowler's front toe his mark is (MocapDelivery.FullMark), who
+        // bowls it, and from that mark where the ball leaves his hand and his hips pass the stumps
+        // (FullActionMarks writes the last two: CreaseRule).
+        public float crease_wide;
+        public string pace = "";
+        public float release_hand_out = float.NaN, stumps_hips_out = float.NaN;
     }
 
     public static Sidecar ReadSidecar(string fbxPath)
@@ -364,8 +370,45 @@ public static class MocapBowlerSetup
             Set(st.AddTransition(ExitState(sm, idle, side)), side.exit_time, side.exit_blend, side.exit_offset);
             changed = true;
         }
+        if (side.full_action)
+            changed |= FollowSidecar(sm, idle, entry, st, side);
         if (changed)
             EditorUtility.SetDirty(st);
+        return changed;
+    }
+
+    /// A full action's timings are its sidecar's (MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed
+    /// asserts it): its way in from Idle (clip_offset, blend) and its one way out (exit_to, exit_time,
+    /// exit_blend, exit_offset) follow the sidecar on a state that is already there, so a re-exported clip
+    /// whose clip_offset or exit_time moved is not left on the old ones (2026-12-20: MocapAkram's way in
+    /// stayed at 0.1965 after its sidecar said 0.192). Other clips' timings, some tuned in the controller by
+    /// hand, are left alone.
+    private static bool FollowSidecar(AnimatorStateMachine sm, AnimatorState idle, AnimatorState entry,
+                                      AnimatorState st, MocapBowlerImport.Sidecar side)
+    {
+        bool changed = false;
+        foreach (AnimatorStateTransition t in idle.transitions)
+            if (t.destinationState == entry &&
+                (!Mathf.Approximately(t.offset, side.clip_offset) || !Mathf.Approximately(t.duration, side.blend)))
+            {
+                t.offset = side.clip_offset;
+                t.duration = side.blend;
+                EditorUtility.SetDirty(t);
+                changed = true;
+            }
+        AnimatorState exit = ExitState(sm, idle, side);
+        if (st.transitions.Length == 1)
+        {
+            AnimatorStateTransition t = st.transitions[0];
+            if (t.destinationState != exit || !t.hasExitTime || !Mathf.Approximately(t.exitTime, side.exit_time) ||
+                !Mathf.Approximately(t.duration, side.exit_blend) || !Mathf.Approximately(t.offset, side.exit_offset))
+            {
+                t.destinationState = exit;
+                Set(t, side.exit_time, side.exit_blend, side.exit_offset);
+                EditorUtility.SetDirty(t);
+                changed = true;
+            }
+        }
         return changed;
     }
 

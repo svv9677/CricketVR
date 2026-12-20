@@ -18,12 +18,14 @@
   "full_action": true,
   "clip_arm": "right",
   "crease_wide": 0.25,
-  "crease_wide_why": "his run-up brought in (2026-12-19) passed the stumps with his centre of mass 0.15-0.35 m out: his front toe 0.25 m further out puts it 0.4 m out (0.3-0.5 with the crease jitter), as Starc and Muralitharan",
+  "crease_wide_why": "his run-up brought in (2026-12-19) passed the stumps with his centre of mass 0.15-0.35 m out: his front toe 0.25 m further out puts it 0.4 m out (0.3-0.5 with the crease jitter), as Starc and Muralitharan. Those are his centre of mass, estimated 2026-12-19; his hips bone as the game plays the clip passes the stumps 0.50 m out (stumps_hips_out, FullActionMarks, 2026-12-20)",
   "toe_forward": 11.698,
   "toe_right": -1.758,
   "toe_why": "measured in Unity as the game plays it (CricketVR > Bowling > Measure Full Action Marks)",
   "source": "captured from video (cricket-bowler-mocap-from-video 6c488a2, bowlers/steyn.yaml): idle, whole run-up, delivery and follow-through at 60 fps; made and edited parts are listed in the export's sidecar (edits)",
   "state_speed_why": "a full action plays in real time, not scaled by the ball's Time (2026-12-18)",
   "clip_offset_why": "enters the clip 0.4 s before his first step (frame 106): the game's Idle stands him at his mark, so the clip's made standing start up to then is skipped",
-  "start_yaw_deg": 14.039
+  "start_yaw_deg": 14.039,
+  "release_hand_out": 0.465,
+  "stumps_hips_out": 0.503
 }

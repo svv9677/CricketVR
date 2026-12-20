@@ -96,7 +96,22 @@ public static class MocapDelivery
         /// facing follows his body (the clip's turn is root motion: MocapBowlerImport), so he does not
         /// turn on the spot out of the clip.
         public float startYaw;
+        /// The sidecar's <c>release_hand_out</c>: how far to his own side of the middle stump's line the
+        /// ball leaves his hand, from his mark at <see cref="creaseWide"/> (FullActionMarks measures it as
+        /// the game plays the clip). NaN when not measured.
+        public float handOut;
     }
+
+    /// The least a full action's ball may leave his hand to his own side of the middle stump's line
+    /// (m): the approved clips' closest, MocapMuralitharan +0.06 m (measured 2026-12-20, CreaseRule).
+    public const float HandMin = 0.05f;
+
+    /// His mark's shift on the crease from ball to ball (`jitter`, m, + further out: creaseJitter)
+    /// for a full action: no nearer the stumps than keeps his hand <see cref="HandMin"/> to his side
+    /// (2026-12-20: with +/-0.10 m each ball, MocapAkhtar's hand at +0.06 went across the middle stump
+    /// on one ball in five). Unchanged for a clip with that much room, or none measured.
+    public static float FullJitter(Delivery d, float jitter) =>
+        float.IsNaN(d.handOut) ? jitter : Mathf.Max(jitter, HandMin - d.handOut);
 
     /// The bowling controller's bool that mirrors a left-armer's clip: the opposite of Mirror
     /// (AnimatedBowler.ApplyMirror sets both), so each clip plays with the arm the bowler bowls with.
@@ -142,6 +157,7 @@ public static class MocapDelivery
         public float toe_forward, toe_right;
         public string clip_arm = "";
         public float start_yaw_deg;
+        public float release_hand_out = float.NaN;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
         public float medium_trim_forward, medium_trim_wide, medium_left_back;
@@ -167,7 +183,7 @@ public static class MocapDelivery
                 armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide, followArm = s.follow_arm,
                 pace = s.pace ?? "", kind = s.kind ?? "", forArm = s.for_arm ?? "",
                 full = s.full_action, toeForward = s.toe_forward, toeRight = s.toe_right,
-                leftArmClip = s.clip_arm == "left", startYaw = s.start_yaw_deg,
+                leftArmClip = s.clip_arm == "left", startYaw = s.start_yaw_deg, handOut = s.release_hand_out,
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
