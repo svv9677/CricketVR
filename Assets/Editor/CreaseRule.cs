@@ -13,7 +13,7 @@ using UnityEngine;
 /// differs by at most 0.4 cm, 2026-12-20; the test allows 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved
 /// clips, measured 2026-12-20 at their own crease_wide (hand: the nearest grip; bare: the holder with no
 /// wrist turn, the first measure). The hand figures are the sidecars'; a separate per-grip run the same
-/// day read 1 mm different for three clips (Lyon +0.536, Narine +0.351, Archer +0.090):
+/// day read 1 mm different for two clips (Lyon +0.536, Narine +0.351):
 ///
 ///   clip           crease_wide  hand     bare     hips
 ///   Starc          0.10         +0.037   +0.103   0.500
@@ -40,11 +40,12 @@ using UnityEngine;
 /// Muralitharan's leg-break left 2.1 cm across the middle stump's line at his approved mark. The nearest
 /// grip, measured per clip and arm (2026-12-20): the leg-cutter for every quick and medium-pacer (their
 /// off-cutter the furthest), the top-spinner or arm ball for an off-spinner (within 0.7 cm of each
-/// other: Jadeja 0.6-0.7, Harbhajan 0.4-0.5, Shakib 0.3, Narine 0.2, Ashwin and Lyon 0), the flighted ball for a leg-spinner, the leg-break for the mystery spinner. Checked in Play mode (the Nets, 2026-12-20, each grip
+/// other: Jadeja 0.6-0.7, Harbhajan 0.4-0.5, Shakib 0.2-0.3, Narine 0.2, Ashwin and Lyon 0), the flighted ball for a leg-spinner, the leg-break for the mystery spinner. Checked in Play mode (the Nets, 2026-12-20, each grip
 /// forced on one ball, the ball's own shift taken off): Muralitharan's leg-break -0.031 (R) and -0.035
 /// (L) against -0.017 and -0.021 here, his off-break +0.096 against +0.111, Starc's leg-cutter +0.043
 /// (R) against +0.039, Kuldeep's flighted ball (R) +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
-/// +0.090: within 1.5 cm either way, inside HandMin's 5 cm.
+/// +0.090 (his clip before its spine_share re-make; +0.118 now): within 1.5 cm either way, inside
+/// HandMin's 5 cm.
 ///
 /// CORRECTED 2026-12-20: the rule first also held a quick's and a medium-pacer's hips to at most 0.50 m
 /// out (Starc, Steyn), which moved MocapAkhtar in to -0.04: his hand +0.06 m out on the hand bone (the

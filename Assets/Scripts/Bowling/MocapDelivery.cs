@@ -120,9 +120,11 @@ public static class MocapDelivery
     /// (handOut below HandMin), every ball's shift is out by at least what keeps it there. Spread, at
     /// handOut with the nearest grip (2026-12-20): Starc (+0.037) over +0.013 to +0.10 and Muralitharan
     /// (-0.021) over +0.071 to +0.10, both approved and always out from their approved marks now; Kuldeep
-    /// (+0.133) -0.083, Lee (+0.144) -0.094, Akhtar (+0.062) -0.012, Archer (+0.089) -0.039, Akram (+0.109)
+    /// (+0.133) -0.083, Lee (+0.144) -0.094, Akhtar (+0.062) -0.012, Archer (+0.118) -0.068, Akram (+0.109)
     /// -0.059 and Boult (+0.120) -0.070, each to +0.10; every other clip unchanged. A clip with none
-    /// measured: unchanged.
+    /// measured: unchanged. A clip whose ball leaves at HandMin - vary (-0.05) or nearer from his mark
+    /// would get the same shift (HandMin - handOut) on every ball; none does (the nearest is
+    /// Muralitharan's -0.021).
     public static float FullJitter(Delivery d, float jitter, float vary)
     {
         float lo = HandMin - d.handOut;
