@@ -107,7 +107,8 @@ public static class MocapDelivery
     /// The least a full action's ball may leave his hand to his own side of the middle stump's line
     /// (m), with the nearest grip his kind bowls (CreaseRule). Two approved clips leave nearer at the
     /// marks they were approved at, MocapMuralitharan -0.021 (across the line) and MocapStarc +0.037;
-    /// FullJitter keeps theirs out.
+    /// FullJitter keeps theirs out. Only for the clip's own kind: in open nets the player can give a
+    /// clip to any bowler (ChosenInTheNets), and another kind's grips are not measured.
     public const float HandMin = 0.05f;
 
     /// His mark's shift on the crease from ball to ball for a full action, from the shift drawn for

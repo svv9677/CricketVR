@@ -132,7 +132,7 @@ public static class FullActionMarks
             kind = side.kind,
         };
         // The ball's room on the crease is the arm with less of it (the clip mirrored for the other arm
-        // differs by up to 2 cm: CreaseRuleTests.SidecarSidesAreWhatItDoes).
+        // differs by at most 0.4 cm, 2026-12-20; CreaseRuleTests.SidecarSidesAreWhatItDoes allows 2 cm).
         CreaseRule.Sides(right, placed, out float handOut, out float hipsOut);
         CreaseRule.Sides(left, placed, out float handLeft, out float hipsLeft);
         if (float.IsNaN(handOut + handLeft + hipsOut + hipsLeft))

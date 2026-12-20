@@ -82,6 +82,8 @@ public class CreaseRuleTests
         Assert.AreEqual(0.45f, CreaseRule.Choose(0.135f, 0.020f), 1e-4f, "MocapAnderson: 0.45 m out for his hips");
         Assert.AreEqual(0.05f, CreaseRule.Choose(0.02f, 0.60f), 1e-4f, "his hand short of +0.05 by 0.03: one step out");
         Assert.AreEqual(0.10f, CreaseRule.Choose(-0.04f, 0.60f), 1e-4f, "his hand across the middle stump by 0.04: two steps out");
+        Assert.IsNaN(CreaseRule.Choose(float.NaN, 0.60f), "a clip not measured gets no mark (and the search ends)");
+        Assert.IsNaN(CreaseRule.Choose(0.10f, float.NaN), "nor without its hips");
     }
 
     /// Ball to ball his mark moves up to 0.10 m either way (AnimatedBowler.CreaseVary), but never so

@@ -9,8 +9,8 @@ using UnityEngine;
 ///                      with the nearest of the grips his kind bowls (Sides)
 ///   stumps_hips_out    how far out his hips are as they pass his stumps (BallDelivery.BowlerStumpsX)
 ///
-/// Both from his mark at its crease_wide, the lesser of the two arms' (the mirrored clip differs by up to
-/// 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved
+/// Both from his mark at its crease_wide, the lesser of the two arms' (the mirrored clip's nearest grip
+/// differs by at most 0.4 cm, 2026-12-20; the test allows 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved
 /// clips, measured 2026-12-20 at their own crease_wide (hand: the nearest grip; bare: the holder with no
 /// wrist turn, the first measure):
 ///
@@ -36,9 +36,10 @@ using UnityEngine;
 /// CORRECTED 2026-12-20 (review): release_hand_out was first measured on the ball's holder with the
 /// hand as the animation poses it. The game lets the ball go from the grip's centre with the wrist
 /// turned by the grip (BowlerGrip.ReleaseCentre), up to 10.6 cm nearer the stumps (MocapChahal);
-/// Muralitharan's leg-break left 2.1 cm across the middle stump's line at his approved mark. The
-/// leg-cutter, the leg-break and the leg-spinner's flighted ball turn the ball nearer; the off-cutter
-/// and the off-spinner's balls turn it away. Checked in Play mode (the Nets, 2026-12-20, each grip
+/// Muralitharan's leg-break left 2.1 cm across the middle stump's line at his approved mark. The nearest
+/// grip, measured per clip and arm (2026-12-20): the leg-cutter for every quick and medium-pacer (their
+/// off-cutter the furthest), the top-spinner or arm ball for an off-spinner (within 0.2 cm of each
+/// other), the flighted ball for a leg-spinner, the leg-break for the mystery spinner. Checked in Play mode (the Nets, 2026-12-20, each grip
 /// forced on one ball, the ball's own shift taken off): Muralitharan's leg-break -0.031 (R) and -0.035
 /// (L) against -0.017 and -0.021 here, his off-break +0.096 against +0.111, Starc's leg-cutter +0.043
 /// (R) against +0.039, Kuldeep's flighted ball (R) +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
@@ -66,8 +67,8 @@ public static class CreaseRule
     /// toe_right, start_yaw_deg, crease_wide and kind), how far to his side of the middle stump's line the
     /// ball leaves his hand, and how far out his hips are as they last cross his stumps. The ball leaves
     /// where the game lets it go (BowlerGrip.ReleaseCentre): his hand turned by the grip's wrist work.
-    /// That differs by grip, by up to 13.7 cm across (a quick's off-cutter against his leg-cutter: Starc,
-/// Steyn, Boult; 2026-12-20), so this is the nearest of every grip his kind bowls
+    /// That differs by grip, by up to 13.8 cm across (a quick's off-cutter against his leg-cutter: Cummins
+    /// 13.7-13.8, Starc, Steyn and Boult 13.7; 2026-12-20), so this is the nearest of every grip his kind bowls
     /// (Grips), to a right- and a left-handed batter.
     public static void Sides(FullActionMarks.Result r, MocapDelivery.Delivery d, out float handOut, out float hipsOut)
     {
@@ -125,6 +126,8 @@ public static class CreaseRule
     /// with his mark at 0 (crease_wide subtracted).
     public static float Choose(float handAt0, float hipsAt0)
     {
+        if (float.IsNaN(handAt0) || float.IsNaN(hipsAt0))
+            return float.NaN;       // not measured: no mark, rather than a search that never ends
         int k = 0;
         while (!Holds(handAt0, hipsAt0, k * Step))
             k++;
