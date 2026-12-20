@@ -74,19 +74,34 @@ public class CreaseRuleTests
     }
 
     /// Ball to ball his mark moves up to 0.10 m either way (AnimatedBowler.CreaseVary), but never so
-    /// near the stumps that the ball leaves his hand less than HandMin to his side; with room it moves
-    /// the whole way.
+    /// near the stumps that the ball leaves his hand less than HandMin to his side. A clip with room for
+    /// the whole draw gets it unchanged; one without gets it spread over the room it has, so every draw
+    /// still lands on its own spot ("No bowler lands on the same spot twice").
     [Test]
     public void TheShiftEachBallKeepsHisHandOnHisSide()
     {
+        float vary = AnimatedBowler.CreaseVary;
+        int spread = 0;
         foreach ((MocapDelivery.Delivery d, MocapBowlerImport.Sidecar _) in FullActions())
-            for (float j = -AnimatedBowler.CreaseVary; j <= AnimatedBowler.CreaseVary + 1e-4f; j += 0.01f)
+        {
+            bool room = d.handOut - vary >= MocapDelivery.HandMin;
+            float last = float.NegativeInfinity;
+            for (int i = 0; i <= 20; i++)
             {
-                float shift = MocapDelivery.FullJitter(d, j);
-                Assert.GreaterOrEqual(d.handOut + shift, MocapDelivery.HandMin - 1e-4f, $"{d.state} at a {j:F2} m shift");
-                if (d.handOut + j >= MocapDelivery.HandMin)
-                    Assert.AreEqual(j, shift, 1e-5f, $"{d.state} at a {j:F2} m shift: room for it, moved anyway");
+                float j = -vary + i * vary / 10f;
+                float shift = MocapDelivery.FullJitter(d, j, vary);
+                string at = $"{d.state} at a {j:F2} m draw";
+                Assert.GreaterOrEqual(d.handOut + shift, MocapDelivery.HandMin - 1e-4f, at + ": his hand too near the stumps");
+                Assert.LessOrEqual(shift, vary + 1e-5f, at + ": further out than any draw");
+                Assert.Greater(shift, last, at + ": two draws on one spot");
+                if (room)
+                    Assert.AreEqual(j, shift, 1e-5f, at + ": room for it, moved anyway");
+                last = shift;
             }
+            spread += room ? 0 : 1;
+        }
+        // 2026-12-20: Starc, Muralitharan, Akhtar, Archer and Akram have less room than the whole draw.
+        Assert.AreEqual(5, spread, "clips whose shift is spread over less than the draw");
     }
 
     /// Each full action has its own Action: two on one value would both be wired from Idle and one

@@ -130,7 +130,14 @@ public static class FullActionMarks
         {
             full = true, toeForward = right.frontToe.z, toeRight = right.frontToe.x, startYaw = y0, creaseWide = side.crease_wide,
         };
+        // The ball's room on the crease is the arm with less of it (the clip mirrored for the other arm
+        // differs by up to 2 cm: CreaseRuleTests.SidecarSidesAreWhatItDoes).
         CreaseRule.Sides(right, placed, out float handOut, out float hipsOut);
+        CreaseRule.Sides(left, placed, out float handLeft, out float hipsLeft);
+        if (float.IsNaN(handOut + handLeft + hipsOut + hipsLeft))
+            return $"{name}: his hips never pass his stumps before the release: nothing written";
+        handOut = Mathf.Min(handOut, handLeft);
+        hipsOut = Mathf.Min(hipsOut, hipsLeft);
         text = Set(text, "release_hand_out", handOut);
         text = Set(text, "stumps_hips_out", hipsOut);
         File.WriteAllText(json, text);

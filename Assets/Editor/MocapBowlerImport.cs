@@ -189,8 +189,10 @@ public static class MocapBowlerImport
 /// Only adds what is missing. A state or transition that is already there is left exactly as it is,
 /// so timings tuned in the Animator window stay (2026-11-15: they used to be put back from the
 /// sidecar on every script reload, entering Play included). The sidecar's timings are only the
-/// starting values for a new clip. Except, on every run, what is not a timing (Playback): a full
-/// action's own speed (its sidecar's state_speed, not the ball's Time) and the mirror its arm needs.
+/// starting values for a new clip. Except, on every run: what is not a timing (Playback), a full
+/// action's own speed (its sidecar's state_speed, not the ball's Time) and the mirror its arm needs;
+/// and a full action's way in from Idle and way out, which follow its sidecar (FollowSidecar,
+/// 2026-12-20: a full action's timings are the export's, never tuned by hand).
 /// Runs only from the menu (MocapBowlerImport.SetUpAll).
 /// </summary>
 public static class MocapBowlerSetup
@@ -378,8 +380,9 @@ public static class MocapBowlerSetup
     }
 
     /// A full action's timings are its sidecar's (MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed
-    /// asserts it): its way in from Idle (clip_offset, blend) and its one way out (exit_to, exit_time,
-    /// exit_blend, exit_offset) follow the sidecar on a state that is already there, so a re-exported clip
+    /// asserts clip_offset, exit_to and exit_time): its way in from Idle (clip_offset, blend) and its way
+    /// out (exit_to, exit_time, exit_blend, exit_offset; only when it has exactly one, else it warns)
+    /// follow the sidecar on a state that is already there, so a re-exported clip
     /// whose clip_offset or exit_time moved is not left on the old ones (2026-12-20: MocapAkram's way in
     /// stayed at 0.1965 after its sidecar said 0.192). Other clips' timings, some tuned in the controller by
     /// hand, are left alone.
@@ -409,6 +412,9 @@ public static class MocapBowlerSetup
                 changed = true;
             }
         }
+        else
+            Debug.LogWarning($"[MocapBowlerSetup] {st.name}: {st.transitions.Length} ways out; a full action has one, " +
+                             "so none is set from its sidecar");
         return changed;
     }
 

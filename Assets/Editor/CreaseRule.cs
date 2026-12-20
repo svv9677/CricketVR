@@ -7,29 +7,32 @@ using UnityEngine;
 ///   release_hand_out   how far to his own side of the middle stump's line the ball leaves his hand
 ///   stumps_hips_out    how far out his hips are as they pass his stumps (BallDelivery.BowlerStumpsX)
 ///
-/// Both from his mark at its crease_wide; moving the mark moves both by the same amount (FullMark only
-/// shifts it sideways). The approved clips, measured 2026-12-20 at their own crease_wide:
+/// Both from his mark at its crease_wide, the lesser of the two arms' (the mirrored clip differs by up to
+/// 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved clips, measured 2026-12-20 at their own crease_wide:
 ///
-///   clip           crease_wide  hand    hips
-///   Starc          0.10         +0.10   0.50
-///   Steyn          0.25         +0.46   0.50
-///   Bumrah         0.25         +0.25   0.43
-///   Malinga        0.60         +0.50   0.79
-///   Jadeja         0.25         +0.50   0.49
-///   Muralitharan   0.15         +0.06   0.50
-///   Lyon           0.00         +0.54   0.83
-///   Kuldeep        0.00         +0.23   0.83
+///   clip           crease_wide  hand     hips
+///   Starc          0.10         +0.103   0.500
+///   Steyn          0.25         +0.465   0.502
+///   Bumrah         0.25         +0.250   0.432
+///   Malinga        0.60         +0.497   0.793
+///   Jadeja         0.25         +0.496   0.489
+///   Muralitharan   0.15         +0.055   0.496
+///   Lyon           0.00         +0.536   0.830
+///   Kuldeep        0.00         +0.230   0.826
 ///
 /// The rule (2026-12-20), for every clip added since: his mark stays where every bowler's is (0) when
 /// the ball leaves his hand at least <see cref="MocapDelivery.HandMin"/> (+0.05) to his side and his hips
 /// pass the stumps at least <see cref="HipsMin"/> (0.43) out; else it moves out by the smallest 0.05 m
 /// step that does both (both are least distances, so moving in never helps). His mark's shift from ball
-/// to ball never takes his hand nearer than HandMin (MocapDelivery.FullJitter). The approved clips keep the marks they
-/// were approved at (under the rule Starc would be 0.05 and Steyn 0.20).
+/// to ball never takes his hand nearer than HandMin (MocapDelivery.FullJitter: for Starc and
+/// Muralitharan among the approved clips too). The approved clips keep the marks they were approved
+/// at; under the rule four would move: Starc 0.10 -> 0.05, Steyn 0.25 -> 0.20, Jadeja 0.25 -> 0.20 and
+/// Malinga 0.60 -> 0.25.
 ///
 /// CORRECTED 2026-12-20: the rule first also held a quick's and a medium-pacer's hips to at most 0.50 m
-/// out (Starc, Steyn), which moved MocapAkhtar in to -0.04 with his hand +0.06 m out: with his mark's
-/// +/-0.10 m shift from ball to ball that went across the middle stump on one ball in five. Malinga, a
+/// out (Starc, Steyn), which moved MocapAkhtar in to -0.04: his hand +0.06 m out on the hand bone (the
+/// first measure), +0.071 on the ball's holder (this one), so with his mark's +/-0.10 m shift from ball
+/// to ball the ball left across the middle stump on about one ball in seven. Malinga, a
 /// medium-pacer, is approved at 0.79, so the bound was never the approved clips' either. It is gone; the hand's room is
 /// kept in play instead.
 /// </summary>

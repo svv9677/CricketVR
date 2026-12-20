@@ -114,7 +114,7 @@ public partial class AnimatedBowler
             // His clip's own run-up from a mark that puts its front toe on the crease, a little
             // wider or closer each ball (creaseJitter) like everyone else, never so close that his
             // hand goes across the middle stump (MocapDelivery.FullJitter).
-            float jitter = (left ? -1f : 1f) * MocapDelivery.FullJitter(full, creaseJitter);
+            float jitter = (left ? -1f : 1f) * MocapDelivery.FullJitter(full, creaseJitter, CreaseVary);
             float overstep = NoBalls.Overstep ? NoBalls.OverstepBy : 0f;
             currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full, overstep).ShiftedCopy(new Vector3(0f, 0f, jitter));
             roundCaptured = true;

@@ -103,15 +103,29 @@ public static class MocapDelivery
     }
 
     /// The least a full action's ball may leave his hand to his own side of the middle stump's line
-    /// (m): the approved clips' closest, MocapMuralitharan +0.06 m (measured 2026-12-20, CreaseRule).
+    /// (m), just inside the approved clips' closest (MocapMuralitharan +0.055 m, measured 2026-12-20:
+    /// CreaseRule).
     public const float HandMin = 0.05f;
 
-    /// His mark's shift on the crease from ball to ball (`jitter`, m, + further out: creaseJitter)
-    /// for a full action: no nearer the stumps than keeps his hand <see cref="HandMin"/> to his side
-    /// (2026-12-20: with +/-0.10 m each ball, MocapAkhtar's hand at +0.06 went across the middle stump
-    /// on one ball in five). Unchanged for a clip with that much room, or none measured.
-    public static float FullJitter(Delivery d, float jitter) =>
-        float.IsNaN(d.handOut) ? jitter : Mathf.Max(jitter, HandMin - d.handOut);
+    /// His mark's shift on the crease from ball to ball for a full action, from the shift drawn for
+    /// it (`jitter`, m, + further out, uniform over +/-`vary`: AnimatedBowler's creaseJitter). A clip
+    /// with room for the whole draw gets it unchanged. A clip without it gets the draw spread over the
+    /// room it has (from nearer the stumps than keeps the ball <see cref="HandMin"/> to his side, out to
+    /// +`vary`), so the hand never goes nearer and no two balls share a spot. On 2026-12-20 the draw
+    /// took two clips' hands across the middle stump: MocapMuralitharan (+0.055, approved) on about one
+    /// ball in five, and MocapAkhtar (+0.071 at his first mark) on about one in seven. Spread (2026-12-20):
+    /// Starc (+0.103) over -0.053 to +0.10, Muralitharan -0.005 to +0.10, Akhtar (now +0.110) -0.060 to
+    /// +0.10, Archer (+0.118) -0.068 to +0.10, Akram (+0.149) -0.099 to +0.10; every other clip unchanged.
+    /// A clip with none measured: unchanged.
+    public static float FullJitter(Delivery d, float jitter, float vary)
+    {
+        float lo = HandMin - d.handOut;
+        if (float.IsNaN(lo) || lo <= -vary)
+            return jitter;
+        if (lo >= vary)
+            return lo;
+        return lo + (jitter + vary) * (vary - lo) / (2f * vary);
+    }
 
     /// The bowling controller's bool that mirrors a left-armer's clip: the opposite of Mirror
     /// (AnimatedBowler.ApplyMirror sets both), so each clip plays with the arm the bowler bowls with.
