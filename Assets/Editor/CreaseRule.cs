@@ -12,7 +12,8 @@ using UnityEngine;
 /// Both from his mark at its crease_wide, the lesser of the two arms' (the mirrored clip's nearest grip
 /// differs by at most 0.4 cm, 2026-12-20; the test allows 2 cm); moving the mark moves both by the same amount (FullMark only shifts it sideways). The approved
 /// clips, measured 2026-12-20 at their own crease_wide (hand: the nearest grip; bare: the holder with no
-/// wrist turn, the first measure):
+/// wrist turn, the first measure). The hand figures are the sidecars'; a separate per-grip run the same
+/// day read 1 mm different for three clips (Lyon +0.536, Narine +0.351, Archer +0.090):
 ///
 ///   clip           crease_wide  hand     bare     hips
 ///   Starc          0.10         +0.037   +0.103   0.500
@@ -38,8 +39,8 @@ using UnityEngine;
 /// turned by the grip (BowlerGrip.ReleaseCentre), up to 10.6 cm nearer the stumps (MocapChahal);
 /// Muralitharan's leg-break left 2.1 cm across the middle stump's line at his approved mark. The nearest
 /// grip, measured per clip and arm (2026-12-20): the leg-cutter for every quick and medium-pacer (their
-/// off-cutter the furthest), the top-spinner or arm ball for an off-spinner (within 0.2 cm of each
-/// other), the flighted ball for a leg-spinner, the leg-break for the mystery spinner. Checked in Play mode (the Nets, 2026-12-20, each grip
+/// off-cutter the furthest), the top-spinner or arm ball for an off-spinner (within 0.7 cm of each
+/// other: Jadeja 0.6-0.7, Harbhajan 0.4-0.5, Shakib 0.3, Narine 0.2, Ashwin and Lyon 0), the flighted ball for a leg-spinner, the leg-break for the mystery spinner. Checked in Play mode (the Nets, 2026-12-20, each grip
 /// forced on one ball, the ball's own shift taken off): Muralitharan's leg-break -0.031 (R) and -0.035
 /// (L) against -0.017 and -0.021 here, his off-break +0.096 against +0.111, Starc's leg-cutter +0.043
 /// (R) against +0.039, Kuldeep's flighted ball (R) +0.128 against +0.135, Archer's leg-cutter +0.102 (L) against
@@ -48,7 +49,8 @@ using UnityEngine;
 /// CORRECTED 2026-12-20: the rule first also held a quick's and a medium-pacer's hips to at most 0.50 m
 /// out (Starc, Steyn), which moved MocapAkhtar in to -0.04: his hand +0.06 m out on the hand bone (the
 /// first measure), +0.071 on the bare holder, so with his mark's +/-0.10 m shift from ball to ball the
-/// ball left across the middle stump on about one ball in seven. Malinga, a
+/// ball left across the middle stump on about one ball in seven by that measure; by the grip-turned
+/// one (below) his leg-cutter left from +0.022, across on about two leg-cutters in five. Malinga, a
 /// medium-pacer, is approved at 0.79, so the bound was never the approved clips' either. It is gone; the hand's room is
 /// kept in play instead.
 /// </summary>
@@ -68,7 +70,7 @@ public static class CreaseRule
     /// ball leaves his hand, and how far out his hips are as they last cross his stumps. The ball leaves
     /// where the game lets it go (BowlerGrip.ReleaseCentre): his hand turned by the grip's wrist work.
     /// That differs by grip, by up to 13.8 cm across (a quick's off-cutter against his leg-cutter: Cummins
-    /// 13.7-13.8, Starc, Steyn and Boult 13.7; 2026-12-20), so this is the nearest of every grip his kind bowls
+    /// 13.7-13.8, Steyn 13.7, Starc and Boult 13.6-13.7, by arm; 2026-12-20), so this is the nearest of every grip his kind bowls
     /// (Grips), to a right- and a left-handed batter.
     public static void Sides(FullActionMarks.Result r, MocapDelivery.Delivery d, out float handOut, out float hipsOut)
     {

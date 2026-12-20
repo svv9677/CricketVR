@@ -30,7 +30,7 @@ public class Bowler
     /// His bowling action, drawn when the side is picked and kept all match: one of the captured
     /// full-length actions for his Kind and the arm he bowls that ball with where there are any (each
     /// clip's sidecar kind and for_arm: 23 clips since 2026-12-20, e.g. a mystery spinner always
-    /// Muralitharan, a leg-spinner always Kuldeep), otherwise Steyn's or a clip for a quick, Bumrah's or
+    /// Muralitharan, a left-arm leg-spinner always Kuldeep, a right-arm one Kuldeep, Rashid or Chahal), otherwise Steyn's or a clip for a quick, Bumrah's or
     /// one for a medium-pacer, Lyon's for a spinner (MocapDelivery.TryChoose).
     public int ActionRoll;
 
