@@ -384,8 +384,8 @@ public static class MocapBowlerSetup
     /// asserts clip_offset, exit_to and exit_time): its way in from Idle (clip_offset, blend) and its way
     /// out (exit_to, exit_time, exit_blend, exit_offset; only when it has exactly one, else it warns)
     /// follow the sidecar on a state that is already there, so a re-exported clip
-    /// whose clip_offset or exit_time moved is not left on the old ones (2026-12-20: MocapAkram's way in
-    /// stayed at 0.1965 after its sidecar said 0.192). Other clips' timings, some tuned in the controller by
+    /// whose clip_offset or exit_time moved is not left on the old ones (2026-12-20: a re-exported
+    /// clip's way in stayed at 0.1965 after its sidecar said 0.192). Other clips' timings, some tuned in the controller by
     /// hand, are left alone.
     private static bool FollowSidecar(AnimatorStateMachine sm, AnimatorState idle, AnimatorState entry,
                                       AnimatorState st, MocapBowlerImport.Sidecar side)
