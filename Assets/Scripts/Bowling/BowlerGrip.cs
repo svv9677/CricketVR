@@ -161,7 +161,7 @@ public class BowlerGrip : MonoBehaviour
         Wrist(into * weight, offSign);
 
         Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side);
-        Vector3 centre = hand.position + fwd * grip.ball.x + palm * grip.ball.y + side * grip.ball.z;
+        Vector3 centre = Centre(grip, hand.position, fwd, palm, side);
 
         float flick = carrying ? 0f : Mathf.Clamp01(sinceRelease / 0.08f);
         PoseFingers(centre, fwd, palm, side, flick);
@@ -188,12 +188,49 @@ public class BowlerGrip : MonoBehaviour
 
     /// The hand's frame: fingers' direction, palm normal (the side the fingers curl to), and
     /// across the knuckles toward the index finger.
-    private void Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side)
+    private void Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side) =>
+        FrameOf(hand.position, bones[1, 0].position, bones[2, 0].position, bones[4, 0].position, leftHand,
+                out fwd, out palm, out side);
+
+    /// The hand's frame from its position and the index, middle and little fingers' first joints.
+    public static void FrameOf(Vector3 hand, Vector3 index1, Vector3 middle1, Vector3 little1, bool leftHand,
+                               out Vector3 fwd, out Vector3 palm, out Vector3 side)
     {
-        fwd = (bones[2, 0].position - hand.position).normalized;
-        side = Vector3.ProjectOnPlane(bones[1, 0].position - bones[4, 0].position, fwd).normalized;
+        fwd = (middle1 - hand).normalized;
+        side = Vector3.ProjectOnPlane(index1 - little1, fwd).normalized;
         // The left hand is the right's mirror image, and a mirror flips a cross product.
         palm = leftHand ? Vector3.Cross(side, fwd) : Vector3.Cross(fwd, side);
+    }
+
+    /// The ball's centre against a hand with this frame (where the holder is put while he carries it).
+    public static Vector3 Centre(BowlerGrips.Grip g, Vector3 hand, Vector3 fwd, Vector3 palm, Vector3 side) =>
+        hand + fwd * g.ball.x + palm * g.ball.y + side * g.ball.z;
+
+    /// The first joints of the index, middle and little fingers under a bowling hand, found as Bind
+    /// finds them; false when the rig has none.
+    public static bool Knuckles(Transform hand, bool left, out Transform index1, out Transform middle1, out Transform little1)
+    {
+        string side = left ? "LeftHand" : "RightHand";
+        string prefix = hand.name.Substring(0, hand.name.Length - side.Length) + side;
+        index1 = FindDeep(hand, prefix + "Index1");
+        middle1 = FindDeep(hand, prefix + "Middle1");
+        little1 = FindDeep(hand, prefix + "Pinky1");
+        return index1 != null && middle1 != null && little1 != null;
+    }
+
+    /// Where the ball leaves the hand with this grip: the hand as the animation poses it on the release
+    /// frame (its position and first knuckles), turned about itself by the grip's whole wrist work, and
+    /// the grip's centre on it. On that frame ReleaseBall has already let go of the ball, so LateUpdate
+    /// turns the wrist all the way (into 1, weight 1) and the holder, a child of the hand, rides with it;
+    /// AnimatedBowler takes the release point from the holder after that (AnimatedBowlerRelease).
+    /// `travel` is the ball's line (AnimatedBowler.BallLine), `offSign` -1 to a left-handed batter.
+    public static Vector3 ReleaseCentre(BowlerGrips.Grip g, Vector3 hand, Vector3 index1, Vector3 middle1, Vector3 little1,
+                                        bool leftHand, Vector3 travel, float offSign)
+    {
+        Quaternion q = WristTurn(g, travel, leftHand, offSign, 1f);
+        FrameOf(hand, hand + q * (index1 - hand), hand + q * (middle1 - hand), hand + q * (little1 - hand), leftHand,
+                out Vector3 fwd, out Vector3 palm, out Vector3 side);
+        return Centre(g, hand, fwd, palm, side);
     }
 
     private Quaternion SeamRotation(Vector3 fwd, Vector3 palm, Vector3 side, float into, float offSign)
@@ -230,18 +267,22 @@ public class BowlerGrip : MonoBehaviour
     private void Wrist(float w, float offSign)
     {
         if (w <= 0f) return;
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        hand.rotation = WristTurn(grip, Line(), leftHand, offSign, w) * hand.rotation;
+    }
+
+    /// The grip's wrist turn by `w`, in the world, about the hand.
+    public static Quaternion WristTurn(BowlerGrips.Grip grip, Vector3 travel, bool leftHand, float offSign, float w)
+    {
         Vector3 right = Vector3.Cross(Vector3.up, travel);
         // Swing: the seam angled toward the slips (outswing) or fine leg (inswing). A turn about
         // up by +a takes the seam's line from the batter toward the bowler's right (-off side).
         float seamTurn = -grip.seamAngle * offSign;
         // The hand's own turns mirror for a left hand; the seam's, toward the batter's off side, do not.
         float own = leftHand ? -1f : 1f;
-        Quaternion q = Quaternion.AngleAxis(seamTurn * w, Vector3.up) *
-                       Quaternion.AngleAxis(grip.palmTurn * own * w, Vector3.up) *
-                       Quaternion.AngleAxis(grip.roll * own * w, travel) *      // + is clockwise from behind: off-break
-                       Quaternion.AngleAxis(grip.snap * w, right);       // + takes the fingers forward over the ball
-        hand.rotation = q * hand.rotation;
+        return Quaternion.AngleAxis(seamTurn * w, Vector3.up) *
+               Quaternion.AngleAxis(grip.palmTurn * own * w, Vector3.up) *
+               Quaternion.AngleAxis(grip.roll * own * w, travel) *      // + is clockwise from behind: off-break
+               Quaternion.AngleAxis(grip.snap * w, right);       // + takes the fingers forward over the ball
     }
 
     private void PoseFingers(Vector3 centre, Vector3 fwd, Vector3 palm, Vector3 side, float flick)
@@ -369,15 +410,22 @@ public class BowlerGrip : MonoBehaviour
     /// The ball has left his hand (MatchSounds: his effort at the release).
     public static event System.Action<AnimatedBowler, BowlingParams> Released;
 
+    /// The line of the ball, flat: down the pitch for a full action (AnimatedBowler.BallLine).
+    private Vector3 Line() =>
+        bowler != null ? bowler.BallLine : Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+
     /// The ball has gone: give it the spin the fingers put on it.
     private void OnReleased(Main inst)
     {
         releasedAt = Time.time;
         Released?.Invoke(bowler, inst.currentBowlingConfig);
-        if (offset != null) offset.localPosition = offsetLocal;
+        // The holder stays at this grip's centre until the grip has blended out (LateUpdate puts it
+        // back then): on the release frame AnimatedBowler takes the release point from it, after
+        // this runs (AnimatedBowlerRelease). Putting it back here moved the release point off the
+        // grip's centre onto the bare holder (2026-12-19 review).
         if (ballVisual == null) return;
         Frame(out Vector3 fwd, out Vector3 palm, out Vector3 side);
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 travel = Line();
         BowlingParams p = inst.currentBowlingConfig;
         float off = (inst.BattingStyle == eBattingStyle.LeftHanded ? -1f : 1f) * (p != null ? BowlerArm.EffectSign(p.swingType, bowler.LeftArm) : 1f);
         float turn = p != null ? p.Effects(off).turnDegrees : 0f;
@@ -393,7 +441,7 @@ public class BowlerGrip : MonoBehaviour
         Vector3 held = (fwd * grip.seamAxis.x + palm * grip.seamAxis.y + side * grip.seamAxis.z).normalized;
         if (!grip.seamDownThePitch || into <= 0f)
             return held;
-        Vector3 travel = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+        Vector3 travel = Line();
         Vector3 across = Quaternion.AngleAxis(-grip.seamAngle * offSign, Vector3.up) * Vector3.Cross(Vector3.up, travel);
         if (Vector3.Dot(across, held) < 0f) across = -across;       // the nearer way round
         return Vector3.Slerp(held, across, into).normalized;

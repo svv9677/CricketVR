@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// The bowler's front foot: on a ball he oversteps (NoBalls.Overstep) his whole run-up starts
-/// NoBalls.OverstepBy further on, from the moment he sets off - so the foot that lands at the
+/// NoBalls.OverstepBy further on (a full-length action's mark is placed that much further on
+/// instead: MocapDelivery.FullMark), from the moment he sets off - so the foot that lands at the
 /// crease really is over the line, where the umpire (and the player) can see it. Runs after
 /// AnimatedBowler has put him on his mark; root motion carries the shift through the run-up.
 /// LastFrontFootX is where his front foot was at the release, for checks.

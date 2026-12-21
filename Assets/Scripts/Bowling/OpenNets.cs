@@ -10,8 +10,8 @@ using UnityEngine.SceneManagement;
 /// kept for the app session and read only in free nets (<see cref="Active"/>):
 ///
 ///   Action    the bowler's draw as in a match, his own action, or any clip in the Mocap folder by
-///             name, whoever is bowling it (MocapDelivery.TryChoose). Pace and medium bowlers only:
-///             a spinner keeps his own.
+///             name, whoever is bowling it (MocapDelivery.TryChoose). Spinners too since
+///             2026-12-18, when their own full actions came in.
 ///   Delivery  the bowler's own mix, or one ball from his repertoire every time (BowlingAttack.Next).
 ///   Wicket    over, round, or either at random each ball (AnimatedBowler.ChooseArm).
 /// </summary>
@@ -52,12 +52,14 @@ public static class OpenNets
     public static string ActionLabel(string a) =>
         string.IsNullOrEmpty(a) ? "As in a match" : a == OwnAction ? "His own" : ClipLabel(a);
 
-    /// A clip's name as a player reads it: MocapMalinga -> Malinga, HandAnderson -> Anderson.
+    /// A clip's name as a player reads it: MocapMalinga -> Malinga, HandAnderson -> Anderson (hand-made),
+    /// so it stays apart from the captured MocapAnderson in the picker.
     public static string ClipLabel(string state)
     {
-        foreach (string prefix in new[] { "Mocap", "Hand" })
-            if (state.StartsWith(prefix) && state.Length > prefix.Length)
-                return state.Substring(prefix.Length);
+        if (state.StartsWith("Mocap") && state.Length > "Mocap".Length)
+            return state.Substring("Mocap".Length);
+        if (state.StartsWith("Hand") && state.Length > "Hand".Length)
+            return state.Substring("Hand".Length) + " (hand-made)";
         return state;
     }
 

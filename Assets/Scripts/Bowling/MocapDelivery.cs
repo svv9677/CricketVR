@@ -2,10 +2,13 @@ using UnityEngine;
 
 /// <summary>
 /// Bowling actions made in Blender or captured from video (Tools/mocap, imported by
-/// MocapBowlerImport), bowled alongside the hand-made ones. Each quick and medium-pacer gets one
-/// action for the match, drawn at random when the side is picked (Bowler.ActionRoll): his own
-/// (Steyn for a quick, Bumrah for a medium-pacer) or any clip here that the bowling controller has
-/// (2026-11-17: "randomize the bowler for each type of bowling"). Spinners keep Lyon.
+/// MocapBowlerImport), bowled alongside the hand-made ones. Each bowler gets one action for the
+/// match, drawn at random when the side is picked (Bowler.ActionRoll): his own (Steyn for a quick,
+/// Bumrah for a medium-pacer, Lyon for a spinner) or any clip here that the bowling controller has
+/// (2026-11-17: "randomize the bowler for each type of bowling"). Where full-length actions serve
+/// him he draws only from those (2026-12-18: "we want the full action for all the bowlers, not the
+/// standard running animation"); his own action and the clips bowled off the game's run are kept for
+/// a ball no full action can bowl (round the wicket).
 /// Until 2026-11-17 a clip replaced every quick's and medium-pacer's action behind an editor
 /// switch ("Use Mocap Delivery For Pace"), while it was being tried out.
 ///
@@ -14,6 +17,15 @@ using UnityEngine;
 /// his own mark trims, a gentler run-up and a slower action (<see cref="Delivery.medium"/>).
 /// A clip whose arm speed fits only one kind says so in its sidecar's <c>pace</c> ("fast" or
 /// "medium"; empty: both), and only that kind draws it (2026-12-11, MocapMalinga: measured medium).
+/// A spinner's clip says "spin", and only spinners draw it (they draw nothing else).
+///
+/// A clip whose sidecar names a <c>kind</c> (eBowlerKind: "Fast", "Medium", "OffSpin", "LegSpin",
+/// "Mystery") serves only that kind of bowler, and with <c>for_arm</c> ("right", "left") only when he
+/// bowls with that arm this ball; <c>pace</c> no longer matters for it (2026-12-19: "Kuldeep ...
+/// should be for all leg spinners and wrist spinners. Mystery is always Muralitharan. Jadeja is left
+/// arm orthodox. Lyon is right arm off spin. Steyn and Starc are for right arm fast and left arm fast
+/// respectively. Malinga and Bumrah are medium fast both arms doesnt matter"). A clip without a
+/// <c>kind</c> (HandAnderson) is drawn by the <c>pace</c> rule above.
 ///
 /// A full-length action (sidecar <c>full_action</c>: run-up, delivery and follow-through in one clip,
 /// 2026-12-11: "eventually steyn anderson and bumrah animations will all be replaced with full length
@@ -57,15 +69,75 @@ public static class MocapDelivery
         /// a medium-pacer then bowls it with the quick's values (as before 2026-11-17).
         public Variant medium;
         /// Who bowls it (the sidecar's <c>pace</c>): "fast" only quicks, "medium" only medium-pacers,
-        /// empty both (<see cref="Serves"/>).
+        /// "spin" only spinners, empty quicks and medium-pacers (<see cref="Serves(Delivery, int)"/>).
+        /// Not read when <see cref="kind"/> is set.
         public string pace;
+        /// The kind of bowler it is for (the sidecar's <c>kind</c>: an eBowlerKind name), or empty for
+        /// the <see cref="pace"/> rule.
+        public string kind;
+        /// With a <see cref="kind"/>, the arm it is for this ball (the sidecar's <c>for_arm</c>:
+        /// "right", "left"), or empty for either.
+        public string forArm;
         /// A full-length action: its own run-up from the clip's first frame (Delivery doc above).
         public bool full;
         /// Where the clip takes his front toe by the release, from its first frame, in his facing
         /// (metres forward, and to his right): DeliveryClipProbe's frontToe, the sidecar's
-        /// <c>toe_forward</c> and <c>toe_right</c>. Places a full action's mark.
+        /// <c>toe_forward</c> and <c>toe_right</c>, as a right-armer bowls it. Places a full action's mark.
         public float toeForward, toeRight;
+        /// The clip was captured from a left-armer (the sidecar's <c>clip_arm</c> "left"): the
+        /// controller plays it mirrored for a right-armer and as it is for a left-armer
+        /// (MocapBowlerImport: its state mirrored by <see cref="ClipMirrorParam"/>), and its
+        /// toe_forward / toe_right are measured as a right-armer bowls it, like every other clip.
+        public bool leftArmClip;
+        /// The sidecar's <c>start_yaw_deg</c>: how far to a right-armer's right of straight down the
+        /// pitch his mark faces. CORRECTED 2026-12-19: this was "he faces as the clip starts (along his
+        /// run-up)". It is now set so that his facing at the release, from that mark with the clip's
+        /// turn as root motion, is the capture's own (FullActionMarks.MeasureOne). From his mark his
+        /// facing follows his body (the clip's turn is root motion: MocapBowlerImport), so he does not
+        /// turn on the spot out of the clip.
+        public float startYaw;
+        /// The sidecar's <c>release_hand_out</c>: how far to his own side of the middle stump's line the
+        /// ball leaves his hand, from his mark at <see cref="creaseWide"/>, with the nearest grip his kind
+        /// bowls (FullActionMarks measures it as the game plays the clip: CreaseRule.Sides). Load gives NaN
+        /// when the sidecar has none; a Delivery made in code has 0 unless it sets it, and FullJitter
+        /// treats that as measured.
+        public float handOut;
     }
+
+    /// The least a full action's ball may leave his hand to his own side of the middle stump's line
+    /// (m), with the nearest grip his kind bowls (CreaseRule). Two approved clips leave nearer at the
+    /// marks they were approved at, MocapMuralitharan -0.021 (across the line) and MocapStarc +0.037;
+    /// FullJitter keeps theirs out. Only for the clip's own kind: in open nets the player can give a
+    /// clip to any bowler (ChosenInTheNets), and another kind's grips are not measured.
+    public const float HandMin = 0.05f;
+
+    /// His mark's shift on the crease from ball to ball for a full action, from the shift drawn for
+    /// it (`jitter`, m, + further out, uniform over +/-`vary`: AnimatedBowler's creaseJitter). A clip
+    /// with room for the whole draw gets it unchanged. A clip without it gets the draw spread over the
+    /// room it has (from nearer the stumps than keeps the ball <see cref="HandMin"/> to his side, out to
+    /// +`vary`), so the hand never goes nearer (as FullActionMarks measures it; Play mode within 1.5 cm:
+    /// CreaseRule) and no two balls share a spot; with less room than that
+    /// (handOut below HandMin), every ball's shift is out by at least what keeps it there. Spread, at
+    /// handOut with the nearest grip (2026-12-20, round 2): Starc (+0.037) over +0.013 to +0.10 and
+    /// Muralitharan (-0.021) over +0.071 to +0.10, both approved and always out from their approved marks;
+    /// Kuldeep (+0.133) -0.083, Lee (+0.137) -0.087, Akhtar (+0.142) -0.092 and Archer (+0.118) -0.068,
+    /// each to +0.10; every other clip unchanged. A clip with none
+    /// measured: unchanged. A clip whose ball leaves at HandMin - vary (-0.05) or nearer from his mark
+    /// would get the same shift (HandMin - handOut) on every ball; none does (the nearest is
+    /// Muralitharan's -0.021).
+    public static float FullJitter(Delivery d, float jitter, float vary)
+    {
+        float lo = HandMin - d.handOut;
+        if (float.IsNaN(lo) || lo <= -vary)
+            return jitter;
+        if (lo >= vary)
+            return lo;
+        return lo + (jitter + vary) * (vary - lo) / (2f * vary);
+    }
+
+    /// The bowling controller's bool that mirrors a left-armer's clip: the opposite of Mirror
+    /// (AnimatedBowler.ApplyMirror sets both), so each clip plays with the arm the bowler bowls with.
+    public const string ClipMirrorParam = "MirrorLeftClip";
 
     /// A medium-pacer's mark trims, run-up and action for a clip a quick bowls too.
     public class Variant
@@ -102,8 +174,12 @@ public static class MocapDelivery
         public bool follow_arm;
         public int priority;
         public string pace = "";
+        public string kind = "", for_arm = "";
         public bool full_action;
         public float toe_forward, toe_right;
+        public string clip_arm = "";
+        public float start_yaw_deg;
+        public float release_hand_out = float.NaN;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
         public float medium_trim_forward, medium_trim_wide, medium_left_back;
@@ -127,7 +203,9 @@ public static class MocapDelivery
                 markForward = s.mark_forward + s.trim_forward, markWide = s.mark_wide + s.trim_wide,
                 leftBack = s.left_back, runPace = s.run_pace > 0f ? s.run_pace : 1f, actionSpeed = 1f,
                 armOutDegrees = s.arm_out_deg, creaseWide = s.crease_wide, followArm = s.follow_arm,
-                pace = s.pace ?? "", full = s.full_action, toeForward = s.toe_forward, toeRight = s.toe_right,
+                pace = s.pace ?? "", kind = s.kind ?? "", forArm = s.for_arm ?? "",
+                full = s.full_action, toeForward = s.toe_forward, toeRight = s.toe_right,
+                leftArmClip = s.clip_arm == "left", startYaw = s.start_yaw_deg, handOut = s.release_hand_out,
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
@@ -146,38 +224,72 @@ public static class MocapDelivery
     /// The first captured delivery's Action (kept for MocapBowlerImport's default).
     public const int Action = 5;
 
-    /// For trying an action out (the editor, a probe): true, every quick and medium-pacer bowls a
-    /// clip from here; false, every one bowls his own; null (the game), each his own draw. Not saved.
+    /// For trying an action out (the editor, a probe): true, every quick, medium-pacer and spinner
+    /// bowls a clip from here; false, every one bowls his own; null (the game), each his own draw.
+    /// Not saved.
     public static bool? Force;
 
-    /// The pace bowler's own Action (Steyn) and the medium-pacer's (Bumrah): a captured delivery
-    /// stands in for either. Spinners (Lyon, 3) keep their own.
-    public const int PaceAction = 2, MediumAction = 4;
+    /// The pace bowler's own Action (Steyn), the spinner's (Lyon) and the medium-pacer's (Bumrah):
+    /// a captured delivery stands in for any of them.
+    public const int PaceAction = 2, SpinAction = 3, MediumAction = 4;
 
-    /// The clip this bowler bowls, if not his own action: a pace (2) or medium (4) bowler whose
-    /// draw (Bowler.ActionRoll) fell on one of the clips the controller has. A medium-pacer's comes
-    /// with the clip's medium values in place of the quick's (its mark, run-up and action speed),
-    /// when it has them. No bowler (none on yet): his own action.
+    /// The clip this bowler bowls, if not his own action: a pace (2), spin (3) or medium (4) bowler
+    /// whose draw (Bowler.ActionRoll) fell on one of the clips the controller has that serve his kind
+    /// (Bowler.Kind; forced with no bowler, the kind his own action is: <see cref="KindFor"/>) and the
+    /// arm he bowls with this ball (AnimatedBowler.LeftArm, set by SetArm before anything here asks,
+    /// so his mark, run-up and Action all come from one clip). Where a full-length action can bowl this
+    /// ball he draws only among those (<see cref="Usable"/>). A medium-pacer's comes with the clip's
+    /// medium values in place of the quick's (its mark, run-up and action speed), when it has them.
+    /// No bowler (none on yet): his own action.
     public static bool TryChoose(Animator animator, int own, Bowler bowler, out Delivery chosen)
     {
         chosen = default;
-        if (Force == false || (own != PaceAction && own != MediumAction) || animator == null ||
+        if (Force == false || (own != PaceAction && own != MediumAction && own != SpinAction) || animator == null ||
             animator.runtimeAnimatorController == null)
             return false;
         if (OpenNets.Active && !string.IsNullOrEmpty(OpenNets.Action))
             return ChosenInTheNets(animator, own, OpenNets.Action, out chosen);
         if (bowler == null && Force != true)
             return false;
-        var usable = new System.Collections.Generic.List<Delivery>();
-        foreach (Delivery d in Captured)
-            if (Serves(d, own) && !(d.full && RoundTheWicket(animator)) && animator.HasState(0, Animator.StringToHash(d.state)))
-                usable.Add(d);
-        int pick = Pick(Force == true ? 0 : 1, usable.Count, bowler != null ? bowler.ActionRoll : 0);
+        bool round = RoundTheWicket(animator);
+        eBowlerKind kind = bowler != null ? bowler.Kind : KindFor(own);
+        var usable = Usable(Captured, own, kind, LeftArm(animator), round,
+                            d => animator.HasState(0, Animator.StringToHash(d.state)));
+        int pick = Pick(OwnChoices(Force == true, usable), usable.Count, bowler != null ? bowler.ActionRoll : 0);
         if (pick < 0)
             return false;
         chosen = own == MediumAction ? AsMedium(usable[pick]) : usable[pick];
         return true;
     }
+
+    /// How many of the draw's choices are his own action: none when forced onto a clip, or when the
+    /// clips he may draw are full-length actions (they replace his own run and action); else one.
+    public static int OwnChoices(bool forced, System.Collections.Generic.List<Delivery> usable) =>
+        forced || (usable.Count > 0 && usable[0].full) ? 0 : 1;
+
+    /// The clips a `kind` of bowler whose own action is `own` may draw this ball, bowling `leftArm`,
+    /// in the order given: the full-length actions that serve him (<see cref="Serves(Delivery, int,
+    /// eBowlerKind, bool)"/>) when there are any (none round the wicket), otherwise the clips bowled
+    /// off the game's run. `inController`: the bowling controller has its state.
+    public static System.Collections.Generic.List<Delivery> Usable(Delivery[] clips, int own, eBowlerKind kind, bool leftArm,
+                                                                  bool roundTheWicket, System.Func<Delivery, bool> inController)
+    {
+        var full = new System.Collections.Generic.List<Delivery>();
+        var run = new System.Collections.Generic.List<Delivery>();
+        foreach (Delivery d in clips)
+            if (Serves(d, own, kind, leftArm) && inController(d))
+                (d.full ? full : run).Add(d);
+        return full.Count > 0 && !roundTheWicket ? full : run;
+    }
+
+    /// The kind of bowler whose own action is `own`, for a draw with no Bowler (Force true): a quick
+    /// for Steyn's, a medium-pacer for Bumrah's, an off-spinner for Lyon's.
+    public static eBowlerKind KindFor(int own) =>
+        own == PaceAction ? eBowlerKind.Fast : own == MediumAction ? eBowlerKind.Medium : eBowlerKind.OffSpin;
+
+    /// The arm he bowls this ball with (AnimatedBowler.LeftArm, set by SetArm); right with none.
+    private static bool LeftArm(Animator animator) =>
+        animator.TryGetComponent(out AnimatedBowler b) && b.LeftArm;
 
     /// The action the player picked in open nets (OpenNets.Action): his own (false), or the clip by
     /// name whoever bowls it, unless it is a full-length action and this ball is round the wicket.
@@ -186,8 +298,10 @@ public static class MocapDelivery
         chosen = default;
         if (action == OpenNets.OwnAction)
             return false;
+        // A spinner's mark and Time suit only a full action (its own run-up) among the clips.
         foreach (Delivery d in Captured)
-            if (d.state == action && !(d.full && RoundTheWicket(animator)) && animator.HasState(0, Animator.StringToHash(d.state)))
+            if (d.state == action && !(d.full && RoundTheWicket(animator)) && (d.full || own != SpinAction) &&
+                animator.HasState(0, Animator.StringToHash(d.state)))
             {
                 chosen = own == MediumAction ? AsMedium(d) : d;
                 return true;
@@ -205,26 +319,43 @@ public static class MocapDelivery
 
     /// A full-length action's mark: his own mark's facing, placed so the clip's front toe lands on
     /// (ToeAtReleaseX, ToeAtReleaseZ), that much further out by the clip's creaseWide, mirrored for a
-    /// left-armer (whose clip is mirrored).
-    public static AFInfo FullMark(AFInfo mark, bool leftArm, Delivery d)
+    /// left-armer (whose clip is mirrored: toe_forward / toe_right are a right-armer's, whichever arm
+    /// the clip was captured from), facing along his run-up (startYaw, the other way for a left-armer:
+    /// toe_forward / toe_right are measured in that facing). `overstep` (m): that much further down the pitch, for a ball he
+    /// oversteps (NoBalls.OverstepBy) - placed on his mark while he stands, as FrontFoot cannot (it
+    /// moves him when he jogs, and a full action never does).
+    public static AFInfo FullMark(AFInfo mark, bool leftArm, Delivery d, float overstep = 0f)
     {
         if (mark == null)
             return null;
-        Quaternion facing = Quaternion.Euler(mark.startRot);
+        Quaternion facing = Quaternion.Euler(mark.startRot) * Quaternion.Euler(0f, leftArm ? -d.startYaw : d.startYaw, 0f);
         float z = ToeAtReleaseZ + d.creaseWide;
-        Vector3 toe = new Vector3(ToeAtReleaseX, mark.startPos.y, leftArm ? -z : z);
+        Vector3 toe = new Vector3(ToeAtReleaseX + overstep, mark.startPos.y, leftArm ? -z : z);
         Vector3 start = toe - facing * new Vector3(leftArm ? -d.toeRight : d.toeRight, 0f, d.toeForward);
-        return mark.ShiftedCopy(start - mark.startPos);
+        AFInfo m = mark.ShiftedCopy(start - mark.startPos);
+        m.startRot = facing.eulerAngles;
+        return m;
     }
 
     /// The full-length action this bowler bowls this ball, if his draw fell on one.
     public static bool TryChooseFull(Animator animator, int own, Bowler bowler, out Delivery chosen) =>
         TryChoose(animator, own, bowler, out chosen) && chosen.full;
 
-    /// Whether a bowler whose own action is `own` (Steyn's for a quick, Bumrah's for a medium-pacer)
-    /// may draw this clip: its <c>pace</c> is empty, or names his kind.
+    /// Whether a `kind` of bowler whose own action is `own` may draw this clip bowling `leftArm` this
+    /// ball: a clip with a <see cref="Delivery.kind"/> only if it names his kind, and its
+    /// <see cref="Delivery.forArm"/> is empty or names his arm (2026-12-19, the class summary); a clip
+    /// without one by its <c>pace</c> (<see cref="Serves(Delivery, int)"/>).
+    public static bool Serves(Delivery d, int own, eBowlerKind kind, bool leftArm) =>
+        string.IsNullOrEmpty(d.kind)
+            ? Serves(d, own)
+            : d.kind == kind.ToString() && (string.IsNullOrEmpty(d.forArm) || d.forArm == (leftArm ? "left" : "right"));
+
+    /// Whether a bowler whose own action is `own` (Steyn's for a quick, Bumrah's for a medium-pacer,
+    /// Lyon's for a spinner) may draw a clip that names no <c>kind</c>: a spinner only a "spin" clip;
+    /// a quick or medium-pacer one whose <c>pace</c> is empty or names his kind.
     public static bool Serves(Delivery d, int own) =>
-        string.IsNullOrEmpty(d.pace) || (d.pace == "fast" && own == PaceAction) || (d.pace == "medium" && own == MediumAction);
+        own == SpinAction ? d.pace == "spin"
+        : string.IsNullOrEmpty(d.pace) || (d.pace == "fast" && own == PaceAction) || (d.pace == "medium" && own == MediumAction);
 
     /// Which of `clips` clips a draw of `roll` falls on, with `own` (0 or 1) more choices for the
     /// bowler's own action ahead of them: -1 for his own. Every choice is equally likely.

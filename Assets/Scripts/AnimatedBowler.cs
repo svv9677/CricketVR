@@ -52,9 +52,11 @@ public partial class AnimatedBowler : MonoBehaviour
     public bool CarryingBall => ballInHand;
 
     /// <summary>
-    /// Where the hand was at the exact frame the release animation event fired. This is the single
+    /// Where the hand was on the frame the release animation event fired. This is the single
     /// source of truth for where a delivery starts; reading the ball's own transform instead meant
-    /// reading whatever the ball had drifted to.
+    /// reading whatever the ball had drifted to. CORRECTED 2026-12-19: this said "at the exact
+    /// frame". Read in the event itself it was last frame's hand, 0.13-0.26 m behind the drawn one.
+    /// It is now taken from the posed holder (AnimatedBowlerRelease).
     /// </summary>
     public Vector3 ReleasePosition { get; private set; }
 
@@ -150,6 +152,7 @@ public partial class AnimatedBowler : MonoBehaviour
 
         WidenArm();      // before the ball is put on the hand (AnimatedBowlerWide)
         FollowArm(Time.deltaTime * animator.speed);
+        TakeRelease(inst);   // the release frame: the posed hand is the release point (AnimatedBowlerRelease)
 
         // First, before anything below can fail: keep the ball on the hand. The old pin sat at the
         // bottom of LateUpdate, so any exception above it silently left the ball behind.
@@ -169,11 +172,18 @@ public partial class AnimatedBowler : MonoBehaviour
             // -24.5 before the jog began; run-ups 12.2 s against 4.6 s from the mark). It had a reset
             // in the SelectDelivery state, but Main moves on from that state within its own Update,
             // so this LateUpdate never saw it.
-            if (!hasRun_StartBowling && animator.GetInteger("Action") != 0)
+            // Also when he is not standing yet: the walk back's last step (Action already 0, its
+            // Walk cycle still playing) would carry him ~1.2 m off the new mark before Idle came.
+            if (!hasRun_StartBowling && (animator.GetInteger("Action") != 0 ||
+                                         !animator.GetCurrentAnimatorStateInfo(0).IsName("Idle") ||
+                                         animator.IsInTransition(0)))
                 ReturnToMark();
             if (!hasRun_StartBowling && animator.GetInteger("Action") == 0)
             {
                 ChooseArm();
+                // On his mark now: the walk back's last glide onto the old one (CheckDistanceToStart)
+                // must not go on setting his position under the new run-up.
+                glide = false;
                 transform.position = currentBowlerInfo.startPos;
                 transform.rotation = Quaternion.Euler(currentBowlerInfo.startRot);
                 startBowling = StartCoroutine(StartBowling());
@@ -334,12 +344,16 @@ public partial class AnimatedBowler : MonoBehaviour
 
     /// <summary>
     /// Animation event fired at the top of the bowling action, the frame the ball leaves the hand.
-    /// Capture the hand pose here: this is the only moment at which it is the release point, and
-    /// sampling it anywhere else picks up however far the arm has swung through since.
+    /// CORRECTED 2026-12-19: this said "capture the hand pose here: this is the only moment at which
+    /// it is the release point". The hand read here is last frame's (the event runs before this
+    /// frame's pose is on the bones). This read stays as a fallback; the release point is retaken
+    /// from the posed holder (AnimatedBowlerRelease).
     /// </summary>
     public void ReleaseBall()
     {
         ballInHand = false;
+        releasing = true;    // retaken from the posed holder (AnimatedBowlerRelease)
+        releasingFrame = Time.frameCount;
         WidenArm();
         if (hand != null)
         {
@@ -414,7 +428,10 @@ public partial class AnimatedBowler : MonoBehaviour
     {
         Main inst = Main.Instance;
 
-        if (inst.gameState != eGameState.InGame_SelectDelivery ||
+        // Not once the next ball has begun (it was `||`, always true): the Walk clip's step event kept
+        // gliding him for 0.6 s under a full action's start, 7 cm off its toe mark (2026-12-19).
+        // SelectDeliveryLoop puts him on his mark itself (ReturnToMark, whenever he is not standing).
+        if (inst.gameState != eGameState.InGame_SelectDelivery &&
             inst.gameState != eGameState.InGame_SelectDeliveryLoop)
         {
             float distance = Vector3.Distance(transform.position, currentBowlerInfo.startPos);
