@@ -126,6 +126,7 @@ namespace CricketVR.LocalMatch
         public string outcomeText = "";
         public int runs;
         public bool isWicket;
+        public string howOut = "";      // "Rohit lbw b Khan  12 (9)" (empty: not out)
         public bool isWide;
         public bool isNoBall;
         public bool isFreeHitNext;

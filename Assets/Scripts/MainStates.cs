@@ -200,6 +200,8 @@ public partial class Main
         }
         currentFielderName = "";
         Extras.Clear();
+        BodyContact.Clear();
+        Dismissals.Clear();
 
         // Reset stumps - both ends
         foreach (Stumps stumps in FindObjectsByType<Stumps>(FindObjectsSortMode.None))
@@ -362,7 +364,8 @@ public partial class Main
         float giveUp = Time.time + MaxReturnWait;
         // A missed ball still loose (not yet in the keeper's gloves): wait for him to have it, or
         // for it to get past him and be played on for byes.
-        while (!theBallRigidBody.isKinematic && Time.time < giveUp && Extras.InPlay == extrasBefore)
+        while (!theBallRigidBody.isKinematic && Time.time < giveUp && Extras.InPlay == extrasBefore &&
+               Dismissals.Pending == eHowOut.None)
             yield return null;
         // It got past the keeper meanwhile (a wide he missed) and is being played on for byes
         // (Extras): that play ends the ball, not this wait. Resetting here cut a wide's byes off

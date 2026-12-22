@@ -256,6 +256,13 @@ public class BallLedger : MonoBehaviour
         bool coming = st == eGameState.InGame_DeliverBallLoop || st == eGameState.InGame_BallMissed ||
                       st == eGameState.InGame_BallMissedLoop;
         float x = BallDelivery.BatsmanStumpsX;
+        // Stopped by his legs: where it was going (BodyContact), not where it went.
+        if (!crossed && !touched && BodyContact.Struck)
+        {
+            rec.lineAtStumps = BallLedgerMath.LineInBatterFrame(BodyContact.LineAtStumps, leftHanded);
+            rec.heightAtStumps = Mathf.Min(BodyContact.HeightAtStumps, 9f);
+            crossed = true;
+        }
         if (coming && !touched && !crossed && prevBall.x < x && ball.x >= x)
         {
             float f = (x - prevBall.x) / Mathf.Max(1e-5f, ball.x - prevBall.x);
@@ -353,7 +360,8 @@ public class BallLedger : MonoBehaviour
         bool wicket = hud != null && hud.Wickets > wicketsBefore;
         r.runs = wicket ? 0 : runs;
         r.end = BallLedgerMath.End(wicket, r.wide, r.noBall, r.runs, terminal == eGameState.InGame_BallPastBoundary);
-        r.howOut = wicket ? BallLedgerMath.HowOut(terminal, fielderAtEnd) : eHowOut.None;
+        r.howOut = !wicket ? eHowOut.None
+                 : Dismissals.Pending != eHowOut.None ? Dismissals.Pending : BallLedgerMath.HowOut(terminal, fielderAtEnd);
         if (wicket && r.howOut == eHowOut.None)
             r.howOut = eHowOut.Caught;
     }

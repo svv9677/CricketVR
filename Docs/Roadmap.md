@@ -1,0 +1,185 @@
+# CricketVR: Full Backlog for Family Play
+
+**Drafted 2026-12-21.** Rao picked steps 1 and 2 of the suggested order the same day; their state is in the
+Priority column. Everything else is waiting for a priority.
+
+**Goal:** two family members play each other in Local Match (one bats in the headset, one bowls from the
+laptop), with most of the real rules of cricket working.
+
+**Size** is how much of the game a change touches. It is an estimate from reading the code.
+
+- **S**: one or two files, little to tune
+- **M**: one system, plus tests and a headset check
+- **L**: several systems, several rounds of headset tuning
+
+**Needs** lists the items that must come first. Mark a priority (1, 2, 3 or "no") in the last column.
+
+---
+
+## How it works today
+
+- **The ball is dead as soon as a fielder picks it up.** Runs come from a stopwatch: under 2 seconds is 0,
+  under 4.5 is 1, under 7.5 is 2, under 11 is 3, otherwise 4 (`HUD.cs`). The throw afterwards is only
+  for show (`ThrowBack.cs`). Run outs, overthrows and real running all need this changed first (B1).
+- **A wicket is one code, -1, with no reason attached** (`HUD.AddRuns`). Its description is worked out
+  afterwards. New ways of getting out need a proper reason, batter and fielder (B2).
+- **The ball now hits the batter's legs** (added with LBW). The headset does not track legs, so their position
+  is estimated from the head.
+- **Useful parts already exist:** the game predicts whether a ball would have hit the stumps (used by
+  career coaching), an animated batting partner exists (career only), and replays have a ball trail.
+- **The laptop is told only "wicket: yes or no" and a short label** for each ball. It is not sent the
+  partner or the umpire. Each new rule needs a matching laptop change (C1).
+
+---
+
+## A. Get it playable between two people
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| A1 | Fix the two failing tests | S | | Done |
+| A2 | Build the current game for the Quest; check it starts and check frame rate | S | | Done: runs on a Quest 3S at 90 fps in career |
+| A3 | Install Unity's WebGL module and build the laptop side | S | | Done: built into server/public |
+| A4 | Play a full match between headset and laptop over the live relay; list what breaks | S | A2, A3 | Done with the Editor as the headset (two innings and a Super Over); needs a real headset and laptop |
+| A5 | Fix what A4 finds | ? | A4 | Done: live view fell 20 s behind, unseen fielders in T-pose, needless reconnects |
+| A6 | Give the laptop side a web address the family can simply open | S to M | A3 | Exists already: the Cloudflare address |
+| A7 | Check that both devices run the same version, with a clear message if not | S | | |
+| A8 | Option to run the relay on the home network, with no internet | M | A4 | |
+
+## B. Foundations for the rules
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| B1 | **Keep the ball live after it is fielded**, until it is settled with the keeper or bowler | L | | |
+| B2 | **Proper dismissal records**: how, who was out, who bowled, who fielded | M | | Done: LBW and stumped; run out still to add |
+| B3 | **Ball hits the batter's body and pads** | M | | Done: legs only, not the upper body |
+| B4 | Crease judging at both ends, from the batter's position and the grounded bat | M | | Done at the batting end |
+| B5 | A batting partner in Local Match and Quick Play, reusing the career one | M | | |
+
+## C. Ways to be out
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| C1 | Send the dismissal, runs run, partner and umpire to the laptop | M | B2 | Done for dismissals: the laptop shows how the batter was out |
+| C2 | **LBW**: pitching, impact in line, hitting the stumps, shot offered, bat first | M | B2, B3 | Done, needs headset tuning |
+| C3 | Fielders and keeper appeal; the umpire pauses, then decides | M | C2 | |
+| C4 | **Stumping**: the keeper gathers and breaks the stumps while the batter is out of the crease | M | B2, B4 | Done, needs headset tuning |
+| C5 | **Run out** at either end, including which batter is out | L | B1, B2, B4, D1 | |
+| C6 | Hit wicket: the batter's bat or body breaks the stumps | S to M | B2 | |
+| C7 | Correct rules on free hits and no-balls: only a run out counts | S | C5 | Done for LBW and stumping |
+| C8 | Stumping off a wide | S | C4 | |
+| C9 | Run out at the bowler's end when the partner backs up too far, or a shot deflects off the bowler | M | C5 | |
+| C10 | Obstructing the field, hitting the ball twice, timed out | M | B1, B2 | |
+
+## D. Running between the wickets
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| D1 | **Runs come from batters crossing**, not from a stopwatch | L | B1, B5 | |
+| D2 | **How the player runs** (see the decision below) | M to L | D1 | |
+| D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | |
+| D4 | Turning for a second or third run; sending the partner back | M | D2 | |
+| D5 | Sliding or reaching the bat in to beat the throw | S | B4, D2 | |
+| D6 | Motion comfort: viewpoint choice, vignette, short blink | M | D2 | |
+| D7 | Keep automatic running as an option for new or younger players | S | D1 | |
+| D8 | Short runs, and batters who crossed before a catch | S | D1 | |
+
+## E. Fielders playing for run outs
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| E1 | **Choose the right end**, from where both batters are and how long the throw takes | M | B1, D1 | |
+| E2 | **Real throws at the stumps**: direct hits and misses, by distance and pressure | L | B1 | |
+| E3 | Keeper or bowler takes the throw and breaks the stumps | M | B1 | |
+| E4 | A fielder covers the empty end | M | E1 | |
+| E5 | Backing up, and **overthrows** when a throw beats everyone | M | E2 | |
+| E6 | Quicker pick-ups and throws when a run out is on; relaxed when it is not | M | E1 | |
+| E7 | Relay throws and boundary saves flicked back by a second fielder | M | B1 | |
+| E8 | Fielders with different arms, speed and hands | M | E2 | |
+| E9 | Misfields and dropped catches at a believable rate | M | B1 | |
+| E10 | Laptop player picks the end to throw to, or triggers the throw | M | C1, E1 | |
+
+## F. The rest of the rules
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| F1 | Leg byes, with the umpire signal that already exists | S | B3, D1 | Done, with runs still by the stopwatch |
+| F2 | Follow-on in Test matches | S | | |
+| F3 | Reviews (DRS) for both players, with ball tracking on headset and laptop | L | C2, C3 | |
+| F4 | Third umpire replay for close run outs and stumpings | M | C4, C5 | |
+| F5 | Penalties for a slow over rate or too many short balls | S | | |
+| F6 | Powerplays and fielding limits shown clearly to the bowler | S | | |
+| F7 | Retired out or retired hurt, for swapping players mid-innings | S | B2 | |
+
+## G. More fun for the bowler
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| G1 | See why a ball was good or bad: where it pitched, where it would have gone | M | | |
+| G2 | Bowler appeals and calls for the review | S | C3, F3 | |
+| G3 | Drag fielders between balls, and save favorite fields | S to M | | |
+| G4 | Bowl from a phone or tablet instead of a laptop | M to L | A6 | |
+| G5 | Bowler tiredness and form through a spell | M | | |
+| G6 | Second headset: the other player bowls or fields in VR | L+ | A4 | |
+
+## H. More fun for the family
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| H1 | Family profiles: name, hand, height, difficulty, and quick switching | M | | |
+| H2 | Handicaps: easier bat for some, faster bowling for others, in the same match | S to M | H1 | |
+| H3 | Family leaderboard, head-to-head record, best innings and best bowling | M | H1 | |
+| H4 | Short first-time tutorial: grip, stance, first ball, running | M | D2 | |
+| H5 | Short formats: 1 over, 2 overs, last-over chase | S | | |
+| H6 | Family tournament across several people | M | H3 | |
+| H7 | Teams with family names and chosen kit colors | M | | |
+| H8 | Team play: two or more people a side, passing the headset on each wicket | M | F7, H1 | |
+| H9 | Spectator view for a TV | M | A4 | |
+
+## I. Look, sound and atmosphere
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| I1 | Quick Play fielders in a proper kit, not plain black | S | | |
+| I2 | Replace the green panels in the stand | S | | |
+| I3 | Scoreboard and scorecard show the full dismissal, such as "lbw b Khan" or "run out (Smith)" | S | B2 | |
+| I4 | Celebrations and crowd reaction for each new way of getting out | S | B2 | |
+| I5 | Commentary | L | B2 | |
+| I6 | Match highlights at the end, sharable from the laptop | L | | |
+| I7 | Weather, and a pitch that wears through a match | M | | |
+| I8 | Full bowling actions round the wicket | M | | |
+
+## J. Keeping the project healthy
+
+| ID | Item | Size | Needs | Priority |
+|---|---|---|---|---|
+| J1 | Automatic compile and tests on each pull request | M | A1 | |
+| J2 | Automated test matches that cover each new rule | M | B1, B2 | |
+| J3 | Frame-rate check in the headset after each large item | S | A2 | |
+| J4 | Merge or close Tarun's Anderson branch; settle the stashed XR settings | S | | Anderson merged; stash still to decide |
+| J5 | Raise the app version on every test build | S | | |
+| J6 | Refresh the technical and design documents | M | | |
+| J7 | Reduce app and repository size | M | | |
+| J8 | Trace the fielding animation warning | S | | |
+
+---
+
+## A suggested order, as a starting point
+
+1. **Prove two people can play:** A1 to A5, J4
+2. **First new wickets, no running needed:** B2, B3, B4, C1, C2, C4
+3. **Running and run outs:** B1, B5, D1, D2, D7, E1, E2, E3, C5
+4. **Finish the feel:** C3, E5, F1, I1, I3
+5. **Family extras:** H1, H2, H5
+
+Group 3 is the biggest and riskiest: it changes how every run is scored, so career and Quick Play are
+affected too. Groups 1 and 2 stand on their own if group 3 runs over.
+
+## Biggest decision: how should the headset player run? (D2)
+
+| Option | How it feels | Trade-off |
+|---|---|---|
+| **Call and watch (suggested first)** | Press to run or stop. The batters run as animated figures while you watch from your crease | No motion sickness, needs little space; less physical |
+| Pump your arms | You move down the pitch as you swing your arms | Most exciting; may cause motion sickness and needs clear space |
+| Run on the spot | Your head movement drives the run | Active; tiring and harder to detect reliably |
+
+"Call and watch" gives working run outs soonest. Arm pumping can be added later on the same rules.

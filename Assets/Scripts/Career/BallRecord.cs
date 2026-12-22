@@ -15,7 +15,8 @@ public enum eBallAction { Played, Left, Missed }
 /// How the ball ended for the batter.
 public enum eBallEnd { Dot, Runs, Four, Six, Out, Wide, NoBall, Dead }
 
-public enum eHowOut { None, Bowled, Caught, CaughtBehind, CaughtAndBowled }
+/// Appended to, never reordered: saves keep the number.
+public enum eHowOut { None, Bowled, Caught, CaughtBehind, CaughtAndBowled, Lbw, Stumped }
 
 /// How the contact would have been on a real-width bat (the bat shield widens the blade for finding
 /// a hit; the career measures against the real one, so a wider shield never inflates a rating).

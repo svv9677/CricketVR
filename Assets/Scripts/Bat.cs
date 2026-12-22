@@ -130,7 +130,14 @@ public partial class Bat : MonoBehaviour
         bool live = ball != null && !ball.isKinematic && !hasHitBall && !holdingStill &&
                     inst.gameState == eGameState.InGame_DeliverBallLoop && !ContactSuspended;
         if (live && havePreviousPose && (ballNow - previousBallPosition).sqrMagnitude < 9f)
+        {
             TrySweep(inst, ball, ballNow);
+            // Past the bat: his legs may stop it.
+            if (!hasHitBall)
+                BodyContact.Check(inst, ball, previousBallPosition, ballNow, trackerVelocity.magnitude);
+            // Off the bat or the pad it is not where it was drawn.
+            ballNow = ball.transform.position;
+        }
 
         previousPosition = transform.position;
         previousRotation = transform.rotation;

@@ -595,6 +595,7 @@ namespace CricketVR.LocalMatch
                 outcomeText = scoredThisBall && !string.IsNullOrEmpty(lastOutcome.Label) ? lastOutcome.Label : (wicket ? "OUT" : runsDiff == 0 ? "DOT" : runsDiff.ToString()),
                 runs = runsDiff,
                 isWicket = wicket,
+                howOut = wicket ? hud.LastDismissal : "",
                 isWide = ball != null && ball.wide,
                 isNoBall = cmd != null && cmd.isNoBall,
                 isFreeHitNext = NoBalls.NextIsFreeHit,
@@ -780,6 +781,9 @@ namespace CricketVR.LocalMatch
                 actorBonesCache[root] = null;
                 return null;
             }
+            // The bowler's laptop sees the whole field: one out of the batter's sight must still move, or
+            // his bones stay in the T-pose and that is what gets sent (fielders: AnimatedFielder.KeepAnimating).
+            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             var bones = new Transform[LocalTelemetryBones.Count];
             for (int b = 0; b < LocalTelemetryBones.Count; b++)
                 bones[b] = anim.GetBoneTransform(LocalTelemetryBones.Tracked[b]);

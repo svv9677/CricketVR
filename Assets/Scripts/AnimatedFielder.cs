@@ -437,9 +437,11 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
     /// the ball could never reach them: keep him animating while he is in the play. Never culled
     /// at all when he is drawn through a copy (FielderLook - the bowler fielding): his own body is
     /// hidden, so he is never "seen", and culled he froze and never bowled again.
+    /// Nor in a Local Match: the bowler's laptop shows the whole field, and a fielder the batter had not
+    /// looked at was sent to it in the T-pose.
     private void KeepAnimating(bool inPlay)
     {
-        AnimatorCullingMode mode = inPlay || holdingBall || drawnByCopy ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;
+        AnimatorCullingMode mode = inPlay || holdingBall || drawnByCopy || CricketVR.LocalMatch.LocalMatchSession.InterceptStartBall ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullUpdateTransforms;
         if (myAnimator.cullingMode != mode)
             myAnimator.cullingMode = mode;
     }

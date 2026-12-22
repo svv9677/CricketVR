@@ -105,7 +105,7 @@ public static class GameSfx
         AudioSource s = Voice();
         s.spatialBlend = 0f;
         s.priority = 128;
-        if (s.GetComponent<AudioLowPassFilter>() is AudioLowPassFilter air) air.enabled = false;
+        if (s.TryGetComponent(out AudioLowPassFilter air)) air.enabled = false;
         return Start(s, clip, channel, volume, pitch);
     }
 

@@ -39,6 +39,10 @@ public static class ShotTips
                 : BowlerRepertoire.IsSpin(r.bowlerKind)
                     ? One(r, "Played for turn that was not there - watch the hand.", "Through the gate. Bat and pad together against spin.")
                     : One(r, "Bowled. Watch it right onto the bat.", "Gate open - keep the bat close to the pad.");
+        if (r.howOut == eHowOut.Lbw)
+            return One(r, "Trapped in front. Play it with the bat, not the pad.", "Leg before. Get the bat down in front of the front leg.");
+        if (r.howOut == eHowOut.Stumped)
+            return One(r, "Down the pitch and beaten. Get to the ball, or stay in your crease.", "Stumped. Slide the bat back if you miss.");
         if (r.howOut == eHowOut.CaughtBehind)
             return One(r, "Feeling for it outside off. Let it go.", "Hard hands away from the body - that finds the edge.");
         return r.launchDeg >= ShotReading.LoftLaunch

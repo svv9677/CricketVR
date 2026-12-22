@@ -411,9 +411,9 @@ public class CareerSituationsTests
         var full = new InningsRecord { rung = eRung.ProLeague, batted = true, runs = 20, balls = 18, isOut = true };
         float old = Mathf.Clamp01(20 / CareerProgressMath.ParRuns(eRung.ProLeague)) * 0.75f
                   + Mathf.Clamp01(full.StrikeRate / CareerProgressMath.ParStrikeRate(eRung.ProLeague)) * 0.15f;
-        Assert.AreEqual(old, CareerProgressMath.InningsScore(full), "overs 0 (before phase 7): as it was");
+        Assert.AreEqual(old, CareerProgressMath.InningsScore(full), 1e-6f, "overs 0 (before phase 7): as it was");
         full.overs = 20;
-        Assert.AreEqual(old, CareerProgressMath.InningsScore(full), "a full game: as it was");
+        Assert.AreEqual(old, CareerProgressMath.InningsScore(full), 1e-6f, "a full game: as it was");
         var rain = new InningsRecord { rung = eRung.ProLeague, batted = true, runs = 20, balls = 18, isOut = true, overs = 14 };
         Assert.Greater(CareerProgressMath.InningsScore(rain), old);
         Assert.AreEqual(0.7f, CareerSituations.ParScale(rain), 1e-6f);

@@ -43,6 +43,11 @@ public static partial class CareerMatchLogic
         }
         if (entry.EndsWith("wd", StringComparison.Ordinal))
             return $"{entry.Substring(0, entry.Length - 2)} wides";
+        if (entry.EndsWith("lb", StringComparison.Ordinal))
+        {
+            string n = entry.Substring(0, entry.Length - 2);
+            return n == "1" ? "1 leg bye" : $"{n} leg byes";
+        }
         if (entry.EndsWith("b", StringComparison.Ordinal))
         {
             string n = entry.Substring(0, entry.Length - 1);

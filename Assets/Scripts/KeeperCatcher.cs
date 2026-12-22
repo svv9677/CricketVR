@@ -102,6 +102,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         {
             bool hadBall = holding;
             holding = false;
+            stumpingAt = -1f;
             NewBall(hadBall);
         }
         // Someone else has it, or it has gone for four: stop where he is.
@@ -305,7 +306,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         if (!jumping)
             jumpY = Mathf.MoveTowards(jumpY, 0f, JumpFall * dt);
         jumping = false;
-        bodyRoot.localPosition = new Vector3(shuffleX, BodyDrop + jumpY, 0f);
+        bodyRoot.localPosition = new Vector3(shuffleX, BodyDrop + jumpY, StumpingStep(dt));
         Vector3 velocity = dt > 0f ? (bodyRoot.position - lastBody) / dt : Vector3.zero;
         lastBody = bodyRoot.position;
         feet.Tick(Ground(bodyRoot.position), bodyRoot.right, velocity, dt);
@@ -506,6 +507,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         if (!away)
             feet.StanceHalfWidth = stand > 0f ? StandStance : CrouchStance;
         body.palmFacing = Vector3.Slerp(-incoming, bodyRoot.up, s);
+        ReachForStumps();
         // Eyes off the gloves at once and up to the batter.
         float lookUp = Mathf.Clamp01(t / 0.3f);
         Vector3 ball = Main.Instance.theBall.transform.position;
@@ -548,6 +550,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
             else
                 TakeIt(state, now);
         }
+        UpdateStumping();
         lastBall = holding ? ball.position : now;
     }
 
@@ -577,7 +580,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         rb.isKinematic = true;
         // A kinematic body with interpolation overwrites the transform writes that carry the ball.
         rb.interpolation = RigidbodyInterpolation.None;
-        if (state == eGameState.InGame_DeliverBallLoop)
+        if (state == eGameState.InGame_DeliverBallLoop && !BeginStumping())
             inst.gameState = eGameState.InGame_BallMissed;
     }
 }

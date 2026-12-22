@@ -16,7 +16,8 @@ public class KeeperCollider : MonoBehaviour
 
         if (gameObject.name.Contains("WideCollider"))
         {
-            if (state == eGameState.InGame_DeliverBallLoop)
+            // Not a wide once it has touched him (Law 22).
+            if (state == eGameState.InGame_DeliverBallLoop && !BodyContact.Struck)
             {
                 inst.resetDelay = Main.NextBallDelay;
                 inst.theBallScript.wide = true;

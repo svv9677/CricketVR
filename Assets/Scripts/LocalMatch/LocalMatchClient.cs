@@ -63,6 +63,11 @@ namespace CricketVR.LocalMatch
         private readonly ConcurrentQueue<byte[]> incomingBinary = new ConcurrentQueue<byte[]>();
         private readonly ConcurrentQueue<bool> connectionEvents = new ConcurrentQueue<bool>();
         private readonly SemaphoreSlim sendLock = new SemaphoreSlim(1, 1);
+
+        /// Live pictures waiting to go. Past this many a new one is skipped: queued without end behind a slow
+        /// link they put the laptop further and further behind, and the ball results with them.
+        private const int MaxQueuedFrames = 3;
+        private int queuedFrames;
 #endif
 
         public static LocalMatchClient Ensure()
@@ -353,7 +358,10 @@ namespace CricketVR.LocalMatch
                 if (socket == ws)
                     socket = null;
                 try { ws.Dispose(); } catch { }
-                connectionEvents.Enqueue(false);
+                // Closed on purpose (a new room, a reconnect) is not a lost connection: reported late, it
+                // scheduled a reconnect that killed the next socket while it was still opening.
+                if (!token.IsCancellationRequested)
+                    connectionEvents.Enqueue(false);
             }
         }
 
@@ -363,11 +371,18 @@ namespace CricketVR.LocalMatch
             CancellationTokenSource localCts = cts;
             if (ws == null || localCts == null || ws.State != WebSocketState.Open)
                 return;
-            await sendLock.WaitAsync();
+            bool picture = kind == WebSocketMessageType.Binary;
+            if (picture && Volatile.Read(ref queuedFrames) >= MaxQueuedFrames)
+                return;
+            if (picture)
+                Interlocked.Increment(ref queuedFrames);
+            // ConfigureAwait(false) throughout: resumed on Unity's main thread, each send held the lock for
+            // a frame or two of the game, and at a low frame rate they were queued faster than they went.
+            await sendLock.WaitAsync().ConfigureAwait(false);
             try
             {
                 if (ws.State == WebSocketState.Open && !localCts.IsCancellationRequested)
-                    await ws.SendAsync(new ArraySegment<byte>(payload), kind, true, localCts.Token);
+                    await ws.SendAsync(new ArraySegment<byte>(payload), kind, true, localCts.Token).ConfigureAwait(false);
             }
             catch
             {
@@ -375,6 +390,8 @@ namespace CricketVR.LocalMatch
             }
             finally
             {
+                if (picture)
+                    Interlocked.Decrement(ref queuedFrames);
                 sendLock.Release();
             }
         }

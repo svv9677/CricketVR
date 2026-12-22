@@ -352,13 +352,13 @@ public class MocapDeliveryTests
         ("MocapMalinga", "Medium", ""), ("MocapBumrah", "Medium", ""),
         ("MocapLyon", "OffSpin", "right"), ("MocapJadeja", "OffSpin", "left"),
         ("MocapKuldeep", "LegSpin", ""), ("MocapMuralitharan", "Mystery", ""),
-        // 2026-12-20 batch: the same table, each by his own kind and arm (Narine is an off-spinner:
-        // the user's rule is that a mystery spinner is always Muralitharan).
+        // 2026-12-20 batch: the same table, each by his own kind and arm. Re-kinded the next day
+        // (f76d72e8): Anderson and Boult medium, Narine a mystery spinner beside Muralitharan.
         ("MocapLee", "Fast", "right"), ("MocapAkhtar", "Fast", "right"), ("MocapCummins", "Fast", "right"),
-        ("MocapAnderson", "Fast", "right"), ("MocapArcher", "Fast", "right"),
-        ("MocapShaheen", "Fast", "left"), ("MocapBoult", "Fast", "left"),
+        ("MocapAnderson", "Medium", "right"), ("MocapArcher", "Fast", "right"),
+        ("MocapShaheen", "Fast", "left"), ("MocapBoult", "Medium", "left"),
         ("MocapBhuvneshwar", "Medium", "right"),
-        ("MocapNarine", "OffSpin", "right"), ("MocapAshwin", "OffSpin", "right"), ("MocapHarbhajan", "OffSpin", "right"),
+        ("MocapNarine", "Mystery", "right"), ("MocapAshwin", "OffSpin", "right"), ("MocapHarbhajan", "OffSpin", "right"),
         ("MocapShakib", "OffSpin", "left"),
         ("MocapRashid", "LegSpin", "right"), ("MocapChahal", "LegSpin", "right"),
     };
@@ -366,13 +366,14 @@ public class MocapDeliveryTests
     /// The clips each kind of bowler draws over the wicket, right arm then left.
     private static readonly (eBowlerKind kind, string[] right, string[] left)[] Table =
     {
-        (eBowlerKind.Fast, new[] { "MocapSteyn", "MocapLee", "MocapAkhtar", "MocapCummins", "MocapAnderson", "MocapArcher" },
-                           new[] { "MocapStarc", "MocapShaheen", "MocapBoult" }),
-        (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah", "MocapBhuvneshwar" }, new[] { "MocapMalinga", "MocapBumrah" }),
-        (eBowlerKind.OffSpin, new[] { "MocapLyon", "MocapNarine", "MocapAshwin", "MocapHarbhajan" },
+        (eBowlerKind.Fast, new[] { "MocapSteyn", "MocapLee", "MocapAkhtar", "MocapCummins", "MocapArcher" },
+                           new[] { "MocapStarc", "MocapShaheen" }),
+        (eBowlerKind.Medium, new[] { "MocapMalinga", "MocapBumrah", "MocapAnderson", "MocapBhuvneshwar" },
+                             new[] { "MocapMalinga", "MocapBumrah", "MocapBoult" }),
+        (eBowlerKind.OffSpin, new[] { "MocapLyon", "MocapAshwin", "MocapHarbhajan" },
                               new[] { "MocapJadeja", "MocapShakib" }),
         (eBowlerKind.LegSpin, new[] { "MocapKuldeep", "MocapRashid", "MocapChahal" }, new[] { "MocapKuldeep" }),
-        (eBowlerKind.Mystery, new[] { "MocapMuralitharan" }, new[] { "MocapMuralitharan" }),
+        (eBowlerKind.Mystery, new[] { "MocapMuralitharan", "MocapNarine" }, new[] { "MocapMuralitharan" }),
     };
 
     /// The synthetic clips of the table, an old clip bowled off the game's run with no kind
@@ -404,8 +405,8 @@ public class MocapDeliveryTests
             }
     }
 
-    /// A medium-pacer of either arm can draw Malinga or Bumrah, and a right-armer Bhuvneshwar too (his
-    /// ActionRoll picks), and nothing else.
+    /// A medium-pacer of either arm can draw Malinga or Bumrah, a right-armer Anderson and Bhuvneshwar too,
+    /// and a left-armer Boult (his ActionRoll picks), and nothing else.
     [Test]
     public void AMediumPacerOfEitherArmDrawsEveryMediumClipForHisArm()
     {
@@ -416,15 +417,15 @@ public class MocapDeliveryTests
             var drawn = new System.Collections.Generic.HashSet<string>();
             for (int roll = 0; roll < 20; roll++)
                 drawn.Add(usable[MocapDelivery.Pick(MocapDelivery.OwnChoices(false, usable), usable.Count, roll)].state);
-            // Malinga and Bumrah either arm; Bhuvneshwar (2026-12-20) a right-armer's only.
-            CollectionAssert.AreEquivalent(left ? new[] { "MocapMalinga", "MocapBumrah" }
-                                                : new[] { "MocapMalinga", "MocapBumrah", "MocapBhuvneshwar" },
+            // Malinga and Bumrah either arm; Anderson and Bhuvneshwar a right-armer's, Boult a left-armer's.
+            CollectionAssert.AreEquivalent(left ? new[] { "MocapMalinga", "MocapBumrah", "MocapBoult" }
+                                                : new[] { "MocapMalinga", "MocapBumrah", "MocapAnderson", "MocapBhuvneshwar" },
                                            drawn, left ? "left" : "right");
         }
     }
 
     /// A clip with a kind is drawn by that kind only, whatever its pace says; one for an arm only by a
-    /// bowler of that arm; a mystery spinner (whose own action is the off-spinner's) only Muralitharan.
+    /// bowler of that arm; a mystery spinner (whose own action is the off-spinner's) only a Mystery clip.
     [Test]
     public void AClipsKindAndArmDecideWhoDrawsIt()
     {

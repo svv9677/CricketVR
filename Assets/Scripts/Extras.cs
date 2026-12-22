@@ -8,6 +8,8 @@ using UnityEngine;
 /// not the batter's, and not charged to the bowler. The ball still counts in the over. On a wide,
 /// runs taken are added to the wide instead (Law 22), not scored as byes.
 ///
+/// Runs off his legs (BodyContact) are leg byes: scored the same way, under their own name.
+///
 /// So once a ball beats the keeper (KeeperCollider behind him, or it spills out of his gloves)
 /// it is played on like a hit ball - the field goes after it, the rope counts, the time until it
 /// is fielded gives the runs - and HUD scores the result as byes (or wides).
@@ -24,6 +26,13 @@ public static class Extras
         Main inst = Main.Instance;
         if (InPlay || inst == null)
             return;
+        // Off his legs with no shot played, or out: dead, nothing to run.
+        if (!BodyContact.RunsAllowed)
+        {
+            if (inst.gameState == eGameState.InGame_DeliverBallLoop)
+                inst.gameState = eGameState.InGame_BallMissed;
+            return;
+        }
         InPlay = true;
         OnWide = onWide;
         // It pitched on the way down: never a six, and nobody "catches" a bye.
@@ -33,6 +42,9 @@ public static class Extras
         Debug.Log($"[Extras] Past the keeper{(onWide ? " off a wide" : "")}: played on for byes");
         inst.gameState = eGameState.InGame_BallHit;
     }
+
+    /// ...off the batter's body, so they are leg byes (Law 23).
+    public static bool OffBody => InPlay && BodyContact.Struck;
 
     public static void Clear()
     {

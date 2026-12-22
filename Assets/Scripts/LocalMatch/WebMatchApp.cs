@@ -664,7 +664,8 @@ namespace CricketVR.LocalMatch
             ballResultBanner.SetActive(true);
             string speed = res.speedKph > 10f ? $" · {res.speedKph:0} km/h" : "";
             string extra = res.isFreeHitNext ? " · <color=#F59E0B>FREE HIT NEXT</color>" : "";
-            resultBannerText.text = $"<b>{res.outcomeText}</b>{speed}{extra}";
+            string how = res.isWicket && !string.IsNullOrEmpty(res.howOut) ? $" · {res.howOut}" : "";
+            resultBannerText.text = $"<b>{res.outcomeText}</b>{how}{speed}{extra}";
             if (replayButton != null)
                 replayButton.interactable = liveStage != null && liveStage.HasReplay;
         }

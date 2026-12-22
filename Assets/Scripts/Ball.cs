@@ -78,10 +78,13 @@ public class Ball : MonoBehaviour
         if (myParticles == null)
            myParticles = GetComponent<TrailRenderer>();
 
+        // Off the batter's legs: out, run on for leg byes, or dead at his feet.
+        BodyContact.Tick(inst, myRigidBody);
+
         //If, ball comes to a stop by itself, BEFORE a shot, assume that it was a dead ball
         // (It has pitched: `fresh` is cleared at the bounce. This tested `bounced`, which is only
         // ever set after a hit, so a delivery that died short of the keeper hung the game.)
-        if (!fresh && !myRigidBody.isKinematic && myRigidBody.linearVelocity.magnitude < 0.1f && inst.gameState == eGameState.InGame_DeliverBallLoop)
+        if (!fresh && !BodyContact.Struck && !myRigidBody.isKinematic && myRigidBody.linearVelocity.magnitude < 0.1f && inst.gameState == eGameState.InGame_DeliverBallLoop)
         {
             inst.resetDelay = 0.5f;
             inst.gameState = eGameState.InGame_ResetToReady;
@@ -133,7 +136,7 @@ public class Ball : MonoBehaviour
             lastLineAtStumps = Mathf.Lerp(prevPosition.z, here.z, f);
             // Over the batter's head at the stumps: a wide, called there like the side wides.
             float heightAtStumps = Mathf.Lerp(prevPosition.y, here.y, f);
-            if (heightAtStumps - BallFlight.Radius > HeadTop())
+            if (heightAtStumps - BallFlight.Radius > HeadTop() && !BodyContact.Struck)
             {
                 wide = true;
                 inst.gameState = eGameState.InGame_BallMissed;

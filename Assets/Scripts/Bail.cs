@@ -103,6 +103,13 @@ public class Bail : MonoBehaviour
     /// A bail has come off (MatchSounds: the clatter).
     public static event System.Action<Vector3> KnockedOff;
 
+    /// Taken off by the keeper with the ball in his gloves.
+    public void TakeOff(Vector3 impulse)
+    {
+        if (!loose)
+            KnockOff(impulse);
+    }
+
     private void KnockOff(Vector3 impulse)
     {
         KnockedOff?.Invoke(transform.position);

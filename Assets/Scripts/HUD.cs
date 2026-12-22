@@ -183,9 +183,12 @@ public partial class HUD : MonoBehaviour
         }
         if(st == eGameState.InGame_BallMissed)
         {
-            // Ball was missed: possible outcomes - dot ball, wide(s) or bye(s)
-            //  For now, not using extras in the game
-            if (Main.Instance.theBallScript.wide)
+            // Ball was missed: possible outcomes - LBW or stumped, dot ball, wide(s) or bye(s)
+            if (Dismissals.Pending != eHowOut.None)
+            {
+                AddRuns(-1);
+            }
+            else if (Main.Instance.theBallScript.wide)
             {
                 AddRuns(10);
             }
@@ -218,6 +221,7 @@ public partial class HUD : MonoBehaviour
         }
         if(st == eGameState.InGame_Bowled)
         {
+            Dismissals.Clear();   // off his pads and onto the stumps is bowled, whatever the umpire thought
             AddRuns(-1);
 
             UpdateUI();
@@ -236,7 +240,7 @@ public partial class HUD : MonoBehaviour
         return seconds < 2f ? 0 : seconds < 4.5f ? 1 : seconds < 7.5f ? 2 : seconds < 11f ? 3 : 4;
     }
 
-    /// Byes (a legal ball: it counts in the over, "2b" in the recent balls) or, off a wide, runs
+    /// Byes (a legal ball: it counts in the over, "2b" in the recent balls; "2lb" off his legs) or, off a wide, runs
     /// added to that wide ("3wd"). Extras go to the team, never to the batter.
     void AddExtras(int runs)
     {
@@ -258,7 +262,7 @@ public partial class HUD : MonoBehaviour
             return;
         }
         IncrementBalls();
-        BowledBalls.Add(runs == 0 ? "*" : $"{runs}b");
+        BowledBalls.Add(runs == 0 ? "*" : Extras.OffBody ? $"{runs}lb" : $"{runs}b");
     }
 
     /// A watched partner's ball as PartnerScore pinned it: a wicket it gave is a run out (not the

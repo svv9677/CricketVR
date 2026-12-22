@@ -74,10 +74,15 @@ public partial class HUD
         announcedCount = count;
         announcedLast = last;
         if (last != null)
-            BallScored?.Invoke(Describe(last, Main.Instance.gameState));
+            {
+            BallOutcome o = Describe(last, Main.Instance.gameState);
+            if (last == "W")
+                o.Label = Dismissals.Label(Dismissals.Pending) ?? o.Label;
+            BallScored?.Invoke(o);
+        }
     }
 
-    /// The scorebook entry ("*", "1", "4", "W", "wd", "3wd", "2b") as the words and the signal.
+    /// The scorebook entry ("*", "1", "4", "W", "wd", "3wd", "2b", "1lb") as the words and the signal.
     public static BallOutcome Describe(string entry, eGameState state)
     {
         var o = new BallOutcome { Label = entry, Signal = UmpireSignal.None, Color = RunsColor };
@@ -100,6 +105,13 @@ public partial class HUD
             int n = entry == "nb" ? 1 : int.Parse(entry.Substring(0, entry.Length - 2));
             o.Label = n == 1 ? "NO BALL" : n == 5 ? "NO BALL + FOUR" : n == 7 ? "NO BALL + SIX" : $"NO BALL +{n - 1}";
             o.Signal = UmpireSignal.NoBall;
+            o.Color = ExtraColor;
+        }
+        else if (entry.EndsWith("lb"))
+        {
+            int n = int.Parse(entry.Substring(0, entry.Length - 2));
+            o.Label = n == 1 ? "1 LEG BYE" : $"{n} LEG BYES";
+            o.Signal = UmpireSignal.LegBye;
             o.Color = ExtraColor;
         }
         else if (entry.EndsWith("b"))
@@ -150,7 +162,9 @@ public partial class HUD
     {
         Main inst = Main.Instance;
         string bowler = CurrentBowler != null ? CurrentBowler.Name : "";
-        string how;
+        string how = Dismissals.HowOut(Dismissals.Pending, bowler);
+        if (how != null)
+            return $"{b.Name} {how}  {b.Runs} ({b.Balls})";
         if (inst != null && inst.gameState == eGameState.InGame_Bowled)
             how = $"b {bowler}";
         else
