@@ -12,7 +12,8 @@ using UnityEngine;
 ///   * bye - one open hand raised straight up;
 ///   * leg bye - a raised knee, touched with the hand;
 ///   * four - the arm swept side to side across the chest, hand open, palm down;
-///   * six - both arms straight up above the head, palms forward.
+///   * six - both arms straight up above the head, palms forward;
+///   * not out - no arms: a shake of the head, to an appeal (Appeal).
 /// Signals queue (a no-ball, then its free hit), each rising, held, and lowered. A bowled batter
 /// gets no signal - he can see the stumps. Between signals he watches the ball: head and chest
 /// turn to follow it, as an umpire's do.
@@ -110,16 +111,25 @@ public class UmpireSignals : MonoBehaviour
     private void OnEnable()
     {
         HUD.BallScored += OnBallScored;
+        Appeal.Decided += OnAppealDecided;
         NoBalls.OnCalled += OnNoBallCalled;
     }
 
     private void OnDisable()
     {
         HUD.BallScored -= OnBallScored;
+        Appeal.Decided -= OnAppealDecided;
         NoBalls.OnCalled -= OnNoBallCalled;
     }
 
     private void OnNoBallCalled() => Signal(UmpireSignal.NoBall, 0.05f);
+
+    /// Out is signalled as the wicket is scored, right after this.
+    private void OnAppealDecided(bool isOut, string why)
+    {
+        if (!isOut)
+            Signal(UmpireSignal.NotOut);
+    }
 
     private void OnBallScored(BallOutcome outcome)
     {
@@ -259,6 +269,10 @@ public class UmpireSignals : MonoBehaviour
                 Arm(rUpper, rLower, rHand, up, up, w);
                 Palm(rHand, rLower, rPalm, -r, w);
                 Hand(rFingers, rCurl, HandShape.Finger, w);
+                break;
+            case UmpireSignal.NotOut:
+                if (head != null)
+                    head.rotation = Quaternion.AngleAxis(Mathf.Sin(t * Mathf.PI * 2f * 1.4f) * 24f * w, u) * head.rotation;
                 break;
             case UmpireSignal.FreeHit:
                 // The arm up, the finger up, the forearm circling over his head.

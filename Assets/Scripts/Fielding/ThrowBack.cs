@@ -17,12 +17,8 @@ using UnityEngine;
 /// </summary>
 public class ThrowBack : MonoBehaviour
 {
-    /// A fielder's throw on the full reaches this far; the keeper's pass this far.
-    private const float FielderDirect = 38f, KeeperDirect = 32f;
-    /// Fastest throw, m/s, and flight time the throws aim for.
-    private const float MaxThrowSpeed = 27f, AimTime = 0.9f;
-    /// A long throw bounces this far short of the receiver.
-    private const float BounceShort = 7f;
+    /// The keeper's pass on the full reaches this far, and the flight time the throws aim for.
+    private const float KeeperDirect = 32f, AimTime = 0.9f;
     /// Held this long before throwing.
     private const float HoldBeforeThrow = 0.8f;
     /// Fielders this close to the middle make the inner ring (relay men).
@@ -38,13 +34,7 @@ public class ThrowBack : MonoBehaviour
 
     private enum Phase { Idle, Winding, Flying }
 
-    private struct Segment
-    {
-        public Vector3 start, velocity;
-        public float from, to;
-    }
-
-    private readonly List<Segment> flight = new List<Segment>();
+    private readonly ThrowFlight flight = new ThrowFlight();
     private Phase phase;
     private bool busy;
     /// From the moment the ball is dead until it is with the bowler or the next ball starts. Not
@@ -55,7 +45,7 @@ public class ThrowBack : MonoBehaviour
     /// No throw takes longer than this to leave the hand.
     private const float MaxWinding = 3f;
     private IThrowPlayer holder, receiver;
-    private float flightStart, flightTime;
+    private float flightStart;
     private bool relayToBowler;
     private AnimatedFielder backup;
     private KeeperCatcher keeper;
@@ -213,11 +203,11 @@ public class ThrowBack : MonoBehaviour
         Vector3 from = holder.ReleasePoint;
         Vector3 to = receiver.CatchPointFrom(holder.Position);
         bool keeperThrowing = holder == (IThrowPlayer)keeper;
-        Plan(from, to, keeperThrowing ? KeeperDirect : FielderDirect);
+        flight.Plan(from, to, keeperThrowing ? KeeperDirect : ThrowFlight.FielderDirect, AimTime);
         Debug.Log($"[ThrowBack] {holder.Name} -> {receiver.Name}: {Flat(to - from).magnitude:F0} m, " +
-                  $"{(flight.Count > 1 ? "one bounce" : "on the full")}, {flightTime:F2} s");
+                  $"{(flight.Bounces ? "one bounce" : "on the full")}, {flight.Time:F2} s");
         holder.Release();
-        receiver.ExpectBall(to, holder.Position, Time.time + flightTime);
+        receiver.ExpectBall(to, holder.Position, Time.time + flight.Time);
         flightTo = to;
         flightThrower = holder.Position;
         Rigidbody rb = inst.theBallRigidBody;
@@ -235,14 +225,14 @@ public class ThrowBack : MonoBehaviour
     private void Fly(Main inst)
     {
         float t = Time.time - flightStart;
-        Vector3 at = Evaluate(Mathf.Min(t, flightTime), out Vector3 velocity);
+        Vector3 at = flight.Evaluate(Mathf.Min(t, flight.Time), out Vector3 velocity);
         // A receiver on the move (the bowler walking back) is where the throw ends up: the arc
         // bends onto where his hands are now, more toward the end, so there is no jump at the take.
-        float along = Mathf.Clamp01(t / Mathf.Max(flightTime, 1e-3f));
+        float along = Mathf.Clamp01(t / Mathf.Max(flight.Time, 1e-3f));
         at += (receiver.CatchPointFrom(flightThrower) - flightTo) * (along * along * (3f - 2f * along));
         inst.theBall.transform.position = at;
         inst.theBallRigidBody.position = at;
-        if (t < flightTime)
+        if (t < flight.Time)
             return;
         receiver.TakeThrow(velocity);
         if (receiver == (IThrowPlayer)keeper)
@@ -350,51 +340,6 @@ public class ThrowBack : MonoBehaviour
         if (backup != null)
             backup.EndBackUp();
         backup = null;
-    }
-
-    // ---- The flight -----------------------------------------------------------------------------
-
-    /// A gravity arc from `from` to `to`, aimed at about AimTime in the air (faster for a long
-    /// one, up to MaxThrowSpeed); beyond `direct` metres, one bounce BounceShort before `to`.
-    private void Plan(Vector3 from, Vector3 to, float direct)
-    {
-        flight.Clear();
-        Vector3 flat = Flat(to - from);
-        float d = Mathf.Max(0.1f, flat.magnitude);
-        Vector3 dir = flat / d;
-        if (d <= direct)
-        {
-            float h = Mathf.Clamp(d / AimTime, 8f, MaxThrowSpeed);
-            AddSegment(from, to, dir, h, 0f);
-        }
-        else
-        {
-            Vector3 bounce = to - dir * BounceShort;
-            bounce.y = BallFlight.GroundY(bounce) + BallFlight.Radius;
-            float t1 = AddSegment(from, bounce, dir, MaxThrowSpeed, 0f);
-            AddSegment(bounce, to, dir, MaxThrowSpeed * 0.7f, t1);
-        }
-        flightTime = flight[flight.Count - 1].to;
-    }
-
-    private float AddSegment(Vector3 from, Vector3 to, Vector3 dir, float h, float startTime)
-    {
-        float d = Flat(to - from).magnitude;
-        float t = Mathf.Max(0.05f, d / h);
-        float g = -Physics.gravity.y;
-        float vy = (to.y - from.y + 0.5f * g * t * t) / t;
-        flight.Add(new Segment { start = from, velocity = dir * h + Vector3.up * vy, from = startTime, to = startTime + t });
-        return startTime + t;
-    }
-
-    private Vector3 Evaluate(float t, out Vector3 velocity)
-    {
-        Segment s = flight[flight.Count - 1];
-        foreach (Segment seg in flight)
-            if (t <= seg.to) { s = seg; break; }
-        float dt = t - s.from;
-        velocity = s.velocity + Physics.gravity * dt;
-        return s.start + s.velocity * dt + 0.5f * Physics.gravity * dt * dt;
     }
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);

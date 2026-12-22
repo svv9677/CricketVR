@@ -43,6 +43,8 @@ public static class ShotTips
             return One(r, "Trapped in front. Play it with the bat, not the pad.", "Leg before. Get the bat down in front of the front leg.");
         if (r.howOut == eHowOut.Stumped)
             return One(r, "Down the pitch and beaten. Get to the ball, or stay in your crease.", "Stumped. Slide the bat back if you miss.");
+        if (r.howOut == eHowOut.RunOut)
+            return One(r, "Run out. If it is going to a fielder's hands, stay home.", "Too tight a run. Call early or not at all.");
         if (r.howOut == eHowOut.CaughtBehind)
             return One(r, "Feeling for it outside off. Let it go.", "Hard hands away from the body - that finds the edge.");
         return r.launchDeg >= ShotReading.LoftLaunch

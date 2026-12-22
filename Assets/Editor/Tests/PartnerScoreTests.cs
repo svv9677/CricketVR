@@ -13,31 +13,15 @@ public class PartnerScoreTests
     public void NotArmedTheGameDecides()
     {
         PartnerScore.Disarm();
-        Assert.AreEqual(2, PartnerScore.Fielded(2));
+        Assert.IsFalse(PartnerScore.MeantToBeOut);
         Assert.AreEqual(0, PartnerScore.Missed());
-    }
-
-    [Test]
-    public void HeRunsWhatTheFieldingAllowsUpToWhatHeMeant()
-    {
-        PartnerScore.Arm(2);
-        Assert.AreEqual(0, PartnerScore.Fielded(0), "fielded in two seconds: no run, though he meant two");
-        Assert.AreEqual(1, PartnerScore.Fielded(1), "a one, not a pinched two");
-        Assert.AreEqual(2, PartnerScore.Fielded(2));
-        Assert.AreEqual(2, PartnerScore.Fielded(3), "no greedy third");
-        PartnerScore.Arm(0);
-        Assert.AreEqual(0, PartnerScore.Fielded(2), "he meant to block it: no run");
-        PartnerScore.Arm(4);
-        Assert.AreEqual(2, PartnerScore.Fielded(2), "a four stopped inside the rope: what they can run");
     }
 
     [Test]
     public void AWicketHeMeantIsAWicket()
     {
         PartnerScore.Arm(CareerSim.Wicket);
-        Assert.AreEqual(-1, PartnerScore.Fielded(1));
-        Assert.AreEqual("run out", PartnerScore.LastHow);
-        PartnerScore.Arm(CareerSim.Wicket);
+        Assert.IsTrue(PartnerScore.MeantToBeOut, "fielded: a good throw");
         Assert.AreEqual(-1, PartnerScore.Missed());
         Assert.AreEqual("c wk", PartnerScore.LastHow);
     }
@@ -56,7 +40,7 @@ public class PartnerScoreTests
     public void AWideIsTheUmpires()
     {
         PartnerScore.Arm(PartnerIntent.LeaveWide);
-        Assert.AreEqual(2, PartnerScore.Fielded(2));
+        Assert.IsFalse(PartnerScore.MeantToBeOut);
         Assert.AreEqual(0, PartnerScore.Missed());
     }
 }

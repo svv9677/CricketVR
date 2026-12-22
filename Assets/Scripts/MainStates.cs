@@ -31,7 +31,7 @@ public partial class Main
             break;
         case eGameState.InGame_Ready:
             {
-                if (GetButton(XRButton.A))
+                if (GetButton(XRButton.A) && !RunView.Away)
                     StartNextBall();
             }
             break;

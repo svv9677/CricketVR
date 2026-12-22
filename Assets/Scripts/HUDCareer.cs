@@ -162,6 +162,9 @@ public partial class HUD
         NoBalls.ForceNext = forced;
     }
 
+    /// The last batter out: not always the one who was on strike (a run out).
+    public Batsman LastOut { get; private set; }
+
     /// The wicket and the change of strike since the last call, if any (StrikeChanged, BatterOut).
     private void RaiseScoreEvents()
     {
@@ -169,6 +172,7 @@ public partial class HUD
         {
             Batsman gone = pendingOut;
             pendingOut = null;
+            LastOut = gone;
             BatterOut?.Invoke(gone, LastDismissal);
         }
         if (CurrentBatsman != strikeRaised)

@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public static class Dismissals
 {
-    /// How this ball's batter is out, or None: LBW or Stumped only.
+    /// How this ball's batter is out, or None: LBW, Stumped or RunOut only.
     public static eHowOut Pending { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -23,11 +23,18 @@ public static class Dismissals
         return true;
     }
 
+    /// A run out (RunPlay): off a no-ball or a free hit too.
+    public static void GiveRunOut() => Pending = eHowOut.RunOut;
+
     /// The words over the stumps for one of these; null for any other.
     public static string Label(eHowOut how) =>
-        how == eHowOut.Lbw ? "LBW" : how == eHowOut.Stumped ? "STUMPED" : null;
+        how == eHowOut.Lbw ? "LBW" : how == eHowOut.Stumped ? "STUMPED" : how == eHowOut.RunOut ? "RUN OUT" : null;
 
     /// As the scorecard writes it ("lbw b Khan", "st wk b Khan"); null for any other.
     public static string HowOut(eHowOut how, string bowler) =>
         how == eHowOut.Lbw ? $"lbw b {bowler}" : how == eHowOut.Stumped ? $"st wk b {bowler}" : null;
+
+    /// A run out as the scorecard writes it: "run out (Point)", with who fielded it if that is known.
+    public static string RunOutBy(string fielder) =>
+        string.IsNullOrEmpty(fielder) ? "run out" : $"run out ({fielder})";
 }

@@ -682,14 +682,14 @@ namespace CricketVR.LocalMatch
             }
             if (main.theBat != null)
             {
-                frame.batPos = main.theBat.transform.position;
-                frame.batRot = main.theBat.transform.rotation;
+                Transform bat = RunView.BatPose(main.theBat.transform);   // the runner's, while they run
+                frame.batPos = bat.position;
+                frame.batRot = bat.rotation;
             }
             Camera eye = Camera.main;
             if (eye != null)
             {
-                frame.headPos = eye.transform.position;
-                frame.headRot = eye.transform.rotation;
+                RunView.Head(eye.transform, out frame.headPos, out frame.headRot);
             }
             frame.contactPoint = ballContactPoint;
             frame.contactTime = ballContactTime;
@@ -717,7 +717,8 @@ namespace CricketVR.LocalMatch
             }
             frame.actorCount = idx;
 
-            bool disturbed = main.gameState == eGameState.InGame_Bowled || main.gameState == eGameState.InGame_BowledLoop;
+            bool disturbed = main.gameState == eGameState.InGame_Bowled || main.gameState == eGameState.InGame_BowledLoop ||
+                             RunPlay.Out != eRunOut.NotOut;
             frame.StumpsDisturbed = disturbed;
             if (disturbed)
             {

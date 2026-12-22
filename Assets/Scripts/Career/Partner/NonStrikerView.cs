@@ -78,7 +78,8 @@ public class NonStrikerView : MonoBehaviour
     private void CheckEnd()
     {
         // Not once the match is over: its result card is in front of him at this end.
-        if (Blinking || MatchFlow.Over)
+        // Nor while the view is still out watching the run (RunView): it is tried again each frame.
+        if (Blinking || MatchFlow.Over || RunView.Away)
             return;
         // Not with a panel open: the rig would move about 19 m and leave it at the old end. The
         // per-frame check between balls tries again once it closes.

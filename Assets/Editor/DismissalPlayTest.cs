@@ -101,6 +101,9 @@ public static class DismissalPlayTest
         // The hand holding the bat hangs in front of the stumps with no controller: well clear of the ball.
         if (inst.theBatScript.attachParent != null)
             inst.theBatScript.attachParent.position = new Vector3(Guard, 1.2f, 3f);
+        // Leg byes are run like any others: one, once it is away.
+        if (c.swings && RunPlay.Instance.CanCall && !RunPlay.Instance.Rules.Running && RunPlay.Completed == 0)
+            RunPlay.Instance.Rules.Call();
         if (inst.gameState != eGameState.InGame_Ready)
             return;
         if (!bowling)

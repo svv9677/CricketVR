@@ -81,7 +81,10 @@ public class CatchJudge : MonoBehaviour
         bool settled = held >= Settle && (ragdoll == null || !ragdoll.Busy);
         if (settled || held >= GiveUp)
         {
+            AnimatedFielder who = fielder;
             fielder = null;
+            if (RunPlay.StaysLive(who, fielderName))
+                return;
             inst.currentFielderName = fielderName;
             inst.gameState = eGameState.InGame_BallFielded;
         }

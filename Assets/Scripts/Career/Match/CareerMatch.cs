@@ -237,11 +237,18 @@ public partial class CareerMatch : MonoBehaviour
         if (!releasePending || strikerAtRelease == null || hud.Wickets <= wicketsAtRelease)
             return;
         releasePending = false;
-        Batsman b = strikerAtRelease;
+        Batsman b = hud.LastOut ?? strikerAtRelease;   // run out, it may have been the other one
         if (!outs.ContainsKey(b))
             outs[b] = CareerMatchLogic.CleanHow(b.Name, hud.LastDismissal);
         if (b.IsHuman)
             youOut = true;
+        // Run out off his partner's ball: no ball of his own will say so (OnFaced), but it is his wicket.
+        CareerProfile p = CareerSaves.Current;
+        if (b.IsHuman && b != strikerAtRelease && p != null)
+        {
+            p.totals.outs++;
+            CareerSaves.SaveCurrent();
+        }
     }
 
     /// A ball he faced, settled: into the career, the ratings recomputed, saved. A partner's ball never

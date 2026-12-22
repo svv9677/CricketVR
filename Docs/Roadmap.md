@@ -18,9 +18,8 @@ laptop), with most of the real rules of cricket working.
 
 ## How it works today
 
-- **The ball is dead as soon as a fielder picks it up.** Runs come from a stopwatch: under 2 seconds is 0,
-  under 4.5 is 1, under 7.5 is 2, under 11 is 3, otherwise 4 (`HUD.cs`). The throw afterwards is only
-  for show (`ThrowBack.cs`). Run outs, overthrows and real running all need this changed first (B1).
+- **The ball stays live until the running is over** (added with running, 2026-12-22). Runs are the ones the
+  batters finish (`RunPlay.cs`, `RunningRules.cs`), not a stopwatch, and a throw can run either batter out.
 - **A wicket is one code, -1, with no reason attached** (`HUD.AddRuns`). Its description is worked out
   afterwards. New ways of getting out need a proper reason, batter and fielder (B2).
 - **The ball now hits the batter's legs** (added with LBW). The headset does not track legs, so their position
@@ -49,11 +48,11 @@ laptop), with most of the real rules of cricket working.
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| B1 | **Keep the ball live after it is fielded**, until it is settled with the keeper or bowler | L | | |
-| B2 | **Proper dismissal records**: how, who was out, who bowled, who fielded | M | | Done: LBW and stumped; run out still to add |
+| B1 | **Keep the ball live after it is fielded**, until it is settled with the keeper or bowler | L | | Done |
+| B2 | **Proper dismissal records**: how, who was out, who bowled, who fielded | M | | Done, without naming the fielder |
 | B3 | **Ball hits the batter's body and pads** | M | | Done: legs only, not the upper body |
-| B4 | Crease judging at both ends, from the batter's position and the grounded bat | M | | Done at the batting end |
-| B5 | A batting partner in Local Match and Quick Play, reusing the career one | M | | |
+| B4 | Crease judging at both ends, from the batter's position and the grounded bat | M | | Done |
+| B5 | A batting partner in Local Match and Quick Play, reusing the career one | M | | Done: he stands and runs; the headset player still faces every ball |
 
 ## C. Ways to be out
 
@@ -61,11 +60,11 @@ laptop), with most of the real rules of cricket working.
 |---|---|---|---|---|
 | C1 | Send the dismissal, runs run, partner and umpire to the laptop | M | B2 | Done for dismissals: the laptop shows how the batter was out |
 | C2 | **LBW**: pitching, impact in line, hitting the stumps, shot offered, bat first | M | B2, B3 | Done, needs headset tuning |
-| C3 | Fielders and keeper appeal; the umpire pauses, then decides | M | C2 | |
+| C3 | Fielders and keeper appeal; the umpire pauses, then decides | M | C2 | Done for LBW, stumpings and close run outs, needs headset tuning; catches are given at once |
 | C4 | **Stumping**: the keeper gathers and breaks the stumps while the batter is out of the crease | M | B2, B4 | Done, needs headset tuning |
-| C5 | **Run out** at either end, including which batter is out | L | B1, B2, B4, D1 | |
+| C5 | **Run out** at either end, including which batter is out | L | B1, B2, B4, D1 | Done, needs headset tuning |
 | C6 | Hit wicket: the batter's bat or body breaks the stumps | S to M | B2 | |
-| C7 | Correct rules on free hits and no-balls: only a run out counts | S | C5 | Done for LBW and stumping |
+| C7 | Correct rules on free hits and no-balls: only a run out counts | S | C5 | Done |
 | C8 | Stumping off a wide | S | C4 | |
 | C9 | Run out at the bowler's end when the partner backs up too far, or a shot deflects off the bowler | M | C5 | |
 | C10 | Obstructing the field, hitting the ball twice, timed out | M | B1, B2 | |
@@ -74,24 +73,24 @@ laptop), with most of the real rules of cricket working.
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| D1 | **Runs come from batters crossing**, not from a stopwatch | L | B1, B5 | |
-| D2 | **How the player runs** (see the decision below) | M to L | D1 | |
-| D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | |
-| D4 | Turning for a second or third run; sending the partner back | M | D2 | |
+| D1 | **Runs come from batters crossing**, not from a stopwatch | L | B1, B5 | Done |
+| D2 | **How the player runs** (see the decision below) | M to L | D1 | Done: call and watch, with the view drawn back |
+| D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | Done by button (A run, B stop); no voice, and the partner does not call |
+| D4 | Turning for a second or third run; sending the partner back | M | D2 | Done |
 | D5 | Sliding or reaching the bat in to beat the throw | S | B4, D2 | |
-| D6 | Motion comfort: viewpoint choice, vignette, short blink | M | D2 | |
-| D7 | Keep automatic running as an option for new or younger players | S | D1 | |
+| D6 | Motion comfort: viewpoint choice, vignette, short blink | M | D2 | Partly: moves without turning, and blinks home; no vignette |
+| D7 | Keep automatic running as an option for new or younger players | S | D1 | Done: Settings, Batting, Running |
 | D8 | Short runs, and batters who crossed before a catch | S | D1 | |
 
 ## E. Fielders playing for run outs
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| E1 | **Choose the right end**, from where both batters are and how long the throw takes | M | B1, D1 | |
-| E2 | **Real throws at the stumps**: direct hits and misses, by distance and pressure | L | B1 | |
-| E3 | Keeper or bowler takes the throw and breaks the stumps | M | B1 | |
+| E1 | **Choose the right end**, from where both batters are and how long the throw takes | M | B1, D1 | Done |
+| E2 | **Real throws at the stumps**: direct hits and misses, by distance and pressure | L | B1 | Done |
+| E3 | Keeper or bowler takes the throw and breaks the stumps | M | B1 | Done |
 | E4 | A fielder covers the empty end | M | E1 | |
-| E5 | Backing up, and **overthrows** when a throw beats everyone | M | E2 | |
+| E5 | Backing up, and **overthrows** when a throw beats everyone | M | E2 | Done, needs headset tuning. Overthrows are always run, never four |
 | E6 | Quicker pick-ups and throws when a run out is on; relaxed when it is not | M | E1 | |
 | E7 | Relay throws and boundary saves flicked back by a second fielder | M | B1 | |
 | E8 | Fielders with different arms, speed and hands | M | E2 | |
@@ -102,7 +101,7 @@ laptop), with most of the real rules of cricket working.
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| F1 | Leg byes, with the umpire signal that already exists | S | B3, D1 | Done, with runs still by the stopwatch |
+| F1 | Leg byes, with the umpire signal that already exists | S | B3, D1 | Done |
 | F2 | Follow-on in Test matches | S | | |
 | F3 | Reviews (DRS) for both players, with ball tracking on headset and laptop | L | C2, C3 | |
 | F4 | Third umpire replay for close run outs and stumpings | M | C4, C5 | |
@@ -139,9 +138,9 @@ laptop), with most of the real rules of cricket working.
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| I1 | Quick Play fielders in a proper kit, not plain black | S | | |
+| I1 | Quick Play fielders in a proper kit, not plain black | S | | Done: maroon |
 | I2 | Replace the green panels in the stand | S | | |
-| I3 | Scoreboard and scorecard show the full dismissal, such as "lbw b Khan" or "run out (Smith)" | S | B2 | |
+| I3 | Scoreboard and scorecard show the full dismissal, such as "lbw b Khan" or "run out (Smith)" | S | B2 | Done: run outs name the fielder's position, "run out (Mid-off)", as catches do |
 | I4 | Celebrations and crowd reaction for each new way of getting out | S | B2 | |
 | I5 | Commentary | L | B2 | |
 | I6 | Match highlights at the end, sharable from the laptop | L | | |

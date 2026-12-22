@@ -29,6 +29,53 @@ public static class LbwRules
 }
 
 /// <summary>
+/// Whether the fielders go up for one, and what the umpire says to it. They cannot see where it was
+/// going, so they appeal for the near misses as well; a ball well wide of it, nobody shouts for.
+/// </summary>
+public static class AppealRules
+{
+    /// They shout when it was this near to being out (m).
+    public const float NearLine = 0.14f, NearHeight = 0.18f;
+    /// A run out this close is asked about; anything clearer, everyone can see (m).
+    public const float CloseRunOut = 3f;
+
+    public static bool ForLbw(LbwRules.Verdict verdict, float pitchLine, float impactLine, float lineAtStumps, float heightAtStumps)
+    {
+        const float half = BallLedgerMath.StumpHalfWidth;
+        switch (verdict)
+        {
+            case LbwRules.Verdict.Out:
+                return true;
+            case LbwRules.Verdict.PitchedOutsideLeg:
+                return pitchLine > -half - NearLine && Hitting(lineAtStumps, heightAtStumps);
+            case LbwRules.Verdict.OutsideLeg:
+                return impactLine > -half - NearLine && Hitting(lineAtStumps, heightAtStumps);
+            case LbwRules.Verdict.OutsideOffPlayingAShot:
+                return impactLine < half + NearLine && Hitting(lineAtStumps, heightAtStumps);
+            default:
+                return Hitting(lineAtStumps, heightAtStumps);
+        }
+    }
+
+    private static bool Hitting(float line, float height) =>
+        Mathf.Abs(line) < BallLedgerMath.StumpHalfWidth + NearLine && height < BallLedgerMath.StumpHeight + NearHeight;
+
+    /// Why it was not out, under the "NOT OUT".
+    public static string Why(LbwRules.Verdict verdict)
+    {
+        switch (verdict)
+        {
+            case LbwRules.Verdict.PitchedOutsideLeg: return "Pitched outside leg";
+            case LbwRules.Verdict.OutsideOffPlayingAShot: return "Hit outside off, playing a shot";
+            case LbwRules.Verdict.OutsideLeg: return "Hit outside leg";
+            case LbwRules.Verdict.MissingStumps: return "Missing the stumps";
+            case LbwRules.Verdict.GoingOver: return "Going over the top";
+            default: return "";
+        }
+    }
+}
+
+/// <summary>
 /// Where the batter's legs are, worked out from his head, since a headset does not track them: two
 /// upright pads, one behind the other down the pitch. He stands side-on with his eyes over his toes, so
 /// his shins are a little to the leg side of his head.

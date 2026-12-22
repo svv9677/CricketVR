@@ -387,7 +387,8 @@ public partial class Main : MonoBehaviour
 
         // Pause: B brings up Resume / Settings / Main Menu. Settings is a screen inside it, so
         // there is one way in from every scene. Closing with B resumes, like the Resume button.
-        if (GetButton(XRButton.B))
+        // While the batters are running it is "No!": back to their nearest ends (RunPlay).
+        if (GetButton(XRButton.B) && !RunPlay.TookStop())
         {
             MenuRoot menu = MenuRoot.Instance;
             if (menu != null)

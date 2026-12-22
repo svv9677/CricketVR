@@ -203,7 +203,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
     {
         Main inst = Main.Instance;
         state = inst.gameState;
-        return !inst.theBallRigidBody.isKinematic && !holding &&
+        return !inst.theBallRigidBody.isKinematic && !holding && !RunPlay.JustBeat(true) &&
                (state == eGameState.InGame_BallHitLoop || state == eGameState.InGame_DeliverBallLoop ||
                 state == eGameState.InGame_BallMissed || state == eGameState.InGame_BallMissedLoop);
     }
@@ -580,7 +580,8 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         rb.isKinematic = true;
         // A kinematic body with interpolation overwrites the transform writes that carry the ball.
         rb.interpolation = RigidbodyInterpolation.None;
-        if (state == eGameState.InGame_DeliverBallLoop && !BeginStumping())
+        // Off the pads with the umpire still thinking: his decision ends the ball, not this.
+        if (state == eGameState.InGame_DeliverBallLoop && !BodyContact.HoldForUmpire() && !BeginStumping())
             inst.gameState = eGameState.InGame_BallMissed;
     }
 }

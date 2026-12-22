@@ -313,7 +313,7 @@ public partial class MatchFlow : MonoBehaviour
                 if (b == "4") r.fours++;
                 else if (b == "6") r.sixes++;
                 else if (b == "*") r.dots++;
-                else if (b.EndsWith("wd")) r.wides++;
+                else if (b.TrimEnd('W').EndsWith("wd")) r.wides++;
             }
         return r;
     }

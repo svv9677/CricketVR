@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// What the umpire signals for a ball (Umpire).
-public enum UmpireSignal { None, Wide, NoBall, Bye, LegBye, Four, Six, Out, FreeHit }
+public enum UmpireSignal { None, Wide, NoBall, Bye, LegBye, Four, Six, Out, FreeHit, NotOut }
 
 /// <summary>What happened on one ball, once it is scored: the words for the floating result
 /// (BallResultText) and the umpire's signal (Umpire).</summary>
@@ -76,7 +76,7 @@ public partial class HUD
         if (last != null)
             {
             BallOutcome o = Describe(last, Main.Instance.gameState);
-            if (last == "W")
+            if (IsWicket(last))
                 o.Label = Dismissals.Label(Dismissals.Pending) ?? o.Label;
             BallScored?.Invoke(o);
         }
@@ -87,7 +87,7 @@ public partial class HUD
     {
         var o = new BallOutcome { Label = entry, Signal = UmpireSignal.None, Color = RunsColor };
         if (entry == "*") o.Label = "0";
-        else if (entry == "W")
+        else if (IsWicket(entry))   // a run out keeps the ball's own entry: "1W", "2nbW"
         {
             o.Label = state == eGameState.InGame_Bowled ? "BOWLED" : state == eGameState.InGame_BallFielded ? "CAUGHT" : "OUT";
             o.Signal = UmpireSignal.Out;
@@ -147,13 +147,73 @@ public partial class HUD
         {
             string b = BowledBalls[i];
             string shown = b == "*" ? "•" : b;
-            string col = b == "W" ? "#FF5A4E" : b == "4" || b == "6" ? "#FFD34D" : IsExtra(b) || b.EndsWith("b") ? "#7FB2FF" : "#F3F5F8";
+            string col = IsWicket(b) ? "#FF5A4E" : b == "4" || b == "6" ? "#FFD34D" : IsExtra(b) || b.EndsWith("b") ? "#7FB2FF" : "#F3F5F8";
             sb.Append("<color=").Append(col).Append('>').Append(shown).Append("</color>  ");
         }
         return sb.ToString();
     }
 
-    private static bool IsExtra(string b) => b.EndsWith("wd") || b.EndsWith("nb");
+    private static bool IsExtra(string b) => b.Contains("wd") || b.Contains("nb");
+
+    /// A wicket fell on this ball: "W", or a run out's "1W", "1lbW", "2nbW", "2wdW".
+    public static bool IsWicket(string entry) => entry.EndsWith("W");
+
+    /// A run out (RunPlay): the runs they had finished count, and the side loses a wicket the bowler
+    /// does not get. Either batter may be the one; the new man takes the end he was run out at.
+    void ScoreRunOut()
+    {
+        int runs = RunPlay.Completed;
+        Batsman onStrike = CurrentBatsman, backingUp = CurrentRunner;
+        bool counts = !NoBalls.Called && !(Extras.InPlay && Extras.OnWide);
+        string entry = runs > 0 ? runs.ToString() : "";
+        if (NoBalls.Called)
+        {
+            ScoreNoBall(runs, Extras.InPlay);
+            entry = TakeLastEntry();
+        }
+        else if (Extras.InPlay)
+        {
+            CreditExtras(runs);
+            Runs += runs;
+            if (Extras.OnWide)
+            {
+                TakeLastEntry();   // the wide itself, scored as it was called
+                entry = runs > 0 ? $"{1 + runs}wd" : "wd";
+            }
+            else if (runs > 0)
+                entry += Extras.OffBody ? "lb" : "b";
+        }
+        else
+        {
+            NoBalls.Scored(false);
+            Credit(runs);
+            IncrementRuns(runs);
+        }
+        Batsman gone = RunPlay.Out == eRunOut.NonStriker ? backingUp : onStrike;
+        Batsman stays = gone == onStrike ? backingUp : onStrike;
+        LastDismissal = $"{gone.Name} {Dismissals.RunOutBy(FielderTitle(Main.Instance.currentFielderName))}  {gone.Runs} ({gone.Balls})";
+        pendingOut = gone;
+        IncrementWickets();   // CurrentBatsman is the new man
+        if (RunPlay.OutAtStrikersEnd)
+            CurrentRunner = stays;
+        else
+        {
+            CurrentRunner = CurrentBatsman;
+            CurrentBatsman = stays;
+        }
+        if (counts)
+            IncrementBalls();
+        BowledBalls.Add(entry + "W");
+    }
+
+    private string TakeLastEntry()
+    {
+        int last = BowledBalls.Count - 1;
+        string entry = last >= 0 ? BowledBalls[last] : "";
+        if (last >= 0)
+            BowledBalls.RemoveAt(last);
+        return entry;
+    }
 
     /// The last wicket as the scorecard writes it: "Rohit c Point b Bumrah 34 (22)" (WicketMoment).
     public string LastDismissal;
@@ -172,19 +232,31 @@ public partial class HUD
             string catcher = inst != null ? inst.currentFielderName : "";
             if (catcher == "Bowler")
                 how = $"c & b {bowler}";
-            else if (catcher != null && catcher.Contains("Keeper"))
-                how = $"c wk b {bowler}";
             else
             {
-                string where = null;
-                FieldCaptain captain = FindFirstObjectByType<FieldCaptain>();
-                foreach (AnimatedFielder f in AnimatedFielder.All)
-                    if (f != null && f.name == catcher && captain != null)
-                        where = captain.PositionName(f);
-                how = where != null ? $"c {where} b {bowler}" : $"c b {bowler}";
+                string who = FielderTitle(catcher);
+                how = who != null ? $"c {who} b {bowler}" : $"c b {bowler}";
             }
         }
         return $"{b.Name} {how}  {b.Runs} ({b.Balls})";
+    }
+
+    /// A fielder as the scorecard names him: "wk", the bowler by name, anyone else by where he
+    /// stands ("Point"). Null when nobody can say.
+    private string FielderTitle(string fielder)
+    {
+        if (string.IsNullOrEmpty(fielder))
+            return null;
+        if (fielder.Contains("Keeper"))
+            return "wk";
+        if (fielder == "Bowler")
+            return CurrentBowler != null ? CurrentBowler.Name : null;
+        FieldCaptain captain = FindFirstObjectByType<FieldCaptain>();
+        if (captain != null)
+            foreach (AnimatedFielder f in AnimatedFielder.All)
+                if (f != null && f.name == fielder)
+                    return captain.PositionName(f);
+        return null;
     }
 
     /// A no-ball (NoBalls): one run to the team (the bowler's), plus runs off the bat to the batter

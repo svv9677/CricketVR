@@ -82,6 +82,15 @@ public class PartnerBatter : MonoBehaviour
             bat.SetParent(null, true);
     }
 
+    /// Out of sight while the batters run (RunView draws them then), and back.
+    public void SetShown(bool shown)
+    {
+        foreach (Renderer r in GetComponentsInChildren<Renderer>())
+            r.enabled = shown;
+        if (bat != null && bat.TryGetComponent(out Renderer blade))
+            blade.enabled = shown;
+    }
+
     private void OnDestroy()
     {
         if (Instance == this)

@@ -49,7 +49,7 @@ public static class PartnerBatterBuilder
     }
 
     /// The game bat's mesh filter: Main.theBat in the open scene, else the bat prefab's.
-    private static MeshFilter GameBat()
+    public static MeshFilter GameBat()
     {
         Main main = Object.FindFirstObjectByType<Main>();
         MeshFilter source = main != null && main.theBat != null ? main.theBat.GetComponent<MeshFilter>() : null;
@@ -103,7 +103,7 @@ public static class PartnerBatterBuilder
     }
 
     /// "Partner Bat": the game bat's mesh and materials at its size, a kinematic body, no collider.
-    private static Transform MakeBat(Transform parent, MeshFilter source)
+    public static Transform MakeBat(Transform parent, MeshFilter source)
     {
         var bat = new GameObject(PartnerBatter.BatName);
         SceneManager.MoveGameObjectToScene(bat, parent.gameObject.scene);

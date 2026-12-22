@@ -218,18 +218,23 @@ public class ShotRecorder : MonoBehaviour
         float now = Time.time - startTime;
         // The partner's bat while he bats (the player's own is in his hand at the other end).
         Transform partnerBat = Striker.IsPartner && PartnerBatter.Instance != null ? PartnerBatter.Instance.BatTransform : null;
-        Transform bat = partnerBat != null ? partnerBat : main.theBat.transform;
+        Transform bat = partnerBat != null ? partnerBat : RunView.BatPose(main.theBat.transform);
         // No helmet while the partner bats (he wears his own): the player's head is then at the
         // non-striker's end, and a zero rotation is "no helmet" (ShotRecording).
         Camera eye = Striker.IsPartner ? null : Camera.main;
+        // His batter's, running, while the view is drawn back (RunView).
+        Vector3 headAt = Vector3.zero;
+        var headTurn = new Quaternion(0f, 0f, 0f, 0f);
+        if (eye != null)
+            RunView.Head(eye.transform, out headAt, out headTurn);
         var sample = new ShotRecording.Sample
         {
             ball = main.theBall.transform.position,
             batPosition = bat.position,
             batRotation = bat.rotation,
             // The head the batter plays the ball with: shown in the replay as a helmet.
-            headPosition = eye != null ? eye.transform.position : Vector3.zero,
-            headRotation = eye != null ? eye.transform.rotation : new Quaternion(0f, 0f, 0f, 0f),
+            headPosition = headAt,
+            headRotation = headTurn,
         };
         if (!Record(now, sample) || !Pose(now))
         {

@@ -24,6 +24,9 @@ public class ClubScoreboardFallOfWicketTests
         Assert.AreEqual(1, ClubScoreboardFigures.BallRuns("nb"), "a no-ball is one");
         Assert.AreEqual(5, ClubScoreboardFigures.BallRuns("5nb"), "a no-ball and a four");
         Assert.AreEqual(2, ClubScoreboardFigures.BallRuns("2b"), "two byes");
+        Assert.AreEqual(1, ClubScoreboardFigures.BallRuns("1W"), "run out going for the second");
+        Assert.AreEqual(1, ClubScoreboardFigures.BallRuns("nbW"), "run out off a no-ball");
+        Assert.AreEqual(3, ClubScoreboardFigures.BallRuns("3wdW"));
         Assert.AreEqual(0, ClubScoreboardFigures.BallRuns(""));
         Assert.AreEqual(0, ClubScoreboardFigures.BallRuns(null));
     }

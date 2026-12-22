@@ -61,7 +61,7 @@ public static class SettingsPanelBuilder
         var matchOnly = new List<GameObject>();
 
         Transform home = Page(card, SettingsPanel.HomePage, pages, names);
-        Category(home, "Batting", "Hand, controller, grip", c.OnPageBatting);
+        Category(home, "Batting", "Hand, controller, running, grip", c.OnPageBatting);
         matchOnly.Add(Category(home, "Bowling", "Bowler, action, delivery, arm, speed, swing, line", c.OnPageBowling).gameObject);
         Category(home, "View & Comfort", "Camera height, recentre", c.OnPageView);
         Category(home, "Audio", "Master, bat, crowd, stumps, fielders", c.OnPageAudio);
@@ -70,6 +70,7 @@ public static class SettingsPanelBuilder
         Transform batting = Page(card, "batting", pages, names);
         c.hand = UIControls.Segmented(InlineField(batting, "Hand"), new[] { "Left", "Right" }, c.OnHand);
         c.batController = UIControls.Segmented(InlineField(batting, "Controller"), new[] { "Left", "Right" }, c.OnBatController);
+        c.running = UIControls.Segmented(InlineField(batting, "Running"), new[] { "I call", "Automatic" }, c.OnRunning);
         // No bat power slider: it is fixed at Constants.BatPowerFixed.
         Transform grip = InlineField(batting, "Grip");
         UIControls.ActionButton(grip, "Calibrate", c.OnCalibrateGrip, false);

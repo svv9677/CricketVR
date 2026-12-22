@@ -60,10 +60,6 @@ public partial class HUD : MonoBehaviour
                            set {}
                          }
 
-    /// When the shot (or the byes) started, in game time: pausing mid-chase must not add runs.
-    private float StartOfShot;
-
-
     // Start is called before the first frame update
     void Start()
     {
@@ -145,10 +141,16 @@ public partial class HUD : MonoBehaviour
             keeperMovePending = false;
             UpdateKeeperPosition();
         }
+        if (st == eGameState.InGame_BallFielded && Dismissals.Pending == eHowOut.RunOut)
+        {
+            ScoreRunOut();
+            UpdateUI();
+            return;
+        }
         // A ball that beat the keeper, played on (Extras): byes, or runs added to a wide.
         if (Extras.InPlay && (st == eGameState.InGame_BallFielded || st == eGameState.InGame_BallPastBoundary))
         {
-            AddExtras(st == eGameState.InGame_BallPastBoundary ? 4 : RunsForTime());
+            AddExtras(st == eGameState.InGame_BallPastBoundary ? 4 : RunPlay.Completed);
             UpdateUI();
             return;
         }
@@ -162,21 +164,8 @@ public partial class HUD : MonoBehaviour
             }
             else
             {
-                float seconds = Time.time - StartOfShot;
-                //Debug.Log("SHOT TIMER: " + seconds.ToString());
-                // A watched partner's ball scores as his drawn outcome (PartnerScore), like a simulated one.
-                if (PartnerScore.Armed)
-                    AddPinned(PartnerScore.Fielded(RunsForTime()));
-                else if (seconds < 2f)
-                    AddRuns(0);
-                else if (seconds < 4.5f)
-                    AddRuns(1);
-                else if (seconds < 7.5f)
-                    AddRuns(2);
-                else if (seconds < 11f)
-                    AddRuns(3);
-                else
-                    AddRuns(4);
+                // The runs the batters finished (RunPlay): as called, whoever is on strike.
+                AddRuns(RunPlay.Completed);
             }
 
             UpdateUI();
@@ -226,18 +215,6 @@ public partial class HUD : MonoBehaviour
 
             UpdateUI();
         }
-        if(st == eGameState.InGame_BallHit)
-        {
-            //start track of time till ball gets fielded
-            StartOfShot = Time.time;
-        }
-    }
-
-    /// Runs the batters take while the ball is fielded, by how long that took (as for a shot).
-    int RunsForTime()
-    {
-        float seconds = Time.time - StartOfShot;
-        return seconds < 2f ? 0 : seconds < 4.5f ? 1 : seconds < 7.5f ? 2 : seconds < 11f ? 3 : 4;
     }
 
     /// Byes (a legal ball: it counts in the over, "2b" in the recent balls; "2lb" off his legs) or, off a wide, runs
@@ -265,8 +242,8 @@ public partial class HUD : MonoBehaviour
         BowledBalls.Add(runs == 0 ? "*" : Extras.OffBody ? $"{runs}lb" : $"{runs}b");
     }
 
-    /// A watched partner's ball as PartnerScore pinned it: a wicket it gave is a run out (not the
-    /// bowler's) or a nick to the keeper, named as such on the scorecard line.
+    /// A watched partner's ball through to the keeper, as PartnerScore pinned it: a wicket it gave is
+    /// a nick, named as such on the scorecard line.
     void AddPinned(int code)
     {
         int wickets = Wickets;
@@ -274,11 +251,7 @@ public partial class HUD : MonoBehaviour
         AddRuns(code);
         if (code != -1 || Wickets == wickets || string.IsNullOrEmpty(PartnerScore.LastHow) || pendingOut == null)
             return;
-        bool runOut = PartnerScore.LastHow == "run out";
-        if (runOut && bowling != null && bowling.Wickets > 0)
-            bowling.Wickets--;
-        string how = runOut ? "run out" : $"c wk b {(bowling != null ? bowling.Name : "")}";
-        LastDismissal = $"{pendingOut.Name} {how}  {pendingOut.Runs} ({pendingOut.Balls})";
+        LastDismissal = $"{pendingOut.Name} c wk b {(bowling != null ? bowling.Name : "")}  {pendingOut.Runs} ({pendingOut.Balls})";
     }
 
     // Note: -1 runs is a wicket
@@ -287,7 +260,7 @@ public partial class HUD : MonoBehaviour
         // Not out off a no-ball or a free hit (NoBalls): a catch is just the runs they ran, the
         // ball that hit the stumps a dot.
         if (runs == -1 && NoBalls.Protected)
-            runs = Main.Instance != null && Main.Instance.gameState == eGameState.InGame_Bowled ? 0 : RunsForTime();
+            runs = Main.Instance != null && Main.Instance.gameState == eGameState.InGame_Bowled ? 0 : RunPlay.Completed;
         if (NoBalls.Called)
         {
             ScoreNoBall(runs == 10 ? 0 : runs, false);
@@ -321,6 +294,7 @@ public partial class HUD : MonoBehaviour
             // Runs scored, and batsmen switch
             case 1:
             case 3:
+            case 5:
                 {
                     IncrementRuns(runs);
                     SwitchBatsmen();

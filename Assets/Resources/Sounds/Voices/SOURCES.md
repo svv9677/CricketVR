@@ -20,3 +20,6 @@ mono 16-bit 22.05 kHz; imported Vorbis, compressed in memory.
 
 **Not auditioned by a person yet**: listen in the headset and change a line's wording or voice in
 `build_voices.py` if it sounds off.
+
+`appeal_1..5.wav` ("Howzat!", Appeal.cs) are not Kokoro's: `Tools/voices/build_appeal.py` synthesises
+them from arithmetic alone, so there is no recording or licence. **Not auditioned by a person yet.**

@@ -88,7 +88,15 @@ public partial class KeeperCatcher
         if (isOut)
             inst.currentFielderName = name;
         Debug.Log($"[Stumping] {(isOut ? "out" : "back in time")}");
-        inst.gameState = eGameState.InGame_BallMissed;
+        void End()
+        {
+            if (inst.gameState == eGameState.InGame_DeliverBallLoop)
+                inst.gameState = eGameState.InGame_BallMissed;
+        }
+        if (NoBalls.Protected)
+            End();
+        else
+            Appeal.Up(isOut, Appeal.StumpsPause, "Back in time", End);
         foreach (Bail bail in FindObjectsByType<Bail>(FindObjectsSortMode.None))
             if (bail.transform.position.x > 0f)
                 bail.TakeOff(new Vector3(-0.3f, 0.6f, Random.Range(-0.2f, 0.2f)));

@@ -80,17 +80,18 @@ public class TestLook : MonoBehaviour
             return;
         Ball();
         foreach (SkinnedMeshRenderer skin in FindObjectsByType<SkinnedMeshRenderer>(FindObjectsSortMode.None))
-            if (!dressed.Contains(skin) && IsKit(skin))
+            if (!dressed.Contains(skin) && IsFieldersKit(skin))
                 Dress(skin);
     }
 
-    /// A fielder's shirt, trousers or shoes - not an umpire's, nor the partner batter's.
-    private static bool IsKit(SkinnedMeshRenderer skin)
+    /// A fielder's shirt, trousers or shoes - not an umpire's, nor a batter's.
+    internal static bool IsFieldersKit(SkinnedMeshRenderer skin)
     {
         string n = skin.name;
         if (!n.Contains("Hoody") && !n.Contains("Pants") && !n.Contains("Sneakers"))
             return false;
-        return skin.GetComponentInParent<Umpire>() == null && skin.GetComponentInParent<PartnerBatter>() == null;
+        return skin.GetComponentInParent<Umpire>() == null && skin.GetComponentInParent<PartnerBatter>() == null &&
+               skin.GetComponentInParent<RunnerFigure>() == null && skin.GetComponentInParent<BattingSide>() == null;
     }
 
     private void Dress(SkinnedMeshRenderer skin)

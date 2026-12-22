@@ -15,6 +15,8 @@ The commands under **CricketVR > Scene Objects** made those objects once. You on
 | Pitch bounce and colour per pitch type | `Systems > Pitch Surfaces` and `Art/Generated/PitchSurfaces` |
 | The Test-match look | `Systems > Test Look` and `Resources/TestLook/TestLookAssets` |
 | The umpire, the partner batter, the team-mates | `Prefabs/Scene/Umpire`, `Partner` and `Batting Side`, all placed in CricketVR. Partner is saved switched off and comes on in a career match. |
+| Appeals and the fielding side's kit | `Systems/Appeal` and `Systems/Fielding Kit` in CricketVR (`AppealBuilder`) |
+| Running between the wickets | `Running` in CricketVR (`RunPlay` rules and throws, `RunView` camera and hint) and `Prefabs/Scene/Runner` |
 | Cards (next over, result, nets trial, career match) | `Resources/Prefabs/UI/*Card.prefab` |
 | Bat sounds and marks, the seamed ball | `Resources/Prefabs/Bat.prefab` and `Ball.prefab` |
 | Values on `Main` that are greyed out with "(Play)" | They come from the player's settings when Play starts (the tooltip says from where). Change them in Play to try a value. |

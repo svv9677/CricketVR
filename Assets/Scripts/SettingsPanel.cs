@@ -52,6 +52,7 @@ public partial class SettingsPanel : MonoBehaviour
     public GameObject advanced;
     public TMP_Text advancedLabel;
     public RangeRow lineRange;                 // metres from middle stump, off side positive
+    public SegmentedControl running;           // I call, Automatic: who calls the runs
     public Toggle overlayToggle;
 
     [Header("Pages: a list of categories, each opening its own page")]
@@ -173,6 +174,8 @@ public partial class SettingsPanel : MonoBehaviour
             hand.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 0 : 1);
         if (batController != null)
             batController.SetValueWithoutNotify(GameSettings.BatInLeftHand(m != null ? m.BattingStyle : GameSettings.BattingStyle) ? 0 : 1);
+        if (running != null)
+            running.SetValueWithoutNotify(GameSettings.AutoRun ? 1 : 0);
         if (overlayToggle != null)
             overlayToggle.SetIsOnWithoutNotify(GameSettings.OverlayVisible);
         if (bowlerArm != null)
@@ -302,6 +305,8 @@ public partial class SettingsPanel : MonoBehaviour
         GameSettings.BatController = index == 0 ? GameSettings.LeftController : GameSettings.RightController;
         Refresh();
     }
+
+    public void OnRunning(int index) => GameSettings.AutoRun = index == 1;
 
     public void OnBowler(int index)
     {

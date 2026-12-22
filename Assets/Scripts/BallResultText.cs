@@ -6,6 +6,7 @@ using UnityEngine;
 /// it is worth saying (2026-11-05: "not so cluttered, and AI sloppy, make it professional"):
 ///   * a boundary, a wicket (with the batter's scorecard line), a wide, a no-ball / free hit:
 ///     a clean title with a small caption under it, soft shadow, no outline;
+///   * an appeal turned down: "NOT OUT" and why (Appeal);
 ///   * 1, 2 or 3 runs: a small grey figure; a dot ball: nothing (the scoreboard has it).
 /// It eases in when the ball is scored (HUD.BallScored), holds still - no bobbing, no pulsing -
 /// turned to face the player, and fades as the bowler starts his next run-up. While the player
@@ -41,6 +42,7 @@ public class BallResultText : MonoBehaviour
     private void OnEnable()
     {
         HUD.BallScored += Show;
+        Appeal.Decided += ShowDecision;
         PlayerEnd.Changed += FollowEnd;
         FollowEnd();
     }
@@ -48,6 +50,7 @@ public class BallResultText : MonoBehaviour
     private void OnDisable()
     {
         HUD.BallScored -= Show;
+        Appeal.Decided -= ShowDecision;
         PlayerEnd.Changed -= FollowEnd;
     }
 
@@ -86,6 +89,25 @@ public class BallResultText : MonoBehaviour
 
     private float size = 1f;
 
+    /// "NOT OUT" stays up for this long through the ball being scored just after it.
+    private const float DecisionStays = 1.8f;
+    private float decidedAt = -100f;
+
+    /// Out is shown as the wicket is scored, right after this.
+    private void ShowDecision(bool isOut, string why)
+    {
+        if (isOut)
+            return;
+        size = 1f;
+        text.text = Titled("NOT OUT", why);
+        text.color = new Color(0.85f, 0.88f, 0.92f);
+        shownAt = decidedAt = Time.time;
+        showing = true;
+    }
+
+    private static string Titled(string title, string caption) =>
+        string.IsNullOrEmpty(caption) ? title : $"{title}\n<size=34%><color=#E5E7EB><cspace=0>{caption}</cspace></color></size>";
+
     private void Show(BallOutcome outcome)
     {
         string caption = null;
@@ -102,6 +124,8 @@ public class BallResultText : MonoBehaviour
                 // Runs off the bat: a small figure, and nothing at all for a dot.
                 if (outcome.Label == "0")
                 {
+                    if (Time.time - decidedAt < DecisionStays)
+                        return;
                     // Only a result still up fades; one already gone stays gone. Restarting the fade
                     // on a hidden one brought the last ball's "2" back to fade out again after a dot
                     // (2026-11-06).
@@ -117,8 +141,7 @@ public class BallResultText : MonoBehaviour
         }
         if (NoBalls.FreeHit && outcome.Signal != UmpireSignal.NoBall && outcome.Signal != UmpireSignal.Wide)
             caption = caption ?? "Free hit";
-        text.text = string.IsNullOrEmpty(caption) ? outcome.Label
-                  : $"{outcome.Label}\n<size=34%><color=#E5E7EB><cspace=0>{caption}</cspace></color></size>";
+        text.text = Titled(outcome.Label, caption);
         text.color = outcome.Signal == UmpireSignal.None ? new Color(0.85f, 0.88f, 0.92f) : outcome.Color;
         shownAt = Time.time;
         showing = true;

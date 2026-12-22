@@ -357,8 +357,10 @@ public class BallLedger : MonoBehaviour
     {
         HUD hud = HUD.Instance;
         int runs = striker != null ? Mathf.Max(0, striker.Runs - strikerRuns) : 0;
-        bool wicket = hud != null && hud.Wickets > wicketsBefore;
-        r.runs = wicket ? 0 : runs;
+        // His partner run out is not his wicket; run out himself, he keeps the runs they finished.
+        bool runOut = Dismissals.Pending == eHowOut.RunOut;
+        bool wicket = hud != null && hud.Wickets > wicketsBefore && !(runOut && RunPlay.Out == eRunOut.NonStriker);
+        r.runs = wicket && !runOut ? 0 : runs;
         r.end = BallLedgerMath.End(wicket, r.wide, r.noBall, r.runs, terminal == eGameState.InGame_BallPastBoundary);
         r.howOut = !wicket ? eHowOut.None
                  : Dismissals.Pending != eHowOut.None ? Dismissals.Pending : BallLedgerMath.HowOut(terminal, fielderAtEnd);

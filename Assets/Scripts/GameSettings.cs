@@ -128,6 +128,23 @@ public static class GameSettings
     public static bool BatInLeftHand(eBattingStyle stance) =>
         BatController == FollowStance ? stance == eBattingStyle.LeftHanded : BatController == LeftController;
 
+    private const string PP_AutoRun = "auto_run";
+
+    /// The batters run for themselves, only what is safe (RunPlay); off, the player calls every run.
+    public static bool AutoRun
+    {
+        get { Load(); return autoRun; }
+        set
+        {
+            Load();
+            if (value == autoRun) return;
+            autoRun = value;
+            PlayerPrefs.SetInt(PP_AutoRun, value ? 1 : 0);
+            Save();
+        }
+    }
+    private static bool autoRun;
+
     public static bool OverlayVisible
     {
         get { Load(); return overlayVisible; }
@@ -167,6 +184,7 @@ public static class GameSettings
         battingStyle = (eBattingStyle)PlayerPrefs.GetInt(Constants.PP_BattingStyle, (int)eBattingStyle.RightHanded);
         bowlerType = (eSwingType)PlayerPrefs.GetInt(Constants.PP_BowlerType, (int)eSwingType.Pace);
         overlayVisible = PlayerPrefs.GetInt(Constants.PP_Overlay, 0) == 1;
+        autoRun = PlayerPrefs.GetInt(PP_AutoRun, 0) == 1;
         batController = PlayerPrefs.GetInt(PP_BatController, FollowStance);
     }
 

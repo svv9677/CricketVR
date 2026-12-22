@@ -106,7 +106,9 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
     public Vector3 Position => transform.position;
     /// Free to be sent after the ball: not holding it, and not down from a dive (review: a fielder
     /// lying on the grass after a spill was made the caller and everyone else stood off).
-    public bool Available => isActiveAndEnabled && !holdingBall && !diving;
+    public bool Available => isActiveAndEnabled && !holdingBall && !diving && !Beaten;
+    /// The bowler at his stumps, and the throw has gone past him.
+    private bool Beaten => IsBowler && RunPlay.JustBeat(false);
     public bool IsKeeper => false;
     public string Name => name;
 
@@ -371,7 +373,7 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
             reach.look = false;
             return;
         }
-        bool live = !inst.theBallRigidBody.isKinematic &&
+        bool live = !inst.theBallRigidBody.isKinematic && !Beaten &&
                     (inst.gameState == eGameState.InGame_BallHit || inst.gameState == eGameState.InGame_BallHitLoop);
         reach.quickness = 1f;
         reach.look = live && (ball - transform.position).sqrMagnitude < 60f * 60f;

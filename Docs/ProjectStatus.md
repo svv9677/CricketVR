@@ -28,8 +28,10 @@ Run on 2026-12-21 in Unity 6000.3.24f1 with Android as the active platform, on R
 | Prefabs under `Assets/Resources` (29) | None with missing scripts |
 | Android setup: OpenXR loader, Meta Quest feature, Touch / Pro / Plus controllers, foveation | On |
 | Android SDK levels, backend | Min 32, target 34, IL2CPP, ARM64 |
-| EditMode tests (1,028 on 2026-12-22) | 1,026 passed, 1 skipped on purpose, 1 over its time limit because the Mac's screen was locked, which slows Unity (`FullActionMarksTests`; unlocked, it passes in 21 s) |
+| EditMode tests (1,050 on 2026-12-22) | 1,047 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
 | LBW, stumping and leg byes (`DismissalPlayTest`, 9 balls) | Pass |
+| Appeals, close run outs and overthrows (`AppealPlayTest`, 4 balls) | Pass |
+| Running and run outs (`RunningPlayTest`, 7 balls; and a career match from both ends) | Pass |
 | Full Local Match, Editor as the headset, scripted bowler, local relay | Pass: two innings and a Super Over |
 | Play test: 4 balls in CricketVR (`GameLoopTest`) | Pass, none stuck |
 | Splash and Nets start in Play mode | Pass, no errors |
@@ -94,15 +96,19 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [~] Throws are for show only: the ball is already dead, so they cannot run anyone out
 
 ### Rules and scoring
-- [x] Runs (given by how long the ball is in play), fours, sixes, wides, no-balls, free hits, byes
+- [x] Runs (the ones the batters finish), fours, sixes, wides, no-balls, free hits, byes
 - [x] Dismissals of the player: bowled, caught, caught behind, caught and bowled
 - [~] LBW and stumping (added 2026-12-21): correct in Editor play tests, not yet tried in a headset
-- [~] Leg byes (same change): runs still come from the time the ball is in play
+- [~] Leg byes (same change)
 - [x] Chasing or setting a target, computer innings, required rate, match result screen
 - [x] Test match: two innings a side, declarations, innings wins, draws
 - [x] Ends change every over
-- [ ] **Run out and hit wicket** for the player (run out exists only in simulated innings)
-- [ ] **Running between the wickets** as an action by the player
+- [~] Appeals for LBW, stumpings and close run outs, with the umpire pausing before he answers and "NOT OUT"
+  with the reason; backing up and overthrows; the fielding side in maroon in Quick Play (added 2026-12-22).
+  Correct in Editor play tests, not yet tried in a headset; nobody has listened to the "Howzat!" shouts yet
+- [~] Running between the wickets and run outs, in every mode (added 2026-12-22): A runs, B sends them back,
+  the view draws back to show both batters. Correct in Editor play tests, not yet tried in a headset
+- [ ] Hit wicket
 - [ ] Follow-on, overthrows, player reviews (DRS)
 
 ### Career
@@ -184,9 +190,9 @@ Candidates for the roadmap discussion, in suggested order. Nothing here is agree
 - [ ] Trace the animator warning
 
 ### Gameplay candidates
-- [ ] LBW, the most noticeable missing dismissal
-- [ ] Stumping, since the keeper already moves and gathers the ball
-- [ ] Running between the wickets with run outs. The largest item; it changes how runs are scored
+- [x] LBW, the most noticeable missing dismissal
+- [x] Stumping, since the keeper already moves and gathers the ball
+- [x] Running between the wickets with run outs. The largest item; it changes how runs are scored
 - [ ] First-time tutorial
 - [ ] Commentary
 

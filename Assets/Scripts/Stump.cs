@@ -49,7 +49,8 @@ public class Stump : MonoBehaviour
         Main inst = Main.Instance;
         // Only the striker's stumps can bowl him (StumpRules): a straight drive onto the bowler's
         // end, or a knock from whoever stands there, is not a wicket.
-        if (!StumpRules.CountsAsBowled(StrikersEnd, inst.gameState))
+        // Nor is a fielder's throw running on into them (RunPlay's overthrows).
+        if (RunPlay.Thrown || !StumpRules.CountsAsBowled(StrikersEnd, inst.gameState))
             return;
         if (inst.gameState == eGameState.InGame_DeliverBallLoop ||
             inst.gameState == eGameState.InGame_BallHit ||

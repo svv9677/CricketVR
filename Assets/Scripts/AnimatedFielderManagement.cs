@@ -127,6 +127,7 @@ public class AnimatedFielderManagement : MonoBehaviour
             path.Clear();
             seen.Clear();
             hitAt = Time.time;
+            meetAt = -1f;
             nextPlan = 0f;
             caller = null;
             called = false;
@@ -142,6 +143,19 @@ public class AnimatedFielderManagement : MonoBehaviour
             tracking = false;
             path.Clear();
         }
+    }
+
+    /// A throw that beat everyone (RunPlay): chased as the ball off the bat was, from where it is now.
+    public void LooseAgain()
+    {
+        path.Clear();
+        seen.Clear();
+        hitAt = Time.time;
+        meetAt = -1f;
+        nextPlan = 0f;
+        caller = null;
+        called = true;   // nobody shouts "mine" for a ball running away
+        tracking = true;
     }
 
     private void FixedUpdate()
@@ -222,6 +236,9 @@ public class AnimatedFielderManagement : MonoBehaviour
             first = LeastLate(out firstPoint, out firstIndex);   // nobody beats the rope: cut it off
         if (first == null)
             return;
+        meetPoint = firstPoint;
+        meetAt = firstIndex >= 0 ? seenAt + path[firstIndex].time : -1f;
+        meetOnTheFull = firstIndex >= 0 && !path[firstIndex].bounced && !Main.Instance.theBallScript.bounced;
         bool reaches = first == caller ? EarliestMeet(first, out _, out _) : firstTime < float.MaxValue;
         caller = first;
         if (!called && reaches)
@@ -239,8 +256,22 @@ public class AnimatedFielderManagement : MonoBehaviour
         {
             if (f == first) f.SetTarget(InLine(f, firstPoint, firstIndex >= 0 ? path[firstIndex].velocity : Vector3.zero));
             else if (f == backup) f.SetTarget(ShortOf(f, backupPoint));
-            else f.Stop();
+            else if (!RunPlay.SendToStumps(f)) f.Stop();
         }
+    }
+
+    private Vector3 meetPoint;
+    private float meetAt = -1f;
+    private bool meetOnTheFull;
+
+    /// Where and how soon the plan has the ball fielded, and whether that is a catch. False: nobody
+    /// gets to it before the rope (or nothing is planned yet).
+    public bool FieldedIn(out float seconds, out Vector3 at, out bool caught)
+    {
+        seconds = Mathf.Max(0f, meetAt - Time.time);
+        at = meetPoint;
+        caught = meetOnTheFull;
+        return tracking && meetAt >= 0f;
     }
 
     /// Is this one to call for, and how loud? What the decision (CallDecision) needs to know about
@@ -473,6 +504,9 @@ public class AnimatedFielderManagement : MonoBehaviour
         Main inst = Main.Instance;
         if (!tracking || inst.theBallRigidBody.isKinematic || inst.gameState != eGameState.InGame_BallHitLoop)
             return false;
+        // A throw that has this moment beaten him at the stumps.
+        if (fielder.IsBowler && RunPlay.JustBeat(false))
+            return false;
         // Over the rope it is a boundary, whoever touches it (BoundaryCollider calls it).
         if (BoundaryCollider.Beyond(inst.theBallRigidBody.position))
             return false;
@@ -503,6 +537,9 @@ public class AnimatedFielderManagement : MonoBehaviour
                 other.CallOff();
         // Near the rope it is not fielded until he is settled wholly inside it (CatchJudge).
         if (CatchJudge.Begin(fielder, name))
+            return;
+        // Picked up off the ground with runs in it: live until it is back at the stumps (RunPlay).
+        if (RunPlay.StaysLive(fielder, name))
             return;
         inst.currentFielderName = name;
         inst.gameState = eGameState.InGame_BallFielded;

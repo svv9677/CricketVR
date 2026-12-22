@@ -134,7 +134,8 @@ public static class ShotReading
         eBallEnd.Six => "<b>SIX</b>",
         eBallEnd.Out => "<b>OUT</b>" + (r.howOut == eHowOut.Bowled ? " - bowled" : r.howOut == eHowOut.CaughtBehind ? " - caught behind"
                                        : r.howOut == eHowOut.Caught ? " - caught"
-                                       : r.howOut == eHowOut.Lbw ? " - lbw" : r.howOut == eHowOut.Stumped ? " - stumped" : ""),
+                                       : r.howOut == eHowOut.Lbw ? " - lbw" : r.howOut == eHowOut.Stumped ? " - stumped"
+                                       : r.howOut == eHowOut.RunOut ? " - run out" : ""),
         eBallEnd.Runs => r.runs == 1 ? "1 run" : r.runs + " runs",
         eBallEnd.Wide => "wide",
         eBallEnd.NoBall => "no ball",

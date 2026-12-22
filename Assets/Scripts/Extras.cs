@@ -29,7 +29,7 @@ public static class Extras
         // Off his legs with no shot played, or out: dead, nothing to run.
         if (!BodyContact.RunsAllowed)
         {
-            if (inst.gameState == eGameState.InGame_DeliverBallLoop)
+            if (inst.gameState == eGameState.InGame_DeliverBallLoop && !Appeal.Deciding)   // BodyContact ends it
                 inst.gameState = eGameState.InGame_BallMissed;
             return;
         }

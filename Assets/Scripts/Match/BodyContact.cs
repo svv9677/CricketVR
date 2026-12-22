@@ -27,15 +27,24 @@ public static class BodyContact
     /// The bat moved this fast (m/s) within this long of the ball arriving: he was playing a shot.
     private const float ShotSpeed = 2.5f, ShotWindow = 0.35f;
 
+    private static bool held;
     private static float struckAt, swungAt = -1f;
     private static readonly List<BallFlight.Sample> path = new List<BallFlight.Sample>(64);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Clear()
     {
-        Struck = PlayedAShot = false;
+        Struck = PlayedAShot = held = false;
         swungAt = -1f;
         LineAtStumps = HeightAtStumps = float.NaN;
+    }
+
+    /// The keeper has a ball that came off the pads: true while the umpire is considering it, and the
+    /// ball then ends with his decision (Tick) rather than with the take.
+    public static bool HoldForUmpire()
+    {
+        held = Struck && Appeal.Deciding;
+        return held;
     }
 
     /// Runs may be taken off his body only if he played at the ball (Law 23); otherwise it is dead.
@@ -64,8 +73,10 @@ public static class BodyContact
         float pitchLine = float.IsNaN(pitch.x) ? float.NaN : BallLedgerMath.LineInBatterFrame(pitch.z, left);
         Verdict = LbwRules.Judge(pitchLine, BallLedgerMath.LineInBatterFrame(at.z, left),
                                  BallLedgerMath.LineInBatterFrame(LineAtStumps, left), HeightAtStumps, PlayedAShot);
-        if (Verdict == LbwRules.Verdict.Out)
-            Dismissals.Give(eHowOut.Lbw);
+        bool isOut = Verdict == LbwRules.Verdict.Out && Dismissals.Give(eHowOut.Lbw);
+        if (!NoBalls.Protected && AppealRules.ForLbw(Verdict, pitchLine, BallLedgerMath.LineInBatterFrame(at.z, left),
+                                                     BallLedgerMath.LineInBatterFrame(LineAtStumps, left), HeightAtStumps))
+            Appeal.Up(isOut, Appeal.LbwPause, AppealRules.Why(Verdict));
 
         ball.position = at;
         ball.transform.position = at;
@@ -108,16 +119,24 @@ public static class BodyContact
     /// Each physics step while the delivery is live: end a ball that hit him, once it is decided.
     public static void Tick(Main inst, Rigidbody ball)
     {
-        if (!Struck || inst.gameState != eGameState.InGame_DeliverBallLoop || ball.isKinematic)
+        if (!Struck || inst.gameState != eGameState.InGame_DeliverBallLoop)
             return;
+        // Off his legs for runs while the umpire is still thinking: they are off, and he says not out.
+        // Otherwise nothing ends the ball until he has decided.
         float since = Time.time - struckAt;
-        if (since < Decision)
+        if (since < Decision || (Appeal.Deciding && (since < RunOn || !RunsAllowed || ball.isKinematic)))
             return;
+        if (ball.isKinematic)
+        {
+            if (held)
+                inst.gameState = eGameState.InGame_BallMissed;
+            return;
+        }
         Vector3 v = ball.linearVelocity;
         float speed = new Vector2(v.x, v.z).magnitude;
-        if (!RunsAllowed || speed < StoppedSpeed)
+        if (!RunsAllowed || (speed < StoppedSpeed && !Appeal.Deciding))
             inst.gameState = eGameState.InGame_BallMissed;
-        else if (since >= RunOn)
+        else if (since >= RunOn && !(Appeal.Deciding && speed < RunningSpeed))
         {
             if (speed >= RunningSpeed)
                 Extras.Begin(false);

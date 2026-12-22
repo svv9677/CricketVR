@@ -54,7 +54,7 @@ public partial class KeeperCatcher
     public float RunSpeed => AnimatedFielder.BaseRunSpeed * FetchSpeedShare *
                              Constants.FielderSpeed;
     public bool HasTarget => fetching;
-    public bool Available => body != null && body.Ready && !holding && !diving;
+    public bool Available => body != null && body.Ready && !holding && !diving && !RunPlay.JustBeat(true);
     public bool IsKeeper => true;
     public string Name => name;
 

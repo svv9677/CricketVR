@@ -114,7 +114,7 @@ public class WicketMoment : MonoBehaviour
 [DefaultExecutionOrder(850)]
 public class Celebration : MonoBehaviour
 {
-    public enum Pose { ArmsUp, FistPump, Clap }
+    public enum Pose { ArmsUp, FistPump, Clap, Appeal }
 
     private Pose pose;
     private float start, length;
@@ -222,6 +222,14 @@ public class Celebration : MonoBehaviour
                 Arm(lUpper, lLower, lHand, (u * lift - r * 0.35f + f * 0.1f).normalized, (u - r * 0.2f).normalized, w);
                 Hand(rHand, rLower, rFinger, rPalm, f, rFingers, rCurl, 0.1f, w);
                 Hand(lHand, lLower, lFinger, lPalm, f, lFingers, lCurl, 0.1f, w);
+                break;
+            case Pose.Appeal:
+                // Both arms thrown up and out at the umpire, shaken at him: "Howzat!"
+                float shake = 0.06f * Mathf.Sin(t * 13f);
+                Arm(rUpper, rLower, rHand, (f * 0.75f + u * (0.6f + shake) + r * 0.3f).normalized, (f * 0.55f + u * (0.85f + shake)).normalized, w);
+                Arm(lUpper, lLower, lHand, (f * 0.75f + u * (0.6f + shake) - r * 0.3f).normalized, (f * 0.55f + u * (0.85f + shake)).normalized, w);
+                Hand(rHand, rLower, rFinger, rPalm, -r, rFingers, rCurl, 0.1f, w);
+                Hand(lHand, lLower, lFinger, lPalm, r, lFingers, lCurl, 0.1f, w);
                 break;
             case Pose.FistPump:
                 float pump = Mathf.Abs(Mathf.Sin(t * 7f));

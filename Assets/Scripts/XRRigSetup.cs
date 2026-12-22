@@ -74,7 +74,7 @@ public class XRRigSetup : MonoBehaviour
         PlaceAtCreaseWhenReady();
         // The session's height adjustment (Settings > View & Comfort), on top of the floor.
         Vector3 root = transform.position;
-        root.y = _floorY + GameSettings.CameraHeight;
+        root.y = _floorY + GameSettings.CameraHeight + ViewLift;
         transform.position = root;
     }
 
@@ -82,6 +82,11 @@ public class XRRigSetup : MonoBehaviour
 
     [Tooltip("Where the player's head is put: at the batting crease, on the middle-stump line.")]
     [SerializeField] private Vector2 creaseHeadXZ = new Vector2(BallDelivery.BatsmanStumpsX - 0.95f, 0f);
+
+    /// Metres the view is lifted above his own eyes while the batters run (RunView).
+    public float ViewLift { get; set; }
+    /// Goes up each time he is put at an end, so RunView knows it was not the one to move him.
+    public int Placed { get; private set; }
 
     private float _floorY;
     private bool _placed;
@@ -225,6 +230,7 @@ public class XRRigSetup : MonoBehaviour
         else
             RoomFacing.Slide(transform, cameraTransform, EndHeadXZ); // looking straight down, nothing saved: just move
         _placed = true;
+        Placed++;
     }
 
     /// <summary>

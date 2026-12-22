@@ -107,7 +107,7 @@ public static class ClubScoreboardFigures
         int after = 0;
         for (int i = book != null ? book.Count - 1 : -1; i >= 0; i--)
         {
-            if (book[i] == "W")
+            if (HUD.IsWicket(book[i]))
                 return System.Math.Max(0, runs - after);
             after += BallRuns(book[i]);
         }
@@ -120,7 +120,7 @@ public static class ClubScoreboardFigures
     {
         if (string.IsNullOrEmpty(entry) || entry == "*" || entry == "W")
             return 0;
-        if (entry == "wd" || entry == "nb")
+        if (entry == "wd" || entry == "nb" || entry == "wdW" || entry == "nbW")   // W after it: a run out
             return 1;
         int n = 0;
         foreach (char c in entry)
