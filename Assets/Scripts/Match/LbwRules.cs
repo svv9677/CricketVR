@@ -38,6 +38,8 @@ public static class AppealRules
     public const float NearLine = 0.14f, NearHeight = 0.18f;
     /// A run out this close is asked about; anything clearer, everyone can see (m).
     public const float CloseRunOut = 3f;
+    /// Out or in by less than this, the umpire asks the third umpire (m).
+    public const float TooClose = 1f;
 
     public static bool ForLbw(LbwRules.Verdict verdict, float pitchLine, float impactLine, float lineAtStumps, float heightAtStumps)
     {

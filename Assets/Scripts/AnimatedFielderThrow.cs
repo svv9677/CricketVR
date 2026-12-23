@@ -40,7 +40,7 @@ public partial class AnimatedFielder
     /// Not counting while he is down from a dive: he gets up before he throws.
     public float HeldFor => holdingBall && !diving ? Time.time - Mathf.Max(heldSince, diveUpAt) : 0f;
     public Vector3 ReleasePoint => ThrowHandPoint;
-    public bool ReadyToRelease => throwing && Time.time - throwStart >= ReleaseTime;
+    public bool ReadyToRelease => throwing && Time.time - throwStart >= ReleaseTime / throwQuick;
 
     public Vector3 CatchPointFrom(Vector3 from)
     {
@@ -49,8 +49,11 @@ public partial class AnimatedFielder
         return transform.position + Vector3.up * CatchHeight + facing * CatchAhead;
     }
 
-    public void BeginThrow(Vector3 target)
+    private float throwQuick = 1f;
+
+    public void BeginThrow(Vector3 target, float quick = 1f)
     {
+        throwQuick = quick;
         throwing = true;
         throwStart = Time.time;
         throwAt = target;
@@ -60,7 +63,7 @@ public partial class AnimatedFielder
             reach.LetSpineGo();   // the throw's own spine, not the one he held the ball with
         if (myAnimator != null)
         {
-            myAnimator.speed = 1f;
+            myAnimator.speed = quick;
             myAnimator.CrossFadeInFixedTime("5 Throw", 0.15f);
         }
     }
@@ -70,6 +73,14 @@ public partial class AnimatedFielder
         holdingBall = false;
         throwing = false;
         walkBackAt = Time.time + FollowThrough;
+    }
+
+    /// Back into play before he carries it over the rope (CatchJudge): out of his hands, and not his again.
+    public void FlickBack()
+    {
+        holdingBall = false;
+        throwing = false;
+        diveSpilledUntil = Time.time + 1.5f;
     }
 
     public void ExpectBall(Vector3 point, Vector3 from, float arrivalTime)

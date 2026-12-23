@@ -311,6 +311,22 @@ public partial class AnimatedFielder
     /// Whether a glove on the ball in a dive holds it.
     private bool DiveTakeSticks() => Random.value < Mathf.Lerp(DiveStickShort, DiveStickFull, diveStretch);
 
+    /// How often a misfield goes straight through him rather than popping out, and the pace it keeps.
+    private const float ThroughHim = 0.35f, ThroughPace = 0.65f;
+
+    /// On his feet, and it does not stick (FieldingErrors): out of his hands, or a ground ball through them.
+    private void Misfield()
+    {
+        Rigidbody rb = Main.Instance.theBallRigidBody;
+        if (!Main.Instance.theBallScript.bounced || Random.value > ThroughHim)
+        {
+            DiveSpill();
+            return;
+        }
+        rb.linearVelocity *= ThroughPace;
+        diveSpilledUntil = Time.time + 2f * DiveSpillBlock;
+    }
+
     /// It hits his hands and pops out: most of its pace gone, up and off to one side.
     private void DiveSpill()
     {

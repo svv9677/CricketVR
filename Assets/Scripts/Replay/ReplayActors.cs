@@ -19,7 +19,7 @@ using UnityEngine.Rendering;
 /// root, each stump and bail), a position and a rotation each; then every player bone, a local
 /// rotation each; then the bones that also move (hips, ragdoll bodies), a local position each.
 /// </summary>
-public sealed class ReplayActors
+public sealed partial class ReplayActors
 {
     private readonly List<Transform> wholeLive = new List<Transform>(), wholeStand = new List<Transform>();
     private readonly List<Transform> boneLive = new List<Transform>(), boneStand = new List<Transform>();
@@ -361,6 +361,12 @@ public sealed class ReplayActors
 
     /// Every stand-in as it was `time` seconds into `shot`.
     public void Apply(ShotRecording shot, float time)
+    {
+        ApplyActors(shot, time);
+        ApplyRunners(shot, time);
+    }
+
+    private void ApplyActors(ShotRecording shot, float time)
     {
         shot.Evaluate(time, out Vector3 ball, out Vector3 batPosition, out Quaternion batRotation);
         if (ballStand != null) ballStand.localPosition = ball;

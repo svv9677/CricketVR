@@ -36,6 +36,9 @@ public sealed class BroadcastCamera
     private Vector3 aim;
     private float fov;
 
+    /// Where it stands.
+    public Vector3 Position => position;
+
     public BroadcastCamera(Camera camera)
     {
         lens = camera;

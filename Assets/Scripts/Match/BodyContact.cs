@@ -30,6 +30,8 @@ public static class BodyContact
     private static bool held;
     private static float struckAt, swungAt = -1f;
     private static readonly List<BallFlight.Sample> path = new List<BallFlight.Sample>(64);
+    /// From the pad to the stumps, as it would have gone (ball tracking).
+    public static readonly List<Vector3> Ahead = new List<Vector3>(64);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Clear()
@@ -71,12 +73,19 @@ public static class BodyContact
         Project(at, incoming);
         Vector3 pitch = inst.theBallScript.lastPitchPoint;
         float pitchLine = float.IsNaN(pitch.x) ? float.NaN : BallLedgerMath.LineInBatterFrame(pitch.z, left);
-        Verdict = LbwRules.Judge(pitchLine, BallLedgerMath.LineInBatterFrame(at.z, left),
-                                 BallLedgerMath.LineInBatterFrame(LineAtStumps, left), HeightAtStumps, PlayedAShot);
-        bool isOut = Verdict == LbwRules.Verdict.Out && Dismissals.Give(eHowOut.Lbw);
-        if (!NoBalls.Protected && AppealRules.ForLbw(Verdict, pitchLine, BallLedgerMath.LineInBatterFrame(at.z, left),
-                                                     BallLedgerMath.LineInBatterFrame(LineAtStumps, left), HeightAtStumps))
-            Appeal.Up(isOut, Appeal.LbwPause, AppealRules.Why(Verdict));
+        var actual = new LbwCase
+        {
+            pitchLine = pitchLine, impactLine = BallLedgerMath.LineInBatterFrame(at.z, left),
+            lineAtStumps = BallLedgerMath.LineInBatterFrame(LineAtStumps, left), heightAtStumps = HeightAtStumps,
+            playedAShot = PlayedAShot, struckAt = Time.time,
+        };
+        Verdict = UmpireEyes.Judge(actual);
+        if (!NoBalls.Protected && AppealRules.ForLbw(Verdict, pitchLine, actual.impactLine, actual.lineAtStumps, HeightAtStumps))
+        {
+            // What the umpire makes of it, seen once: a review may say otherwise (Appeal).
+            LbwRules.Verdict seen = UmpireEyes.Judge(UmpireEyes.See(actual, () => Random.value));
+            Appeal.UpForLbw(seen == LbwRules.Verdict.Out && Dismissals.Give(eHowOut.Lbw), AppealRules.Why(seen), actual);
+        }
 
         ball.position = at;
         ball.transform.position = at;
@@ -97,6 +106,8 @@ public static class BodyContact
         float x = BallDelivery.BatsmanStumpsX;
         LineAtStumps = at.z;
         HeightAtStumps = at.y;
+        Ahead.Clear();
+        Ahead.Add(at);
         if (at.x >= x)
             return;
         BallFlight.Simulate(at, velocity, BallFlight.DeliveryEffects.None, 1.5f, path, s => s.position.x >= x);
@@ -108,9 +119,11 @@ public static class BodyContact
                 Vector3 p = Vector3.Lerp(before, s.position, (x - before.x) / Mathf.Max(1e-5f, s.position.x - before.x));
                 LineAtStumps = p.z;
                 HeightAtStumps = p.y;
+                Ahead.Add(p);
                 return;
             }
             before = s.position;
+            Ahead.Add(before);
         }
         // It would not have got there.
         HeightAtStumps = float.PositiveInfinity;

@@ -26,7 +26,7 @@ public static partial class CareerMatchLogic
     }
 
     /// Whether the scorer's entry is one of the six (not a wide: "wd", "3wd").
-    public static bool IsLegal(string entry) => entry == null || !entry.EndsWith("wd", StringComparison.Ordinal);
+    public static bool IsLegal(string entry) => entry == null || !entry.TrimEnd('W').EndsWith("wd", StringComparison.Ordinal);
 
     /// What the ball was: "dot", "1 run", "FOUR", "SIX", "OUT - c Khan b Lee", "wide", "2 byes".
     public static string BallResult(string entry, string how)
@@ -41,6 +41,9 @@ public static partial class CareerMatchLogic
             case "4": return "FOUR";
             case "6": return "SIX";
         }
+        // A wicket as well: a run out's "1W", "2wdW"; "wdW" stumped off a wide.
+        if (entry.EndsWith("W", StringComparison.Ordinal))
+            return $"{BallResult(entry.Substring(0, entry.Length - 1), null)}, {BallResult("W", how)}";
         if (entry.EndsWith("wd", StringComparison.Ordinal))
             return $"{entry.Substring(0, entry.Length - 2)} wides";
         if (entry.EndsWith("lb", StringComparison.Ordinal))
@@ -60,7 +63,7 @@ public static partial class CareerMatchLogic
     public static string BallLine(string number, string batter, string entry, string how)
     {
         string result = BallResult(entry, how);
-        if (entry == "W")
+        if (entry != null && entry.EndsWith("W", StringComparison.Ordinal))
             result = $"<color=#F2A65A><b>{result}</b></color>";
         else if (entry == "4" || entry == "6")
             result = $"<color=#8AB8FF><b>{result}</b></color>";

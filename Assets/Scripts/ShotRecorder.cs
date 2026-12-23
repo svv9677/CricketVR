@@ -95,8 +95,22 @@ public class ShotRecorder : MonoBehaviour
         float seconds = maxSeconds + preRoll;
         int capacity = Mathf.CeilToInt(seconds * sampleRate) + 2;
         int poses = Mathf.CeilToInt(seconds * poseRate * 1.1f) + 2;   // on schedule on average (Pose), with a margin
+        poseCapacity = poses;
         current = new ShotRecording(capacity, interval, PoseTrackFor(poses));
         spare = new ShotRecording(capacity, interval, PoseTrackFor(poses));
+    }
+
+    private int poseCapacity;
+
+    /// The running batters have come on (RunView): record them from the next ball.
+    public void AddRunners(params RunnerFigure[] figures)
+    {
+        if (Actors == null || Actors.RunnerRotations > 0 || current?.Poses == null)
+            return;
+        Actors.AddRunners(figures);
+        foreach (ShotRecording r in new[] { current, spare, Last })
+            if (r != null)
+                r.Runners = new PoseTrack(poseCapacity, Actors.RunnerRotations, Actors.RunnerPositions);
     }
 
     private PoseTrack PoseTrackFor(int capacity) =>
@@ -291,6 +305,9 @@ public class ShotRecorder : MonoBehaviour
         if (slot < 0)
             return false;
         Actors.Capture(current.Poses, slot);
+        int runners = current.Runners != null ? current.Runners.Add(now) : -1;
+        if (runners >= 0)
+            Actors.CaptureRunners(current.Runners, runners);
         nextPose += 1f / Mathf.Max(1f, poseRate);
         if (nextPose <= now)
             nextPose = now + 1f / Mathf.Max(1f, poseRate);   // after a hitch, not a burst

@@ -124,6 +124,7 @@ public class AnimatedFielderManagement : MonoBehaviour
         if (state == eGameState.InGame_BallHit)
         {
             tracking = true;
+            FieldingErrors.NewBall();
             path.Clear();
             seen.Clear();
             hitAt = Time.time;
@@ -252,6 +253,7 @@ public class AnimatedFielderManagement : MonoBehaviour
         }
 
         IFielder backup = Backup(first, firstIndex, out Vector3 backupPoint);
+        RunPlay.CoverTheEnds(first, backup);
         foreach (IFielder f in team)
         {
             if (f == first) f.SetTarget(InLine(f, firstPoint, firstIndex >= 0 ? path[firstIndex].velocity : Vector3.zero));
@@ -505,7 +507,7 @@ public class AnimatedFielderManagement : MonoBehaviour
         if (!tracking || inst.theBallRigidBody.isKinematic || inst.gameState != eGameState.InGame_BallHitLoop)
             return false;
         // A throw that has this moment beaten him at the stumps.
-        if (fielder.IsBowler && RunPlay.JustBeat(false))
+        if (RunPlay.JustBeat(fielder))
             return false;
         // Over the rope it is a boundary, whoever touches it (BoundaryCollider calls it).
         if (BoundaryCollider.Beyond(inst.theBallRigidBody.position))

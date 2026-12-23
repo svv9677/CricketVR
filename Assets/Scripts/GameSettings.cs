@@ -1,6 +1,10 @@
 using System;
 using UnityEngine;
 
+/// What the player sees while the batters run (RunView): the view gliding back, cut back in a blink, or
+/// left where he stands.
+public enum eRunCamera { Glide, Blink, Stay }
+
 /// <summary>
 /// The settings the player chooses, and the only thing the settings UI edits. Backed by
 /// PlayerPrefs under the existing Constants.PP_* keys, so settings saved by older builds are
@@ -145,6 +149,38 @@ public static class GameSettings
     }
     private static bool autoRun;
 
+    private const string PP_RunCamera = "run_camera", PP_Vignette = "vignette";
+
+    /// The view while the batters run, for a player whom moving makes unwell.
+    public static eRunCamera RunCamera
+    {
+        get { Load(); return runCamera; }
+        set
+        {
+            Load();
+            if (value == runCamera) return;
+            runCamera = value;
+            PlayerPrefs.SetInt(PP_RunCamera, (int)value);
+            Save();
+        }
+    }
+    private static eRunCamera runCamera;
+
+    /// The edges of the view darkened while it moves.
+    public static bool Vignette
+    {
+        get { Load(); return vignette; }
+        set
+        {
+            Load();
+            if (value == vignette) return;
+            vignette = value;
+            PlayerPrefs.SetInt(PP_Vignette, value ? 1 : 0);
+            Save();
+        }
+    }
+    private static bool vignette = true;
+
     public static bool OverlayVisible
     {
         get { Load(); return overlayVisible; }
@@ -192,6 +228,8 @@ public static class GameSettings
         bowlerType = (eSwingType)PlayerPrefs.GetInt(Constants.PP_BowlerType, (int)eSwingType.Pace);
         overlayVisible = PlayerPrefs.GetInt(Constants.PP_Overlay, 0) == 1;
         autoRun = PlayerPrefs.GetInt(PP_AutoRun, 0) == 1;
+        runCamera = (eRunCamera)Mathf.Clamp(PlayerPrefs.GetInt(PP_RunCamera, 0), 0, 2);
+        vignette = PlayerPrefs.GetInt(PP_Vignette, 1) == 1;
         batController = PlayerPrefs.GetInt(PP_BatController, FollowStance);
         cameraHeight = Mathf.Clamp(PlayerPrefs.GetFloat(PP_CameraHeight, 0f), MinCameraHeight, MaxCameraHeight);
     }

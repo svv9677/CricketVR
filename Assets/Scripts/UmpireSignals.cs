@@ -111,24 +111,24 @@ public class UmpireSignals : MonoBehaviour
     private void OnEnable()
     {
         HUD.BallScored += OnBallScored;
-        Appeal.Decided += OnAppealDecided;
+        Appeal.Shown += OnAppealShown;
         NoBalls.OnCalled += OnNoBallCalled;
     }
 
     private void OnDisable()
     {
         HUD.BallScored -= OnBallScored;
-        Appeal.Decided -= OnAppealDecided;
+        Appeal.Shown -= OnAppealShown;
         NoBalls.OnCalled -= OnNoBallCalled;
     }
 
     private void OnNoBallCalled() => Signal(UmpireSignal.NoBall, 0.05f);
 
-    /// Out is signalled as the wicket is scored, right after this.
-    private void OnAppealDecided(bool isOut, string why)
+    /// The last word being "out" is signalled as the wicket is scored, right after this.
+    private void OnAppealShown(Appeal.Notice n)
     {
-        if (!isOut)
-            Signal(UmpireSignal.NotOut);
+        if (n.signal != UmpireSignal.None)
+            Signal(n.signal);
     }
 
     private void OnBallScored(BallOutcome outcome)

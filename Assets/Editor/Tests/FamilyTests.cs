@@ -16,12 +16,15 @@ public class FamilyTests
     private float height;
     private SavedGrip left, right;
     private eMatchFormat format;
+    private eRunCamera runCamera;
+    private bool vignette;
 
     [SetUp]
     public void SetUp()
     {
         hand = GameSettings.BattingStyle; bat = GameSettings.Difficulty; controller = GameSettings.BatController;
         autoRun = GameSettings.AutoRun; height = GameSettings.CameraHeight; format = MatchFormat.Current;
+        runCamera = GameSettings.RunCamera; vignette = GameSettings.Vignette;
         left = BatGripCalibration.Saved(true); right = BatGripCalibration.Saved(false);
         path = Path.Combine(Application.temporaryCachePath, "family-test.json");
         Clean();
@@ -43,6 +46,21 @@ public class FamilyTests
         BatGripCalibration.PutSaved(true, left); BatGripCalibration.PutSaved(false, right);
         GameSettings.BatController = controller; GameSettings.AutoRun = autoRun; GameSettings.CameraHeight = height;
         GameSettings.Difficulty = bat; GameSettings.BattingStyle = hand; MatchFormat.Current = format;
+        GameSettings.RunCamera = runCamera; GameSettings.Vignette = vignette;
+    }
+
+    [Test]
+    public void EachKeepsHisOwnViewWhileRunning()
+    {
+        GameSettings.RunCamera = eRunCamera.Glide; GameSettings.Vignette = true;
+        int other = FamilyProfiles.Add("Asha");
+        FamilyProfiles.Select(other);
+        Assert.IsTrue(GameSettings.Vignette, "on for somebody new");
+        GameSettings.RunCamera = eRunCamera.Stay; GameSettings.Vignette = false;
+        FamilyProfiles.Select(0);
+        Assert.AreEqual(eRunCamera.Glide, GameSettings.RunCamera); Assert.IsTrue(GameSettings.Vignette);
+        FamilyProfiles.Select(other);
+        Assert.AreEqual(eRunCamera.Stay, GameSettings.RunCamera); Assert.IsFalse(GameSettings.Vignette);
     }
 
     private void Clean()

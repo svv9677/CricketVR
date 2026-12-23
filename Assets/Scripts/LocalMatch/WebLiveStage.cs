@@ -42,6 +42,9 @@ namespace CricketVR.LocalMatch
         [SerializeField] private Transform keeperVisual;
         [SerializeField] private Transform[] fielderVisuals = new Transform[9];
         [SerializeField] private Transform[] stumpVisuals = new Transform[10];
+        [Tooltip("Ball tracking's lines, and its three answers on the canvas.")]
+        [SerializeField] private ReviewTrack track;
+        [SerializeField] private TrackingPanel trackingPanel;
 
         private Vector3 camPosition;
         private Vector3 camHomeForward;
@@ -70,6 +73,14 @@ namespace CricketVR.LocalMatch
 
         private Vector3[] initialStumpPos;
         private Quaternion[] initialStumpRot;
+
+        // What the third umpire is looking at (LocalReview), until the decision; the same timings as the headset's.
+        private LocalReview review;
+        private float reviewHeld;
+        private byte lastState;
+
+        /// The ball has been hit (or got past the keeper) and is in the field.
+        public bool InTheField => recordingReplay && lastState == (byte)eGameState.InGame_BallHitLoop;
 
         public bool IsPlayingReplay => playingReplay;
         public bool HasReplay => replayBuffer.Count > 4;
@@ -148,8 +159,66 @@ namespace CricketVR.LocalMatch
             ApplyCamera();
         }
 
+        /// What the headset's screen shows for an appeal, from the frames already here.
+        public void StartReview(LocalReview r)
+        {
+            if (r == null || !DecodeReplay())
+                return;
+            review = r;
+            reviewHeld = 0f;
+            playingReplay = true;
+            replayCursor = 0;
+            replayStartTime = Mathf.Max(r.from, replayDecoded[0].time);
+            replayEndTime = Mathf.Min(r.to, replayDecoded[replayDecoded.Count - 1].time);
+            replayTime = replayStartTime;
+            ResetStumps();
+            trackingPanel?.Hide();
+            if (track != null)
+            {
+                track.Clear();
+                if (r.tracking)
+                    track.Set(new List<Vector3>(r.path), new List<Vector3>(r.ahead));
+            }
+        }
+
+        public void EndReview()
+        {
+            if (review == null)
+                return;
+            review = null;
+            playingReplay = false;
+            track?.Clear();
+            trackingPanel?.Hide();
+            ResetCamera();
+        }
+
+        private void StepReview(float dt)
+        {
+            if (replayTime < replayEndTime)
+                replayTime = Mathf.Min(replayTime + dt * review.speed, replayEndTime);
+            else
+                reviewHeld += dt;
+            while (replayCursor + 1 < replayDecoded.Count - 1 && replayDecoded[replayCursor + 1].time < replayTime)
+                replayCursor++;
+            LocalTelemetryFrame a = replayDecoded[replayCursor], b = replayDecoded[replayCursor + 1];
+            float span = b.time - a.time;
+            ApplyInterpolated(a, b, span > 1e-4f ? Mathf.Clamp01((replayTime - a.time) / span) : 1f, dt, 0f);
+            if (broadcastLens != null)
+            {
+                broadcastLens.transform.SetPositionAndRotation(review.eye, Quaternion.LookRotation(review.at - review.eye, Vector3.up));
+                broadcastLens.fieldOfView = review.fov;
+            }
+            if (!review.tracking)
+                return;
+            track?.Follow(Mathf.InverseLerp(replayStartTime + CameraReplay.TrackLead, replayEndTime, replayTime));
+            track?.Reveal(reviewHeld / CameraReplay.DrawAhead);
+            if (reviewHeld > 0f)
+                trackingPanel?.Show(review.Read, reviewHeld > CameraReplay.PitchingAt, reviewHeld > CameraReplay.ImpactAt, reviewHeld > CameraReplay.WicketsAt);
+        }
+
         public void BeginLiveBall()
         {
+            EndReview();
             playingReplay = false;
             ClearLiveBuffer();
             replayBuffer.Clear();
@@ -165,8 +234,22 @@ namespace CricketVR.LocalMatch
 
         public void StartReplay()
         {
-            if (!HasReplay)
+            EndReview();
+            if (!DecodeReplay())
                 return;
+            playingReplay = true;
+            replayCursor = 0;
+            replayStartTime = replayDecoded[0].time;
+            replayEndTime = replayDecoded[replayDecoded.Count - 1].time;
+            replayTime = replayStartTime;
+            ResetStumps();
+            ResetCamera();
+        }
+
+        private bool DecodeReplay()
+        {
+            if (!HasReplay)
+                return false;
 
             replayDecoded.Clear();
             for (int i = 0; i < replayBuffer.Count; i++)
@@ -183,16 +266,7 @@ namespace CricketVR.LocalMatch
                 }
             }
 
-            if (replayDecoded.Count < 2)
-                return;
-
-            playingReplay = true;
-            replayCursor = 0;
-            replayStartTime = replayDecoded[0].time;
-            replayEndTime = replayDecoded[replayDecoded.Count - 1].time;
-            replayTime = replayStartTime;
-            ResetStumps();
-            ResetCamera();
+            return replayDecoded.Count >= 2;
         }
 
         public void StopReplay()
@@ -226,6 +300,7 @@ namespace CricketVR.LocalMatch
                 return;
             }
 
+            lastState = decoded.gameState;
             if (recordingReplay && replayBuffer.Count < 480)
             {
                 var copy = new byte[length];
@@ -264,7 +339,10 @@ namespace CricketVR.LocalMatch
             float dt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             if (playingReplay)
             {
-                StepReplay(dt);
+                if (review != null)
+                    StepReview(dt);
+                else
+                    StepReplay(dt);
                 return;
             }
 

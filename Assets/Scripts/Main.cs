@@ -365,19 +365,16 @@ public partial class Main : MonoBehaviour
                 debugText.text = "GameState: " + gameState + (currentBowlingConfig != null ? "\n" + currentBowlingConfig : "");
         }
 
+        if (SettingsOpen || CalibratingGrip)
+            overlayFrame = Time.frameCount;
+
         // Grip calibration owns A and B while it runs, so the A that locks the grip cannot also
         // start a delivery and B cancels it.
         if (gripCalibration != null && gripCalibration.IsActive)
         {
-            gripCalibration.Tick(GetButton(XRButton.A), GetButton(XRButton.B),
-                                 GetButton(XRButton.X) || GetButton(XRButton.Y));
+            gripCalibration.Tick(Pressed(XRButton.A, true), Pressed(XRButton.B, true),
+                                 Pressed(XRButton.X, true) || Pressed(XRButton.Y, true));
             return;
-        }
-
-        // Temporary stuff
-        if (GetButton(XRButton.X))
-        {
-            gameState = eGameState.InGame_ResetToReady;
         }
 
         // if debug menu is not active!
@@ -385,18 +382,19 @@ public partial class Main : MonoBehaviour
             StepGameState();
 
 
-        // B is "No!" to the batters while they run: back to their nearest ends (RunPlay). It never
-        // opens the pause menu (2026-12-23: both were on B, and a late "No!" paused the match), but
-        // still closes one that is open, as its Done button says.
+        // The left trigger is "No!" to the batters while they run: back to their nearest ends (the
+        // right one calls a run, in RunPlay).
+        if (GetButton(XRButton.LeftTrigger))
+            RunPlay.TookStop();
+
+        // B only closes a menu that is open, as its Done button says.
         MenuRoot menu = MenuRoot.Instance;
-        bool stop = GetButton(XRButton.B);
-        if (stop && RunPlay.TookStop())
-            stop = false;
+        bool close = GetButton(XRButton.B);
 
         // Pause: the left controller's menu button brings up Resume / Settings / Main Menu, and
         // closes it again, which resumes, like the Resume button. Settings is a screen inside it, so
         // there is one way in from every scene.
-        if (GetButton(XRButton.Menu) || (stop && (menu != null ? menu.IsOpen : menuToggle)))
+        if (GetButton(XRButton.Menu) || (close && (menu != null ? menu.IsOpen : menuToggle)))
         {
             if (menu != null)
             {
@@ -457,11 +455,21 @@ public partial class Main : MonoBehaviour
             case XRButton.X: return Key.LeftShift;
             case XRButton.Y: return Key.Z;
             case XRButton.Menu: return Key.Escape;
+            case XRButton.LeftTrigger: return Key.Q;
+            case XRButton.RightTrigger: return Key.E;
         }
         return Key.None;
     }
 
-    public bool GetButton(XRButton button, bool justDown = true)
+    /// The last frame a menu or the grip calibration was up.
+    private int overlayFrame = -1;
+
+    /// A press for the game: none while a menu or the grip calibration has the buttons (GameButtons).
+    public bool GetButton(XRButton button, bool justDown = true) =>
+        !(justDown && GameButtons.Blocked(button, SettingsOpen || CalibratingGrip, Time.frameCount, overlayFrame)) &&
+        Pressed(button, justDown);
+
+    private bool Pressed(XRButton button, bool justDown)
     {
         bool keyboard = false;
         if (Keyboard.current != null)

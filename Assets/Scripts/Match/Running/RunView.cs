@@ -12,14 +12,18 @@ using UnityEngine;
 /// The rig is only moved, never turned: he is already looking after the ball, and the view backs
 /// away along that line. While he is out there his bat is off, and he is one of the two batters
 /// (RunnerFigure); Head and BatPose say where that batter's are for whoever shows him from outside
-/// (the replay, the bowler's laptop). Outside a career, a partner stands at the other end between runs.
+/// (the replay, the bowler's laptop). For a player whom that makes unwell (GameSettings.RunCamera) the view
+/// cuts there in a blink instead of gliding, or stays in his own eyes; gliding, its edges darken
+/// (GameSettings.Vignette). Outside a career, a partner stands at the other end between runs.
 /// </summary>
 [DefaultExecutionOrder(-90)]   // after XRRigSetup, before anything that reads the head
 public class RunView : MonoBehaviour
 {
     public static RunView Instance { get; private set; }
     /// The view is drawn back (or on its way there or back).
-    public static bool Away => Instance != null && Instance.phase != Phase.Home;
+    public static bool Away => Showing && Instance.camera != eRunCamera.Stay;
+    /// The batters are being shown running, whether or not the view has gone with them.
+    private static bool Showing => Instance != null && Instance.phase != Phase.Home;
 
     /// How far back from the middle of the pitch, and how much higher than his own eyes (m).
     private const float Back = 19f, Up = 5f;
@@ -39,7 +43,9 @@ public class RunView : MonoBehaviour
 
     private enum Phase { Home, Out, There, Fading }
 
-    private readonly ViewBlack black = new ViewBlack();
+    private readonly ViewBlack black = new ViewBlack(), edges = new ViewBlack(ViewBlack.VignetteName);
+    /// Chosen as the run is called, and kept until he is home.
+    private eRunCamera camera;
     private readonly List<Renderer> hidden = new List<Renderer>();
     private Main main;
     private XRRigSetup rig;
@@ -61,7 +67,7 @@ public class RunView : MonoBehaviour
         rig = FindFirstObjectByType<XRRigSetup>();
         main.onGameStateChanged += OnState;
         prompt.gameObject.SetActive(false);
-        // On only now: the replay's stand-ins are made as the scene starts, and he has his own there.
+        // On only now: the replay's stand-ins are made as the scene starts, and these are recorded apart.
         yield return new WaitForSeconds(0.5f);
         BringOn();
     }
@@ -71,6 +77,7 @@ public class RunView : MonoBehaviour
         if (main != null)
             main.onGameStateChanged -= OnState;
         black.Dispose();
+        edges.Dispose();
         if (Instance == this)
             Instance = null;
     }
@@ -83,6 +90,8 @@ public class RunView : MonoBehaviour
             f.gameObject.SetActive(true);
             f.Dress(kit);
         }
+        if (ShotRecorder.Instance != null)
+            ShotRecorder.Instance.AddRunners(striker, nonStriker);
         Rest();
     }
 
@@ -113,13 +122,13 @@ public class RunView : MonoBehaviour
     /// The player's head as others should see it: his own, or his batter's while the view is away.
     public static void Head(Transform eye, out Vector3 position, out Quaternion rotation)
     {
-        RunnerFigure p = Away ? Instance.Player : null;
+        RunnerFigure p = Showing ? Instance.Player : null;
         position = p != null ? p.Eyes : eye.position;
         rotation = p != null ? p.transform.rotation : eye.rotation;
     }
 
     /// The player's bat, the same way.
-    public static Transform BatPose(Transform own) => Away ? Instance.Player.Bat : own;
+    public static Transform BatPose(Transform own) => Showing ? Instance.Player.Bat : own;
 
     // ---- Each frame --------------------------------------------------------------------------------------
 
@@ -143,6 +152,7 @@ public class RunView : MonoBehaviour
     private void GoOut()
     {
         phase = Phase.Out;
+        camera = GameSettings.RunCamera;
         since = Time.time;
         doneAt = -1f;
         placed = rig.Placed;
@@ -166,7 +176,9 @@ public class RunView : MonoBehaviour
         away = new Vector3(to.x - head.x, Up, to.z - head.z);
         Bat.ContactSuspended = true;
         hidden.Clear();
-        foreach (Renderer r in main.theBat.GetComponentsInChildren<Renderer>())
+        if (camera == eRunCamera.Stay)
+            away = Vector3.zero;
+        else foreach (Renderer r in main.theBat.GetComponentsInChildren<Renderer>())
             if (r.enabled)
             {
                 r.enabled = false;
@@ -188,10 +200,8 @@ public class RunView : MonoBehaviour
         float t = Time.time - since;
         if (phase == Phase.Out || phase == Phase.There)
         {
-            float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / GlideTime));
-            SetView(k);
-            if (k >= 1f)
-                phase = Phase.There;
+            if (phase == Phase.Out)
+                Leave(t);
             bool going = play.Live && (rules.Running || Appeal.Deciding);
             if (going)
                 doneAt = -1f;
@@ -199,6 +209,12 @@ public class RunView : MonoBehaviour
                 doneAt = Time.time;
             if (doneAt >= 0f && Time.time - doneAt > (RunPlay.Out != eRunOut.NotOut ? LingerOut : Linger))
             {
+                if (camera == eRunCamera.Stay)
+                {
+                    ComeHome();
+                    return;
+                }
+                edges.Set(0f, edges.Ensure());
                 phase = Phase.Fading;
                 since = Time.time;
                 back = false;
@@ -213,18 +229,49 @@ public class RunView : MonoBehaviour
             SetView(0f);
             Settled();
         }
-        black.Set(t < FadeTime ? t / FadeTime : Mathf.Clamp01(1f - (t - FadeTime - HoldTime) / FadeTime), visible);
-        if (t >= FadeTime * 2f + HoldTime)
+        black.Set(Blink(t), visible);
+        if (t >= BlinkTime)
             ComeHome();
+    }
+
+    private const float BlinkTime = FadeTime * 2f + HoldTime;
+    /// How dark a blink is `t` seconds into it.
+    private static float Blink(float t) => t < FadeTime ? t / FadeTime : Mathf.Clamp01(1f - (t - FadeTime - HoldTime) / FadeTime);
+
+    /// On the way out: at once for one who stays, in a blink, or gliding with the edges dark.
+    private void Leave(float t)
+    {
+        if (camera == eRunCamera.Glide)
+        {
+            float along = Mathf.Clamp01(t / GlideTime);
+            SetView(Mathf.SmoothStep(0f, 1f, along));
+            if (GameSettings.Vignette)
+                edges.Set(Mathf.Clamp01(Mathf.Sin(along * Mathf.PI) * 1.6f), edges.Ensure());
+            if (along < 1f)
+                return;
+            edges.Set(0f, edges.Ensure());
+        }
+        else if (camera == eRunCamera.Blink)
+        {
+            bool visible = black.Ensure();
+            if (t >= FadeTime)
+                SetView(1f);
+            black.Set(Blink(t), visible);
+            if (t < BlinkTime)
+                return;
+        }
+        phase = Phase.There;
     }
 
     private void SetView(float k)
     {
         rig.ViewLift = away.y * k;
         rig.transform.position = new Vector3(home.x + away.x * k, rig.transform.position.y, home.z + away.z * k);
-        // Clear of his own figure before it is drawn.
-        Player.Show((new Vector2(away.x, away.z) * k).magnitude > ClearOfHim);
+        ShowPlayer((new Vector2(away.x, away.z) * k).magnitude > ClearOfHim);
     }
+
+    /// His own figure, once the view is clear of it.
+    private void ShowPlayer(bool clear) => Player.Show(clear);
 
     private void ComeHome()
     {
@@ -232,6 +279,7 @@ public class RunView : MonoBehaviour
             SetView(0f);
         rig.ViewLift = 0f;
         black.Set(0f, black.Ensure());
+        edges.Set(0f, edges.Ensure());
         phase = Phase.Home;
         Bat.ContactSuspended = PlayerEnd.NonStriker;
         foreach (Renderer r in hidden)
@@ -257,16 +305,21 @@ public class RunView : MonoBehaviour
         float speed = live && rules.Running ? Mathf.Abs(rules.Speed) : 0f;
         float k = rules.StrikerAlong;
         bool strikerAway = rules.Completed % 2 == 0 != (rules.Speed < 0f);   // toward the bowler's end
-        Place(striker, k, -Lane * side, strikerAway, speed);
-        Place(nonStriker, 1f - k, Lane * side, !strikerAway, speed);
+        Place(striker, k, -Lane * side, strikerAway, speed, rules.StrikerSliding);
+        Place(nonStriker, 1f - k, Lane * side, !strikerAway, speed, rules.NonStrikerSliding);
         (PlayerEnd.NonStriker ? striker : nonStriker).Show(true);
+        if (camera == eRunCamera.Stay)
+        {
+            Vector3 gap = Player.transform.position - Camera.main.transform.position;
+            ShowPlayer(new Vector2(gap.x, gap.z).magnitude > ClearOfHim);
+        }
     }
 
-    private static void Place(RunnerFigure who, float along, float z, bool toBowler, float speed)
+    private static void Place(RunnerFigure who, float along, float z, bool toBowler, float speed, bool sliding)
     {
         const float from = BallDelivery.BatsmanStumpsX - BallDelivery.PoppingCreaseDistance + Inside;
         const float to = BallDelivery.BowlerStumpsX + BallDelivery.PoppingCreaseDistance - Inside;
-        who.Move(new Vector3(Mathf.Lerp(from, to, along), 0f, z), toBowler ? Vector3.left : Vector3.right, speed, Time.deltaTime);
+        who.Move(new Vector3(Mathf.Lerp(from, to, along), 0f, z), toBowler ? Vector3.left : Vector3.right, speed, Time.deltaTime, sliding);
     }
 
     // ---- The prompt ---------------------------------------------------------------------------------------
@@ -275,8 +328,8 @@ public class RunView : MonoBehaviour
 
     private void ShowPrompt(RunPlay play, RunningRules rules)
     {
-        bool running = play.Live && rules.Running;
-        bool show = play.CanCall && !GameSettings.AutoRun && phase != Phase.Fading && (running || play.RunLooksOn);
+        bool running = play.Live && rules.Running, slide = play.SlideOn;
+        bool show = !GameSettings.AutoRun && phase != Phase.Fading && (slide || (play.CanCall && (running || play.RunLooksOn)));
         if (show != prompt.gameObject.activeSelf)
         {
             prompt.gameObject.SetActive(show);
@@ -286,9 +339,12 @@ public class RunView : MonoBehaviour
         }
         if (!show)
             return;
-        prompt.text = !running ? "<b>A</b>  run" : rules.GoingBack ? "<b>A</b>  run on" : "<b>A</b>  another     <b>B</b>  stop";
-        if (play.Overthrow)
-            prompt.text = "<color=#FFD34D>Overthrow!</color>     " + prompt.text;
+        prompt.text = !running ? "<b>Right trigger</b>  run" : rules.GoingBack ? "<b>Right trigger</b>  run on"
+                    : "<b>Left</b>  stop     <b>Right</b>  another";
+        if (slide)
+            prompt.text = "<color=#FFD34D><b>Push the bat in!</b></color>";
+        else if (play.Overthrow)
+            prompt.text = "<color=#FFD34D>Overthrow!</color>\n" + prompt.text;
         prompt.alpha = Mathf.Clamp01((Time.time - promptSince) / 0.15f);
         Settle(1f - Mathf.Exp(-6f * Time.deltaTime));
     }

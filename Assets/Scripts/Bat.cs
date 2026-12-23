@@ -382,6 +382,8 @@ public partial class Bat : MonoBehaviour
         }
 
         CheckForContact();
+        if (Main.Instance != null)
+            HitWicket.Watch(Main.Instance, this);
     }
 
     /// Where the bat is with the hand holding it where attachParent is now.

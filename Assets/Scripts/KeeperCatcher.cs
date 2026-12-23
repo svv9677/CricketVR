@@ -300,7 +300,7 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         // Back to his mark at a new ball (NewBall), stepping there; otherwise where he is.
         if (returnHome && (Mathf.Abs(shuffleX) < 0.02f || (hasIntercept && live)))
             returnHome = false;
-        float goal = holding ? shuffleX : hasIntercept && live ? FootworkGoal(localHit.x) : returnHome ? 0f : shuffleX;
+        float goal = holding ? HoldingGoal() : hasIntercept && live ? FootworkGoal(localHit.x) : returnHome ? 0f : shuffleX;
         shuffleX = ReachMath.Shuffle(shuffleX, ref shuffleVelocity, goal, ShuffleSpeed, ShuffleAccel, dt);
         // Off the ground for a high one (Keep's jump), coming back down once it is over.
         if (!jumping)
@@ -546,6 +546,9 @@ public partial class KeeperCatcher : MonoBehaviour, IFielder
         {
             // At full stretch in a dive, it only sometimes sticks (KeeperDive.DiveTakeSticks).
             if (diving && !DiveTakeSticks())
+                Spill();
+            else if (!diving && state == eGameState.InGame_BallHitLoop && !inst.theBallScript.bounced &&
+                     FieldingErrors.Happens(name, true, inst.theBallRigidBody.linearVelocity.magnitude, true))
                 Spill();
             else
                 TakeIt(state, now);

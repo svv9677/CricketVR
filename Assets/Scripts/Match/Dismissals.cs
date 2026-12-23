@@ -2,13 +2,13 @@ using UnityEngine;
 
 /// <summary>
 /// A way of getting out that the ball's end state cannot tell on its own. Bowled and caught are read
-/// from the state the ball died in (InGame_Bowled, InGame_BallFielded); LBW and stumped both end as a
-/// missed ball, so whoever judges them (BodyContact, KeeperCatcher) says so here first and then ends
+/// from the state the ball died in (InGame_Bowled, InGame_BallFielded); LBW, stumped and hit wicket all
+/// end as a missed ball, so whoever judges them (BodyContact, KeeperCatcher, HitWicket) says so here first and then ends
 /// the ball. HUD scores the wicket and names it, and BallLedger records it. Cleared for each new ball.
 /// </summary>
 public static class Dismissals
 {
-    /// How this ball's batter is out, or None: LBW, Stumped or RunOut only.
+    /// How this ball's batter is out, or None: LBW, Stumped, RunOut or HitWicket only.
     public static eHowOut Pending { get; private set; }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -28,11 +28,13 @@ public static class Dismissals
 
     /// The words over the stumps for one of these; null for any other.
     public static string Label(eHowOut how) =>
-        how == eHowOut.Lbw ? "LBW" : how == eHowOut.Stumped ? "STUMPED" : how == eHowOut.RunOut ? "RUN OUT" : null;
+        how == eHowOut.Lbw ? "LBW" : how == eHowOut.Stumped ? "STUMPED" : how == eHowOut.RunOut ? "RUN OUT" :
+        how == eHowOut.HitWicket ? "HIT WICKET" : null;
 
     /// As the scorecard writes it ("lbw b Khan", "st wk b Khan"); null for any other.
     public static string HowOut(eHowOut how, string bowler) =>
-        how == eHowOut.Lbw ? $"lbw b {bowler}" : how == eHowOut.Stumped ? $"st wk b {bowler}" : null;
+        how == eHowOut.Lbw ? $"lbw b {bowler}" : how == eHowOut.Stumped ? $"st wk b {bowler}" :
+        how == eHowOut.HitWicket ? $"hit wkt b {bowler}" : null;
 
     /// A run out as the scorecard writes it: "run out (Point)", with who fielded it if that is known.
     public static string RunOutBy(string fielder) =>

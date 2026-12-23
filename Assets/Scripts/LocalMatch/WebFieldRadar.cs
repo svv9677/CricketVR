@@ -19,6 +19,7 @@ namespace CricketVR.LocalMatch
         public Vector3[] FieldPositions { get; private set; } = new Vector3[LocalFieldRules.FielderCount];
         public LocalFieldRules.Validation LastValidation { get; private set; }
         public bool IsValid => LastValidation.isValid;
+        /// The bowler sets the field (not the computer, bowling for him).
         public bool Interactable { get; set; } = true;
 
         public event Action<LocalFieldUpdate, Vector3[]> FieldChanged;
@@ -26,23 +27,38 @@ namespace CricketVR.LocalMatch
         private FieldSets.Ground ground;
         private string activePreset = "Standard";
         private float nextDragSendAt;
+        private string limitText = "";
 
         private void Awake()
         {
-            ground = LocalFieldRules.MakeGround(0, 5, eBattingStyle.RightHanded, eSwingType.Pace);
+            // Its panel starts closed, so the match may have told it the over long before this.
+            bool told = ground.boundary > 0f;
+            if (!told)
+                ground = LocalFieldRules.MakeGround(0, 5, eBattingStyle.RightHanded, eSwingType.Pace);
             for (int i = 0; i < fielderDots.Length; i++)
             {
                 if (fielderDots[i] == null) continue;
                 var drag = fielderDots[i].GetComponent<FielderDotDrag>() ?? fielderDots[i].gameObject.AddComponent<FielderDotDrag>();
                 drag.Bind(this, i);
             }
-            ApplyPreset(LocalFieldRules.Preset.Standard, notify: false);
+            if (told)
+                RevalidateAndRefresh();
+            else
+                ApplyPreset(LocalFieldRules.Preset.Standard, notify: false);
         }
 
         public void SetGroundContext(int over, int totalOvers, eBattingStyle hand, eSwingType bowlerType)
         {
+            bool first = ground.boundary <= 0f;
+            int was = ground.MaxOutsideNow;
             ground = LocalFieldRules.MakeGround(over, totalOvers, hand, bowlerType);
-            RevalidateAndRefresh();
+            limitText = LocalFieldRules.LimitText(over, totalOvers);
+            // Another limit now (the powerplay is over, or a new innings has begun): a preset is set
+            // again to make the most of it. A field he placed himself is his to change.
+            if ((first || was != ground.MaxOutsideNow) && Enum.TryParse(activePreset, out LocalFieldRules.Preset preset))
+                ApplyPreset(preset, notify: !first && Interactable);
+            else
+                RevalidateAndRefresh();
         }
 
         public void ApplyPreset(LocalFieldRules.Preset preset, bool notify = true)
@@ -120,7 +136,9 @@ namespace CricketVR.LocalMatch
                     fielderDots[i].anchoredPosition = norm * radiusPx;
                     Image img = fielderDots[i].GetComponent<Image>();
                     if (img != null)
-                        img.color = FieldSets.InsideRing(FieldPositions[i], ground)
+                        img.color = LocalFieldRules.Offends(FieldPositions[i], ground, LastValidation)
+                            ? new Color(0.94f, 0.27f, 0.27f)
+                            : FieldSets.InsideRing(FieldPositions[i], ground)
                             ? new Color(0.22f, 0.74f, 0.97f)
                             : new Color(0.98f, 0.75f, 0.14f);
                 }
@@ -128,9 +146,9 @@ namespace CricketVR.LocalMatch
 
             if (validationLabel != null)
             {
-                validationLabel.text = LastValidation.isValid
+                validationLabel.text = (limitText.Length > 0 ? $"<size=86%><color=#F59E0B>{limitText}</color></size>\n<size=86%>" : "") + (LastValidation.isValid
                     ? $"<color=#22C55E>Legal Field</color> · Out {LastValidation.outside}/{LastValidation.maxOutside} · Leg {LastValidation.leg}/{LastValidation.maxLeg} · Behind {LastValidation.behindLeg}/{LastValidation.maxBehindLeg}"
-                    : $"<color=#EF4444>Illegal: {LastValidation.reason}</color>";
+                    : $"<color=#EF4444>Illegal: {LastValidation.reason}</color>");
             }
         }
     }

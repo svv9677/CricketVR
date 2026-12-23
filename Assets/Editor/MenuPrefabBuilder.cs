@@ -344,6 +344,7 @@ public static class MenuPrefabBuilder
         so.FindProperty("confirmRow").objectReferenceValue = confirm.gameObject;
         so.FindProperty("actionRow").objectReferenceValue = actions.gameObject;
         so.ApplyModifiedProperties();
+        RetireMenuBuilder.AddButton(screen);
         return screen;
     }
 

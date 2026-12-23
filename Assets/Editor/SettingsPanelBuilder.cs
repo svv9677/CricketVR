@@ -13,7 +13,7 @@ using UnityEngine.UI;
 ///   Batting        hand, controller, grip
 ///   Bowling        bowler type, arm, speed, swing/drift, turn/seam, line, and in open nets the
 ///                  action, delivery and wicket (OpenNetsPanel), reset  (in a match only)
-///   View & Comfort camera height (this session), recentre at the crease
+///   View & Comfort camera height, the view while running and its dark edges, recentre
 ///   Audio          volumes 0-200%: master, bat and ball, crowd, stumps, fielders' calls
 ///   Developer      debug overlay, restart the scene
 ///
@@ -63,7 +63,7 @@ public static class SettingsPanelBuilder
         Transform home = Page(card, SettingsPanel.HomePage, pages, names);
         Category(home, "Batting", "Hand, controller, running, grip", c.OnPageBatting);
         matchOnly.Add(Category(home, "Bowling", "Bowler, action, delivery, arm, speed, swing, line", c.OnPageBowling).gameObject);
-        Category(home, "View & Comfort", "Camera height, recentre", c.OnPageView);
+        Category(home, "View & Comfort", "Camera height, view while running, recentre", c.OnPageView);
         Category(home, "Audio", "Master, bat, crowd, stumps, fielders", c.OnPageAudio);
         Category(home, "Developer", "Debug overlay, restart", c.OnPageDeveloper);
 
@@ -102,7 +102,10 @@ public static class SettingsPanelBuilder
         Transform view = Page(card, "view", pages, names);
         c.cameraHeightSlider = UIControls.ValueSlider(view, "Camera height", GameSettings.MinCameraHeight,
                                                       GameSettings.MaxCameraHeight, false, c.OnCameraHeight, 0f);
-        Hint(view, "For this session only - every session starts from your headset's own height.");
+        Hint(view, "Kept with whoever is batting.");
+        c.runCamera = UIControls.Segmented(InlineField(view, "While running"), new[] { "Glide", "Blink", "Stay" }, c.OnRunCamera);
+        c.vignette = UIControls.Segmented(InlineField(view, "Dark edges"), new[] { "Off", "On" }, c.OnVignette);
+        Hint(view, "Blink or Stay if the view gliding back makes you unwell.");
         Button recentre = UIControls.ActionButton(view, "Recentre at the crease", c.OnRecentre, false);
         matchOnly.Add(recentre.gameObject);
 

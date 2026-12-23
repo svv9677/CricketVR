@@ -16,6 +16,10 @@ public class RunningRules
     public const float TopSpeed = 6.8f, Acceleration = 6.5f, Braking = 11f;
     /// The bat run in ahead of him, or left behind him in the crease (m).
     public const float BatReach = 0.9f;
+    /// Stretched full length for it, the bat out in front (m), and how fast it gets there (m/s).
+    public const float SlideReach = 1.8f, SlideRate = 6f;
+    /// He may go down for it this near the crease he is making for (m), and is this long getting up (s).
+    public const float SlideFrom = 4f, GetUp = 0.5f;
 
     public int Completed { get; private set; }
     /// Of the run being run, 0 to 1.
@@ -31,9 +35,18 @@ public class RunningRules
     public const int Most = 5;
     private bool noMore, dead;
 
+    /// The bat's reach of each, now; and whether he has gone down for the crease.
+    public float StrikerReach { get; private set; } = BatReach;
+    public float NonStrikerReach { get; private set; } = BatReach;
+    public bool StrikerSliding { get; private set; }
+    public bool NonStrikerSliding { get; private set; }
+    private float up;
+
     public void Clear()
     {
         noMore = dead = false;
+        up = 0f;
+        OnTheirFeet();
         Completed = 0;
         Progress = Speed = 0f;
         Running = GoingBack = AnotherCalled = false;
@@ -81,10 +94,45 @@ public class RunningRules
         dead = true;
     }
 
+    /// Metres they have still to go to the ends they are making for.
+    public float ToGo => !Running ? 0f : (GoingBack ? Progress : 1f - Progress) * Length;
+
+    /// Down he goes, bat first. False: not running, or not near enough yet.
+    public bool Slide(bool striker)
+    {
+        if (!Running || ToGo > SlideFrom || (striker ? StrikerSliding : NonStrikerSliding))
+            return false;
+        if (striker)
+            StrikerSliding = true;
+        else
+            NonStrikerSliding = true;
+        return true;
+    }
+
+    private void OnTheirFeet()
+    {
+        StrikerSliding = NonStrikerSliding = false;
+        StrikerReach = NonStrikerReach = BatReach;
+    }
+
+    /// Home. Anyone who slid has to get up before they go again.
+    private void Home()
+    {
+        up = StrikerSliding || NonStrikerSliding ? GetUp : 0f;
+        OnTheirFeet();
+    }
+
     public void Step(float dt)
     {
         if (!Running)
             return;
+        if (up > 0f)
+        {
+            up -= dt;
+            return;
+        }
+        StrikerReach = Mathf.MoveTowards(StrikerReach, StrikerSliding ? SlideReach : BatReach, SlideRate * dt);
+        NonStrikerReach = Mathf.MoveTowards(NonStrikerReach, NonStrikerSliding ? SlideReach : BatReach, SlideRate * dt);
         // Signed speed toward the far end; braking is quicker than getting going.
         float want = GoingBack ? -TopSpeed : TopSpeed;
         bool braking = Speed * want < 0f;
@@ -95,12 +143,14 @@ public class RunningRules
             Progress = 1f;
             Speed = 0f;
             Running = false;
+            Home();
         }
         else if (Progress >= 1f)
         {
             Completed++;
             Progress = 0f;
             Speed = 0f;   // the turn: from a standstill
+            Home();
             Running = AnotherCalled;
             AnotherCalled = false;
         }
@@ -109,6 +159,7 @@ public class RunningRules
             Progress = 0f;
             if (GoingBack)
             {
+                Home();
                 Speed = 0f;
                 Running = GoingBack = AnotherCalled = false;
             }
@@ -125,11 +176,18 @@ public class RunningRules
     /// bat is in (Law 38: until they cross, the one who left it).
     public eRunOut StumpsBroken(bool strikersEnd)
     {
-        if (!Running || ShortOf(strikersEnd) <= BatReach)
+        if (!Running || ShortOf(strikersEnd) <= ReachAt(strikersEnd))
             return eRunOut.NotOut;
-        bool strikerNearer = strikersEnd ? StrikerAlong < 0.5f : StrikerAlong >= 0.5f;
-        return strikerNearer ? eRunOut.Striker : eRunOut.NonStriker;
+        return StrikerNearer(strikersEnd) ? eRunOut.Striker : eRunOut.NonStriker;
     }
+
+    private bool StrikerNearer(bool strikersEnd) => strikersEnd ? StrikerAlong < 0.5f : StrikerAlong >= 0.5f;
+
+    /// How far ahead of him the bat of the batter nearer that end reaches.
+    public float ReachAt(bool strikersEnd) => StrikerNearer(strikersEnd) ? StrikerReach : NonStrikerReach;
+
+    /// Whether the striker is the one making for that end (the other batter makes for the other).
+    public bool StrikerMakingFor(bool strikersEnd) => (Completed % 2 == 0 != GoingBack) != strikersEnd;
 
     /// Seconds for one run from a standstill, or from `progress` at `speed`.
     public static float TimeFor(float progress, float speed)
@@ -143,16 +201,43 @@ public class RunningRules
     }
 
     /// Seconds until this run is done as it is going now (a full run if they are standing).
-    public float TimeLeft => TimeFor(Running ? Progress : 0f, Mathf.Max(0f, Speed));
+    public float TimeLeft => Mathf.Max(0f, up) + TimeFor(Running ? Progress : 0f, Mathf.Max(0f, Speed));
 }
 
 /// <summary>The field's side of a run out: how long a throw takes and how likely it is to hit.</summary>
 public static class RunOutRules
 {
     /// Picked up and into the throw when a run is on; with nobody running he takes his time.
-    public const float QuickHold = 0.25f;
+    public const float QuickHold = 0.2f;
+    /// How much quicker he throws, and moves, with a run out on; and slower with the ball dead, or
+    /// with nobody running and it all but stopped.
+    public const float HurriedThrow = 1.15f, HurriedLegs = 1.08f, RelaxedThrow = 0.9f, RelaxedLegs = 0.8f;
+    /// A ball slower than this (m/s) is one to stroll to.
+    public const float Strolling = 5f;
     /// The throw's arm comes over this long after he starts it (AnimatedFielder's release).
-    public const float WindUp = 0.82f;
+    public const float WindUp = 0.82f / HurriedThrow;
+
+    /// How fast the fielders move, against their usual: quicker for a run, easier for nothing.
+    public static float Legs(bool batterRunning, bool bounced, float ballSpeed) =>
+        batterRunning ? HurriedLegs : bounced && ballSpeed < Strolling ? RelaxedLegs : 1f;
+
+    /// From further than this (m), when the batters will be home anyway, it comes in through a man on the way.
+    public const float RelayOver = 40f;
+    private const float RelayOffLine = 12f, RelayNearest = 14f;
+
+    public static bool RelayIt(float metres, float batterHome, float throwTime) =>
+        metres > RelayOver && batterHome < WindUp + throwTime - 0.3f;
+
+    /// Is this man on the way: well short of both ends of the throw, and near enough its line? Then how
+    /// far from the middle of it he is (m), or infinity.
+    public static float OnTheWay(Vector3 thrower, Vector3 stumps, Vector3 man)
+    {
+        Vector3 line = new Vector3(stumps.x - thrower.x, 0f, stumps.z - thrower.z), to = new Vector3(man.x - thrower.x, 0f, man.z - thrower.z);
+        float length = line.magnitude, along = Vector3.Dot(to, line / Mathf.Max(length, 0.01f));
+        float off = (to - line / Mathf.Max(length, 0.01f) * along).magnitude;
+        return along < RelayNearest || along > length - RelayNearest || off > RelayOffLine
+            ? float.PositiveInfinity : Mathf.Abs(along - length * 0.5f) + off;
+    }
     /// The keeper or bowler, from taking it to the bails coming off.
     public const float BreakTime = 0.25f;
 

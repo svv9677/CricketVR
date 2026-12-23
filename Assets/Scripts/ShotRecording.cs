@@ -30,6 +30,8 @@ public sealed class ShotRecording
     public readonly float Interval;
     /// Poses of the players and the stumps; null when there is nothing to pose (the nets).
     public readonly PoseTrack Poses;
+    /// The two running batters (ReplayActors.AddRunners); null until they are on, and in a saved clip.
+    public PoseTrack Runners;
 
     /// Time.time of the first sample still held.
     public float StartedAt { get; private set; }
@@ -68,6 +70,7 @@ public sealed class ShotRecording
         ContactPoint = Vector3.zero;
         PartnerBall = false;
         Poses?.Clear();
+        Runners?.Clear();
     }
 
     public Sample this[int index] => samples[(first + index) % samples.Length];
@@ -93,6 +96,7 @@ public sealed class ShotRecording
         dropped += over * Interval;
         StartedAt += over * Interval;
         Poses?.DropBefore(dropped);
+        Runners?.DropBefore(dropped);
     }
 
     /// Seconds from Begin (what the recorder stamps poses with) for a time on this recording.

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// A hit ball (or byes) with the batters running, in every mode. The player calls the runs: A for a run,
-/// and again for another; B sends them to their nearest ends. The ball stays live after it is picked
+/// A hit ball (or byes) with the batters running, in every mode. The player calls the runs: the right
+/// trigger for a run, and again for another; the left sends them to their nearest ends. The ball stays live after it is picked
 /// up: the fielder throws at the end where he is more likely to get someone, at the stumps or to the
 /// keeper or bowler who has come up to them, and a batter short of his ground when they are broken is
 /// run out. HUD scores the runs finished (Completed) and the run out (Out) once the ball is dead.
@@ -28,6 +28,15 @@ public class RunPlay : MonoBehaviour
     public static bool JustBeat(bool isKeeper) =>
         Instance != null && Instance.Overthrow && Instance.strikersEnd == isKeeper && Time.time - Instance.since < BeatenFor;
     private const float BeatenFor = 1.5f;
+    public static bool JustBeat(AnimatedFielder f) =>
+        (f.IsBowler && JustBeat(false)) ||
+        (Instance != null && ((Instance.cover[0] == f && JustBeat(false)) || (Instance.cover[1] == f && JustBeat(true))));
+
+    /// How fast the fielders are moving, against their usual (RunOutRules.Legs).
+    public static float Legs => Instance != null && Instance.Live && Time.time - Instance.hitAt > Seen
+        ? RunOutRules.Legs(Instance.rules.Running, Instance.main.theBallScript.bounced,
+                           Instance.main.theBallRigidBody.isKinematic ? 0f : Instance.main.theBallRigidBody.linearVelocity.magnitude)
+        : 1f;
 
     /// The ball is in play and the batters may be running.
     public bool Live { get; private set; }
@@ -40,6 +49,8 @@ public class RunPlay : MonoBehaviour
 
     private enum Phase { Loose, Held, Throwing, Flying, AtStumps, Broken, Decision }
 
+    /// The hands tighten on the bat as it meets the ball, triggers and all: no call that soon (s).
+    private const float SqueezeTime = 0.3f;
     /// Everyone has seen the shot by now (s after it).
     private const float Seen = 0.35f;
     /// The prompt shows for a tight one; automatic running wants more in hand.
@@ -68,6 +79,12 @@ public class RunPlay : MonoBehaviour
     private float hitAt, since;
     private bool strikersEnd, atStumps, meetIsCatch, thrown;
     private Vector3 flightTo, thrownFrom;
+    /// The end a person has called for this ball's next throw.
+    private bool called, calledStrikersEnd;
+    /// Who has come in to an end its own man has left: [0] the bowler's, [1] the striker's.
+    private readonly AnimatedFielder[] cover = new AnimatedFielder[2];
+    /// The man on the way this throw is going to.
+    private AnimatedFielder relay;
 
     private void Awake() => Instance = this;
 
@@ -104,7 +121,8 @@ public class RunPlay : MonoBehaviour
             phase = Phase.Loose;
             holder = receiver = null;
             hitAt = Time.time;
-            meetIsCatch = thrown = false;
+            meetIsCatch = thrown = called = false;
+            relay = cover[0] = cover[1] = null;
             Live = true;
         }
         else if (s != eGameState.InGame_BallHitLoop)
@@ -113,13 +131,22 @@ public class RunPlay : MonoBehaviour
 
     // ---- What the rest of the game asks -----------------------------------------------------------
 
-    /// B: true when it was "No!" to the batters (Main).
+    /// The left trigger: true when it was "No!" to the batters (Main).
     public static bool TookStop()
     {
         if (Instance == null || !Instance.Live || !Instance.rules.Running || Time.timeScale <= 0f)
             return false;
         Instance.rules.Stop();
         return true;
+    }
+
+    /// The laptop's bowler wants the throw at this end (E10): there it goes, at once if a man has it.
+    public static void CallThrow(bool strikersEnd)
+    {
+        if (Instance == null || !Instance.Live || Instance.phase > Phase.Held)
+            return;
+        Instance.called = true;
+        Instance.calledStrikersEnd = strikersEnd;
     }
 
     /// A ball off the ground is in this man's hands (null: the keeper's). True while it is still
@@ -143,9 +170,10 @@ public class RunPlay : MonoBehaviour
         if (Instance == null || !Instance.Live)
             return false;
         bool isKeeper = f.IsKeeper;
-        if (!isKeeper && !(f is AnimatedFielder a && a.IsBowler))
+        bool covers = !isKeeper && (ReferenceEquals(f, Instance.cover[0]) || ReferenceEquals(f, Instance.cover[1]));
+        if (!isKeeper && !covers && !(f is AnimatedFielder a && a.IsBowler))
             return false;
-        Vector3 spot = Spot(isKeeper);
+        Vector3 spot = covers ? CoverSpot(ReferenceEquals(f, Instance.cover[1])) : Spot(isKeeper);
         if (Flat(f.Position - spot).magnitude > (isKeeper ? 0.9f : 0.2f))
             f.SetTarget(spot);
         else
@@ -159,17 +187,93 @@ public class RunPlay : MonoBehaviour
         ? new Vector3(BallDelivery.BatsmanStumpsX, 0f, 0f)
         : new Vector3(BallDelivery.BowlerStumpsX - 0.15f, 0f, -0.65f * EndPose.NonStrikerSide);
 
+    /// Beside the stumps, on the side the batters are not running.
+    private static Vector3 CoverSpot(bool strikers) =>
+        strikers ? new Vector3(BallDelivery.BatsmanStumpsX + 0.15f, 0f, -0.65f * EndPose.NonStrikerSide) : Spot(false);
+
+    /// Whoever is after the ball may be the keeper or the bowler: the nearest man free takes his stumps.
+    public static void CoverTheEnds(IFielder chasing, IFielder backing)
+    {
+        if (Instance == null || !Instance.Live || Time.time - Instance.hitAt < CoverAfter)
+            return;
+        Instance.Cover(true, Instance.keeper, chasing, backing);
+        Instance.Cover(false, Bowler(), chasing, backing);
+    }
+
+    /// The bowler is a fielder by this long after the hit (s); and the furthest a man comes in from (m).
+    private const float CoverAfter = 0.8f, CoverFrom = 45f;
+
+    private void Cover(bool end, IFielder own, IFielder chasing, IFielder backing)
+    {
+        ref AnimatedFielder now = ref cover[end ? 1 : 0];
+        Vector3 spot = CoverSpot(end);
+        bool HasIt(IFielder f) => ReferenceEquals(f, chasing) || ReferenceEquals(f, backing);
+        // His own man is there or free to be, or whoever has gone for the ball is at these stumps himself.
+        if ((own as Object != null && own.Available && !HasIt(own)) ||
+            (chasing as Object != null && Flat(chasing.Position - spot).magnitude < 2f * AtSpot && phase != Phase.Loose))
+        {
+            now = null;
+            return;
+        }
+        if (now != null && (now.Available || ReferenceEquals(now, receiver)) && !HasIt(now))
+            return;
+        now = null;
+        float nearest = CoverFrom;
+        foreach (AnimatedFielder f in AnimatedFielder.All)
+        {
+            if (f == null || f.IsBowler || !f.Available || HasIt(f) || f == cover[end ? 0 : 1] || f == relay)
+                continue;
+            float d = Flat(f.Position - spot).magnitude;
+            if (d < nearest) { now = f; nearest = d; }
+        }
+    }
+
     // ---- Each frame -------------------------------------------------------------------------------
 
     private void Update()
     {
         if (!Live)
             return;
-        if (CanCall && main.GetButton(XRButton.A))
+        if (CanCall && Time.time - hitAt > SqueezeTime && main.GetButton(XRButton.RightTrigger))
             rules.Call();
         if (GameSettings.AutoRun)
             RunForHim();
+        ReachForIt();
         rules.Step(Time.deltaTime);
+    }
+
+    // ---- Sliding in -------------------------------------------------------------------------------
+
+    /// The throw is at the end the player is making for, and it may be close: he should push the bat in.
+    public bool SlideOn => ThrowIsAt(PlayersEnd) && rules.ToGo < SlideSoon &&
+                           !(PlayerEnd.NonStriker ? rules.NonStrikerSliding : rules.StrikerSliding);
+    private const float SlideSoon = 7f;
+    /// A batter who slides for himself does so this far out (m).
+    private const float SlidesAt = 2.6f;
+    private readonly BatPush push = new BatPush();
+
+    private bool PlayersEnd => rules.StrikerMakingFor(true) != PlayerEnd.NonStriker;
+    private bool ThrowIsAt(bool end) => Live && rules.Running && !Appeal.Deciding && strikersEnd == end && relay == null &&
+                                        (phase == Phase.Throwing || phase == Phase.Flying || phase == Phase.AtStumps);
+
+    /// The player's own bat goes in when he pushes a hand out; his partner's, and his own if he leaves
+    /// the running to the game, when the ball is coming to that end.
+    private void ReachForIt()
+    {
+        bool pushed = push.Pushed(Time.time);
+        if (!rules.Running)
+            return;
+        bool striker = !PlayerEnd.NonStriker;
+        if (pushed || (GameSettings.AutoRun && ThrowIsAt(PlayersEnd) && rules.ToGo < SlidesAt))
+        {
+            if (rules.Slide(striker))
+            {
+                XRInput.SendHaptics(true, 0.6f, 0.15f);
+                XRInput.SendHaptics(false, 0.6f, 0.15f);
+            }
+        }
+        if (ThrowIsAt(!PlayersEnd) && rules.ToGo < SlidesAt)
+            rules.Slide(!striker);
     }
 
     /// After the hands and the animations, like ThrowBack.
@@ -207,6 +311,10 @@ public class RunPlay : MonoBehaviour
         AnimatedFielder bowler = Bowler();
         if (bowler != null && bowler.Available && !ReferenceEquals(bowler, holder) && !ReferenceEquals(bowler, receiver))
             SendToStumps(bowler);
+        CoverTheEnds(holder as IFielder, null);
+        foreach (AnimatedFielder f in cover)
+            if (f != null && f.Available && !ReferenceEquals(f, holder) && !ReferenceEquals(f, receiver))
+                SendToStumps(f);
     }
 
     private static AnimatedFielder Bowler()
@@ -234,17 +342,45 @@ public class RunPlay : MonoBehaviour
             Go(Phase.AtStumps);
             return;
         }
-        if (holder.HeldFor < RunOutRules.QuickHold)
+        if (holder.HeldFor < RunOutRules.QuickHold && !called)
             return;
+        bool told = called;
         PickEnd(holder.Position);
-        holder.BeginThrow(new Vector3(StumpsX(strikersEnd), 1f, 0f));
+        relay = told ? null : OnTheWay();
+        if (relay != null)
+            relay.Stop();
+        holder.BeginThrow(relay != null ? relay.CatchPointFrom(holder.Position) : new Vector3(StumpsX(strikersEnd), 1f, 0f), RunOutRules.HurriedThrow);
         Go(Phase.Throwing);
+    }
+
+    /// From the deep with nobody to run out: the man to throw it in through, or null.
+    private AnimatedFielder OnTheWay()
+    {
+        Vector3 stumps = new Vector3(StumpsX(strikersEnd), 0f, 0f);
+        if (!RunOutRules.RelayIt(Flat(holder.Position - stumps).magnitude, rules.TimeLeft, ThrowTime(holder.Position, strikersEnd)))
+            return null;
+        AnimatedFielder best = null;
+        float least = float.PositiveInfinity;
+        foreach (AnimatedFielder f in AnimatedFielder.All)
+        {
+            if (f == null || f.IsBowler || !f.Available || ReferenceEquals(f, holder) || f == cover[0] || f == cover[1])
+                continue;
+            float d = RunOutRules.OnTheWay(holder.Position, stumps, f.Position);
+            if (d < least) { best = f; least = d; }
+        }
+        return best;
     }
 
     /// The batters get home at both ends together, so it is the end the ball can be at first; one
     /// with a man at it is worth waiting a little longer for.
     private void PickEnd(Vector3 from)
     {
+        if (called)
+        {
+            strikersEnd = calledStrikersEnd;
+            called = false;
+            return;
+        }
         float Cost(bool end)
         {
             float t = ThrowTime(from, end);
@@ -267,8 +403,8 @@ public class RunPlay : MonoBehaviour
         Vector3 from = holder.ReleasePoint;
         thrownFrom = holder.Position;
         float time = ThrowTime(from, strikersEnd);
-        receiver = ManAt(strikersEnd, time);
-        atStumps = rules.Running && RunOutRules.GoForStumps(receiver != null, rules.TimeLeft, time) || receiver == null;
+        receiver = relay != null ? relay : ManAt(strikersEnd, time);
+        atStumps = relay == null && rules.Running && RunOutRules.GoForStumps(receiver != null, rules.TimeLeft, time) || receiver == null;
         flightTo = atStumps ? new Vector3(StumpsX(strikersEnd), BailHeight, 0f) : receiver.CatchPointFrom(thrownFrom);
         flight.Plan(from, flightTo, ThrowFlight.FielderDirect, QuickAim);
         Debug.Log($"[RunPlay] {holder.Name} throws {Flat(flightTo - from).magnitude:F0} m to the {(strikersEnd ? "striker's" : "bowler's")} end, " +
@@ -282,7 +418,7 @@ public class RunPlay : MonoBehaviour
         Collider c = main.theBall.GetComponent<Collider>();
         if (c != null)
             c.enabled = false;   // Main switches it back on at the next release
-        thrown = true;
+        thrown |= relay == null;
         if (atStumps)
             BackUp();
         Go(Phase.Flying);
@@ -319,6 +455,16 @@ public class RunPlay : MonoBehaviour
         PutBall(at);
         if (t < flight.Time)
             return;
+        if (relay != null)
+        {
+            // Into the man on the way, who turns and throws it on.
+            relay.TakeThrow(velocity);
+            holder = relay;
+            holderName = relay.Name;
+            receiver = relay = null;
+            Go(Phase.Held);
+            return;
+        }
         rules.NoMore();
         if (!atStumps)
         {
@@ -369,13 +515,17 @@ public class RunPlay : MonoBehaviour
             else
             {
                 Go(Phase.Broken);
-                Appeal.Up(false, Appeal.StumpsPause, "Just in");
+                float inBy = rules.ReachAt(strikersEnd) - (rules.Running ? rules.ShortOf(strikersEnd) : 0f);
+                if (inBy < AppealRules.TooClose)
+                    Appeal.UpToThird(false, "Just in", Look(), null);
+                else
+                    Appeal.Up(false, Appeal.StumpsPause, "Just in");
             }
             return;
         }
         Out = gone;
         OutAtStrikersEnd = strikersEnd;
-        float shortBy = rules.ShortOf(strikersEnd);
+        float shortBy = rules.ShortOf(strikersEnd), reach = rules.ReachAt(strikersEnd);
         rules.BallDead();
         Dismissals.GiveRunOut();
         if (shortBy > AppealRules.CloseRunOut)
@@ -384,8 +534,14 @@ public class RunPlay : MonoBehaviour
             return;
         }
         Go(Phase.Decision);
-        Appeal.Up(true, Appeal.StumpsPause, "", Dead);
+        if (shortBy - reach < AppealRules.TooClose)
+            Appeal.UpToThird(true, "", Look(), Dead);
+        else
+            Appeal.Up(true, Appeal.StumpsPause, "", Dead);
     }
+
+    /// The third umpire's camera, on the far side of the pitch from where the ball came in.
+    private ReviewShot Look() => ReviewShot.AtCrease(strikersEnd, Time.time, thrownFrom.z > 0f ? -1f : 1f);
 
     /// Past the stumps, and nobody has it: a ball in the field again, for whoever is backing up to
     /// chase and for the batters to run on.
@@ -444,9 +600,13 @@ public class RunPlay : MonoBehaviour
             case Phase.Loose:
                 if (field == null || !field.FieldedIn(out float meet, out Vector3 at, out meetIsCatch))
                     return float.MaxValue;   // nobody gets there before the rope
-                return meet + windUp + Nearest(at);
+                return meet * Legs / RunOutRules.HurriedLegs + windUp + Nearest(at);   // they hurry once a run is called
             case Phase.Held:
                 return Mathf.Max(0f, windUp - holder.HeldFor) + Nearest(holder.Position);
+            case Phase.Throwing when relay != null:
+                return Mathf.Max(0f, RunOutRules.WindUp - (Time.time - since)) + Between(holder.Position, relay.Position) + windUp + Nearest(relay.Position);
+            case Phase.Flying when relay != null:
+                return Mathf.Max(0f, flight.Time - (Time.time - since)) + windUp + Nearest(relay.Position);
             case Phase.Throwing:
                 return Mathf.Max(0f, RunOutRules.WindUp - (Time.time - since)) + ThrowTime(holder.Position, strikersEnd);
             case Phase.Flying:
@@ -489,16 +649,20 @@ public class RunPlay : MonoBehaviour
     private static float ThrowTime(Vector3 from, bool strikers) =>
         ThrowFlight.TimeFor(Flat(from - new Vector3(StumpsX(strikers), 0f, 0f)).magnitude, ThrowFlight.FielderDirect, QuickAim);
 
-    /// The keeper (or the bowler), if he will be at those stumps `within` seconds from now.
+    private static float Between(Vector3 a, Vector3 b) => ThrowFlight.TimeFor(Flat(a - b).magnitude, ThrowFlight.FielderDirect, QuickAim);
+
+    /// The keeper (or the bowler), or the man covering for him, if he will be at those stumps `within` seconds from now.
     private IThrowPlayer ManAt(bool strikers, float within)
     {
         AnimatedFielder bowler = strikers ? null : Bowler();
-        IFielder man = strikers ? keeper : bowler;
-        if (man as Object == null || ReferenceEquals(man, holder) || !man.Available)
-            return null;
-        float d = Flat(man.Position - Spot(strikers)).magnitude - AtSpot;
-        return d <= within * man.RunSpeed ? (IThrowPlayer)man : null;
+        IFielder own = strikers ? keeper : bowler;
+        AnimatedFielder other = cover[strikers ? 1 : 0];
+        return WillBeAt(own, Spot(strikers), within) ? (IThrowPlayer)own : WillBeAt(other, CoverSpot(strikers), within) ? other : null;
     }
+
+    private bool WillBeAt(IFielder man, Vector3 spot, float within) =>
+        man as Object != null && !ReferenceEquals(man, holder) && man.Available &&
+        Flat(man.Position - spot).magnitude - AtSpot <= within * man.RunSpeed;
 
     private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 }

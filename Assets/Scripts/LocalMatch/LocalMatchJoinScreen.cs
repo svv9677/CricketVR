@@ -209,7 +209,11 @@ namespace CricketVR.LocalMatch
                     LocalBatters.Pick(LocalMatchSession.Machine.State.battingPlayer, swapped: false);
                 if (LocalMatchSession.Machine != null)
                     LocalMatchSession.Machine.State.battingHand = (int)GameSettings.BattingStyle;
-                RefreshUI($"<color=#22C55E>Joined room {msg.code}!</color> Press Enter Stadium when ready.");
+                client?.Send(new LocalWireMessage { type = "hello", build = LocalVersion.Current });
+                string behind = LocalVersion.Message(msg.config != null ? msg.config.build : 0, onHeadset: true);
+                RefreshUI(behind.Length > 0
+                    ? $"<color=#F59E0B>Joined room {msg.code}. {behind}</color>"
+                    : $"<color=#22C55E>Joined room {msg.code}!</color> Press Enter Stadium when ready.");
             }
             else if (msg.type == "update_config" && joined && msg.config != null)
             {

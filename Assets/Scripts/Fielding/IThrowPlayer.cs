@@ -19,8 +19,8 @@ public interface IThrowPlayer
     /// Where he is, on the ground.
     Vector3 Position { get; }
 
-    /// Turn to `target` and start the throw.
-    void BeginThrow(Vector3 target);
+    /// Turn to `target` and start the throw, this much quicker than usual.
+    void BeginThrow(Vector3 target, float quick = 1f);
     /// The throw has reached the moment the ball leaves the hand.
     bool ReadyToRelease { get; }
     /// Let go of it: ThrowBack flies it from here.

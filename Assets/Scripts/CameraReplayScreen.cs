@@ -99,7 +99,7 @@ public partial class CameraReplay
         if (screenRenderer == null)
             return;
         bool live = mainForScreen != null && LiveBall(mainForScreen.gameState);
-        screenRenderer.enabled = wanted && displaying && screenLit && !live;
+        screenRenderer.enabled = displaying && screenLit && (reviewing || (wanted && !live));
     }
 
     /// Put there at once, where the player is when he asks: no flight in from anywhere, and not
@@ -127,7 +127,11 @@ public partial class CameraReplay
             CaptureScreenFrame(head.position);
 
         // Straight ahead of the player's fixed spot (MenuLayout), not wherever they are looking.
-        if (!MenuLayout.TryGetEye(out Vector3 eyePoint, out Vector3 forward))
+        // Out at the running view there is no such spot: in front of where he is looking.
+        Vector3 eyePoint, forward;
+        if (reviewing && RunView.Away)
+            GazePose(out eyePoint, out forward);
+        else if (!MenuLayout.TryGetEye(out eyePoint, out forward))
         {
             eyePoint = head.position;
             forward = Vector3.ProjectOnPlane(head.forward, Vector3.up);

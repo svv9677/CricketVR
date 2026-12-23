@@ -45,6 +45,8 @@ namespace CricketVR.LocalMatch
         /// The last over of a chase: both players go for this many off six balls (0: an ordinary match).
         public int lastOverTarget;
         public int timingDifficulty = (int)eTimingDifficulty.Medium;
+        /// The laptop page's version (LocalVersion); 0 from before there was one.
+        public int build;
 
         public bool IsLastOver => lastOverTarget > 0;
         /// "5 overs", "1 over", "Last over: 12 to win".
@@ -146,6 +148,35 @@ namespace CricketVR.LocalMatch
     }
 
     /// <summary>
+    /// An appeal, as the bowler's laptop shows it: the words, whether the bowler may ask for a review, and
+    /// what is on the third umpire's screen (from one camera, over the frames the laptop already has).
+    /// </summary>
+    [Serializable]
+    public class LocalReview
+    {
+        public string title = "", caption = "";
+        /// The bowler may ask, for this long.
+        public bool mayAsk;
+        public float seconds;
+        public int bowlerLeft, batterLeft;
+
+        /// Part of the ball to show, in its own time, and the camera.
+        public float from, to, speed = 1f, fov = 20f;
+        public Vector3 eye, at;
+        /// Ball tracking: where it went and was going, and the three answers.
+        public bool tracking;
+        public Vector3[] path = new Vector3[0], ahead = new Vector3[0];
+        public int pitching, impact, wickets;
+        public string pitchingText = "", impactText = "", wicketsText = "";
+
+        public BallTracking Read => new BallTracking
+        {
+            pitching = (eTracking)pitching, impact = (eTracking)impact, wickets = (eTracking)wickets,
+            pitchingText = pitchingText, impactText = impactText, wicketsText = wicketsText,
+        };
+    }
+
+    /// <summary>
     /// Flat JSON envelope compatible with Unity's JsonUtility for all control-plane messages.
     /// </summary>
     [Serializable]
@@ -167,6 +198,8 @@ namespace CricketVR.LocalMatch
         public bool roundTheWicket;
         public bool swapSides;
         public bool aiBowling;
+        public int build;               // hello: the headset's version (LocalVersion)
+        public bool strikersEnd;        // throw_end
         public long t;
 
         public LocalMatchConfig config;
@@ -176,6 +209,7 @@ namespace CricketVR.LocalMatch
         public LocalFieldUpdate lastField;
         public LocalDeliveryCommand delivery;
         public LocalBallResult ballResult;
+        public LocalReview review;
     }
 
     /// <summary>

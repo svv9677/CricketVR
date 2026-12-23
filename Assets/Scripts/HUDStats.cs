@@ -158,6 +158,18 @@ public partial class HUD
     /// A wicket fell on this ball: "W", or a run out's "1W", "1lbW", "2nbW", "2wdW".
     public static bool IsWicket(string entry) => entry.EndsWith("W");
 
+    /// Stumped (or hit wicket) off a wide: the wide's run counts, the ball does not, and he is out ("wdW").
+    void ScoreWideWicket()
+    {
+        AddRuns(10);
+        TakeLastEntry();
+        CurrentBowler.Wickets++;
+        LastDismissal = Dismissal(CurrentBatsman);
+        pendingOut = CurrentBatsman;
+        IncrementWickets();
+        BowledBalls.Add("wdW");
+    }
+
     /// A run out (RunPlay): the runs they had finished count, and the side loses a wicket the bowler
     /// does not get. Either batter may be the one; the new man takes the end he was run out at.
     void ScoreRunOut()

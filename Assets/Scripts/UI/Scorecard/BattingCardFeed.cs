@@ -78,8 +78,17 @@ public sealed class BattingCardFeed
     public BattingCard Build(HUD hud, string team)
     {
         UseBook(hud.Batsmen);
+        BackIn(hud.CurrentBatsman);
+        BackIn(hud.CurrentRunner);
         return BattingCard.Build(team, hud.Batsmen, hud.CurrentBatsman, hud.CurrentRunner, outs,
                                  hud.Runs, hud.Wickets, hud.Overs, hud.Balls);
+    }
+
+    /// Retired hurt, and batting again.
+    private void BackIn(Batsman b)
+    {
+        if (b != null && outs.TryGetValue(b, out string how) && how.StartsWith(HUD.RetiredHurt))
+            outs.Remove(b);
     }
 
     private void OnBatterOut(Batsman b, string dismissal) => Record(b, dismissal);

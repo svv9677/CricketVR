@@ -72,9 +72,11 @@ public static class ReplayOverlayBuilder
         TMP_Text bowler = Text(Region(bar, 0.67f, 0.99f), "Bowler", 17f, TextAlignmentOptions.Left);
 
         RectTransform replay = Box(root.transform, "Replay Tag", Accent, new Vector2(0f, 1f), new Vector2(0f, 1f), 0f, 0f);
-        replay.sizeDelta = new Vector2(120f, 34f);
-        replay.anchoredPosition = new Vector2(24f + 60f, -24f - 17f);
-        Text(replay, "Replay", 20f, TextAlignmentOptions.Center).text = "<b>REPLAY</b>";
+        replay.sizeDelta = new Vector2(190f, 34f);
+        replay.anchoredPosition = new Vector2(24f + 95f, -24f - 17f);
+        TMP_Text title = Text(replay, "Replay", 20f, TextAlignmentOptions.Center);   // "THIRD UMPIRE" in a review
+        title.text = "<b>REPLAY</b>";
+        TrackingPanel tracking = ReviewScreenBuilder.Panel(root.transform, new Vector2(190f, 58f), 19f, new Vector2(-20f, -20f));
         SixCard six = SixCardBuilder.Build(root.transform);
         canvas.enabled = false;
 
@@ -83,6 +85,8 @@ public static class ReplayOverlayBuilder
         so.FindProperty("score").objectReferenceValue = score;
         so.FindProperty("batters").objectReferenceValue = batters;
         so.FindProperty("bowler").objectReferenceValue = bowler;
+        so.FindProperty("tag").objectReferenceValue = title;
+        so.FindProperty("tracking").objectReferenceValue = tracking;
         so.FindProperty("sixCard").objectReferenceValue = six;
         so.ApplyModifiedPropertiesWithoutUndo();
 

@@ -108,6 +108,34 @@ public class LocalMatchTests
     }
 
     [Test]
+    public void LocalFieldRules_TellTheBowlerTheLimit_AndWhenItChanges()
+    {
+        Assert.AreEqual("POWERPLAY 2/6 · max 2 outside ring", LocalFieldRules.LimitText(1, 20));
+        Assert.AreEqual("Max 5 outside ring", LocalFieldRules.LimitText(6, 20));
+        Assert.AreEqual("Max 5 outside ring", LocalFieldRules.LimitText(0, 1), "one over has no powerplay");
+        Assert.AreEqual("", LocalFieldRules.LimitChange(5, 20));
+        StringAssert.StartsWith("Powerplay over: 5", LocalFieldRules.LimitChange(6, 20));
+        StringAssert.StartsWith("Powerplay over: 4", LocalFieldRules.LimitChange(10, 50));
+        StringAssert.StartsWith("New limit: 5", LocalFieldRules.LimitChange(40, 50));
+        Assert.AreEqual("", LocalFieldRules.LimitChange(20, 20), "the innings is over");
+    }
+
+    [Test]
+    public void LocalFieldRules_ShowWhoBreaksTheLimit()
+    {
+        FieldSets.Ground open = LocalFieldRules.MakeGround(6, 20, eBattingStyle.RightHanded, eSwingType.Pace);
+        FieldSets.Ground pp = LocalFieldRules.MakeGround(0, 20, eBattingStyle.RightHanded, eSwingType.Pace);
+        Vector3[] spread = LocalFieldRules.BuildPreset(LocalFieldRules.Preset.Death, open);
+        LocalFieldRules.Validation v = LocalFieldRules.Validate(spread, pp);
+        Assert.IsFalse(v.isValid);
+        foreach (Vector3 p in spread)
+            Assert.AreEqual(!FieldSets.InsideRing(p, pp), LocalFieldRules.Offends(p, pp, v));
+        v = LocalFieldRules.Validate(spread, open);
+        foreach (Vector3 p in spread)
+            Assert.IsFalse(LocalFieldRules.Offends(p, open, v), "a legal field offends nobody");
+    }
+
+    [Test]
     public void LocalFieldRules_FlagsPowerplayViolationAndClampsRadar()
     {
         FieldSets.Ground pp = LocalFieldRules.MakeGround(0, 20, eBattingStyle.RightHanded, eSwingType.Pace);

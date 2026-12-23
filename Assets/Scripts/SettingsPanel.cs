@@ -63,6 +63,8 @@ public partial class SettingsPanel : MonoBehaviour
 
     [Header("View & Comfort")]
     public SliderRow cameraHeightSlider;
+    public SegmentedControl runCamera;         // Glide, Blink, Stay (eRunCamera)
+    public SegmentedControl vignette;          // Off, On
 
     [Header("Audio: one slider per GameAudio.Channel, 0-200%")]
     public SliderRow masterVolume;
@@ -178,6 +180,10 @@ public partial class SettingsPanel : MonoBehaviour
             batController.SetValueWithoutNotify(GameSettings.BatInLeftHand(m != null ? m.BattingStyle : GameSettings.BattingStyle) ? 0 : 1);
         if (running != null)
             running.SetValueWithoutNotify(GameSettings.AutoRun ? 1 : 0);
+        if (runCamera != null)
+            runCamera.SetValueWithoutNotify((int)GameSettings.RunCamera);
+        if (vignette != null)
+            vignette.SetValueWithoutNotify(GameSettings.Vignette ? 1 : 0);
         if (overlayToggle != null)
             overlayToggle.SetIsOnWithoutNotify(GameSettings.OverlayVisible);
         if (bowlerArm != null)
@@ -309,6 +315,8 @@ public partial class SettingsPanel : MonoBehaviour
     }
 
     public void OnRunning(int index) => GameSettings.AutoRun = index == 1;
+    public void OnRunCamera(int index) => GameSettings.RunCamera = (eRunCamera)index;
+    public void OnVignette(int index) => GameSettings.Vignette = index == 1;
 
     public void OnBowler(int index)
     {

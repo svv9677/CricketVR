@@ -110,6 +110,8 @@ public static class FamilyProfiles
         }
         m.batController = GameSettings.BatController;
         m.autoRun = GameSettings.AutoRun;
+        m.runCamera = (int)GameSettings.RunCamera;
+        m.noVignette = !GameSettings.Vignette;
         m.height = GameSettings.CameraHeight;
         m.left = BatGripCalibration.Saved(true);
         m.right = BatGripCalibration.Saved(false);
@@ -123,6 +125,8 @@ public static class FamilyProfiles
         BatGripCalibration.PutSaved(false, m.right);
         GameSettings.CameraHeight = m.height;
         GameSettings.AutoRun = m.autoRun;
+        GameSettings.RunCamera = (eRunCamera)Mathf.Clamp(m.runCamera, 0, 2);
+        GameSettings.Vignette = !m.noVignette;
         GameSettings.BatController = m.batController;
         if (CareerSettingsGuard.Pending)
             return;

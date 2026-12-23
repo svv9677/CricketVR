@@ -10,7 +10,8 @@ using UnityEngine;
 /// calling it fielded on the spot. From then until the fielder has settled - at least `Settle`
 /// seconds, on his feet (not diving, down or getting up), at most `GiveUp` - every part of him
 /// (feet, hands, head, hips) is watched: any of it over the rope makes it a boundary; otherwise
-/// it is fielded (a catch, if it had not bounced), as before. Takes in the middle of the field
+/// it is fielded (a catch, if it had not bounced), as before. With a team-mate near he flicks it back to
+/// him before he goes over (FlickBack). Takes in the middle of the field
 /// are called at once, as they always were.
 /// </summary>
 public class CatchJudge : MonoBehaviour
@@ -54,6 +55,7 @@ public class CatchJudge : MonoBehaviour
         fielder = who;
         fielderName = name;
         since = Time.time;
+        lastOut = 0f;
         ragdoll = who.GetComponent<FielderRagdoll>();
         Animator animator = who.GetComponent<Animator>();
         for (int i = 0; i < Extremities.Length; i++)
@@ -70,6 +72,8 @@ public class CatchJudge : MonoBehaviour
             fielder = null;     // the ball was decided some other way (or the next ball began)
             return;
         }
+        if (GoingOver() && FlickBack(inst))
+            return;
         if (OverTheRope())
         {
             fielder = null;
@@ -89,6 +93,57 @@ public class CatchJudge : MonoBehaviour
             inst.gameState = eGameState.InGame_BallFielded;
         }
     }
+
+    /// This near the rope (m) and still going out faster than this (m/s), he will not stop inside it.
+    private const float NearlyOver = 0.7f, GoingOut = 1.2f;
+    /// A team-mate this near takes it from him, this long in the air (s).
+    private const float MateWithin = 18f, FlickTime = 0.8f;
+    private float lastOut;
+
+    /// He has it, and is about to carry it over.
+    private bool GoingOver()
+    {
+        float furthest = Out(fielder.transform.position);
+        foreach (Transform part in parts)
+            if (part != null)
+                furthest = Mathf.Max(furthest, Out(part.position));
+        float speed = Time.deltaTime > 0f ? (furthest - lastOut) / Time.deltaTime : 0f;
+        bool known = lastOut > 0f;
+        lastOut = furthest;
+        return known && speed > GoingOut && furthest > Boundary - NearlyOver && furthest <= Boundary;
+    }
+
+    /// Back up in the air to the nearest man, before he goes over: still live, and still a catch if it
+    /// has not touched the ground (Law 33). False: nobody near.
+    private bool FlickBack(Main inst)
+    {
+        Vector3 ball = inst.theBall.transform.position;
+        AnimatedFielderManagement field = fielder.GetComponentInParent<AnimatedFielderManagement>();
+        AnimatedFielder mate = null;
+        float nearest = MateWithin;
+        foreach (AnimatedFielder f in AnimatedFielder.All)
+        {
+            if (f == null || f == fielder || !f.Available)
+                continue;
+            float d = Vector3.Distance(f.Position, fielder.transform.position);
+            if (d < nearest) { mate = f; nearest = d; }
+        }
+        if (mate == null || field == null || Over(ball))
+            return false;
+        Debug.Log($"[CatchJudge] {fielderName} flicks it back to {mate.Name}, {nearest:F0} m away");
+        fielder.FlickBack();
+        fielder = null;
+        Vector3 to = mate.Position - ball;
+        Rigidbody rb = inst.theBallRigidBody;
+        rb.position = ball;
+        rb.isKinematic = false;
+        rb.interpolation = RigidbodyInterpolation.Interpolate;
+        rb.linearVelocity = new Vector3(to.x / FlickTime, (to.y + 1.2f) / FlickTime + 0.5f * -Physics.gravity.y * FlickTime, to.z / FlickTime);
+        field.LooseAgain();
+        return true;
+    }
+
+    private static float Out(Vector3 p) => new Vector2(p.x, p.z).magnitude;
 
     private bool OverTheRope()
     {

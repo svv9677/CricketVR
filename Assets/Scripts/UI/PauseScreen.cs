@@ -23,9 +23,14 @@ public class PauseScreen : MenuScreen
     [Tooltip("The normal Resume / Settings / Main Menu row.")]
     [SerializeField] private GameObject actionRow;
 
+    [Tooltip("\"Swap batter\": only between balls of a match two people can share (RetireScreen).")]
+    [SerializeField] private GameObject swapButton;
+
     public override void OnShow()
     {
         Time.timeScale = 0f;
+        if (swapButton != null)
+            swapButton.SetActive(RetireScreen.Offered);
         ShowConfirm(false);
     }
 
@@ -48,6 +53,12 @@ public class PauseScreen : MenuScreen
     {
         if (Root != null)
             Root.Push("settings");
+    }
+
+    public void OnSwapBatter()
+    {
+        if (Root != null)
+            Root.Push("retire");
     }
 
     public void OnMainMenu()

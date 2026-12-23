@@ -12,6 +12,8 @@ public class RunnerFigure : MonoBehaviour
     private const float RunClipSpeed = 3.41f, RunsAbove = 0.8f, TurnRate = 540f;
     /// How the bat hangs from his hand: down and a little forward standing, more forward running.
     private const float StandLean = 12f, RunLean = 48f, LeanRate = 180f;
+    /// Reaching for the crease: himself down over the bat, and its toe along the ground in front of him.
+    private const float SlidePitch = 50f, SlideRate = 320f, ToeHeight = 0.03f;
 
     [SerializeField] private Animator animator;
     [SerializeField] private Transform bat;
@@ -21,6 +23,8 @@ public class RunnerFigure : MonoBehaviour
     private Transform hand, head;
     private BatGrip grip;
     private float lean = StandLean;
+    private float pitch;
+    private Quaternion heading = Quaternion.identity;
     private bool running, fitted;
 
     public Transform Bat => bat;
@@ -46,8 +50,11 @@ public class RunnerFigure : MonoBehaviour
         fitted = true;
     }
 
+    public bool Shown { get; private set; } = true;
+
     public void Show(bool shown)
     {
+        Shown = shown;
         foreach (Renderer r in renderers)
             if (r != null && r.enabled != shown)
                 r.enabled = shown;
@@ -56,19 +63,22 @@ public class RunnerFigure : MonoBehaviour
     /// Straight there, stood still.
     public void Stand(Vector3 at, Vector3 facing)
     {
-        transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing));
+        pitch = 0f;
+        heading = Quaternion.LookRotation(facing);
         Move(at, facing, 0f, 0f);
         animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
     }
 
     /// Here now, going this way at this speed.
-    public void Move(Vector3 at, Vector3 facing, float speed, float dt)
+    public void Move(Vector3 at, Vector3 facing, float speed, float dt, bool sliding = false)
     {
         // His arms too while no eye is on him: the bat follows his hand, and a replay sees it.
         animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
         transform.position = at;
-        transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(facing), TurnRate * dt);
-        bool run = speed > RunsAbove;
+        heading = Quaternion.RotateTowards(heading, Quaternion.LookRotation(facing), TurnRate * dt);
+        pitch = Mathf.MoveTowards(pitch, sliding ? SlidePitch : 0f, SlideRate * dt);
+        transform.rotation = heading * Quaternion.Euler(pitch, 0f, 0f);
+        bool run = speed > RunsAbove && !sliding;
         if (run != running)
         {
             running = run;
@@ -76,8 +86,15 @@ public class RunnerFigure : MonoBehaviour
             animator.CrossFadeInFixedTime(run ? "1 Run" : "0 Idle", 0.2f);
         }
         animator.speed = run ? Mathf.Clamp(speed / (RunClipSpeed * animator.humanScale * transform.lossyScale.y), 0.4f, 2.4f) : 1f;
-        lean = Mathf.MoveTowards(lean, run ? RunLean : StandLean, LeanRate * dt);
+        lean = Mathf.MoveTowards(lean, sliding ? Grounded() : run ? RunLean : StandLean, (sliding ? 2f : 1f) * LeanRate * dt);
     }
+
+    private float Grounded() => !fitted ? RunLean
+        : GroundedLean(hand.position.y - transform.position.y, (grip.topHandLocal - grip.toeLocal).magnitude * grip.scale);
+
+    /// How far from upright a bat held `fist` above the ground hangs with its toe on it (degrees).
+    public static float GroundedLean(float fist, float length) =>
+        Mathf.Acos(Mathf.Clamp01((fist - ToeHeight) / Mathf.Max(0.1f, length))) * Mathf.Rad2Deg;
 
     /// After the animation: the bat in his hand.
     private void LateUpdate()

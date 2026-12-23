@@ -193,6 +193,8 @@ public partial class CameraReplay : MonoBehaviour
         pending = false;
         waitFor = null;
         ready = false;
+        reviewing = false;
+        reviewCut = -1f;
         SetShown(false);
         StopDisplaying();
     }
@@ -228,11 +230,14 @@ public partial class CameraReplay : MonoBehaviour
             if (wanted)
                 BeginDisplay();
         }
-        bool film = displaying && Advance(Time.deltaTime) && ScreenInView();
+        bool film = displaying && (reviewing ? AdvanceReview(Time.deltaTime) : Advance(Time.deltaTime)) && ScreenInView();
         if (film)
         {
             actors.Apply(shot, playTime);
-            broadcast.Apply();
+            if (reviewing)
+                AimReview();
+            else
+                broadcast.Apply();
             trail?.Apply(shot, playTime, shot.ReleaseTime, shot.HasContact ? shot.ContactTime : float.MaxValue, myCamera);
             actors.SkinThisFrame(true, myCamera);
         }
@@ -273,6 +278,9 @@ public partial class CameraReplay : MonoBehaviour
         // From the bowler's last strides to the end of the play (ShowReplayWhen).
         playFrom = Mathf.Max(0f, shot.ReleaseTime - leadIn);
         playTo = loaded != null ? shot.Duration : Mathf.Min(shot.Duration, endAt - shot.StartedAt);
+        // Not the wait for the third umpire.
+        if (loaded == null && reviewCut > shot.StartedAt)
+            playTo = Mathf.Min(playTo, reviewCut - shot.StartedAt);
         if (playTo <= playFrom)
             return;
         ShotDistance six = ShotDistance.Instance;
@@ -406,7 +414,8 @@ public partial class CameraReplay : MonoBehaviour
         if (camera != myCamera || actors == null)
             return;
         actors.SetReplayView(true);
-        trail?.Show(displaying);
+        trail?.Show(displaying && !(reviewing && review.tracking));
+        track?.Show(reviewing);
     }
 
     private void EndCamera(ScriptableRenderContext context, Camera camera)
@@ -416,6 +425,7 @@ public partial class CameraReplay : MonoBehaviour
         actors.SetReplayView(false);
         actors.SkinThisFrame(false);
         trail?.Show(false);
+        track?.Show(false);
         if (!screenLit && displaying && targetMat != null)
         {
             targetMat.SetFloat(OnId, 1f);   // only now: before its first frame `view` holds the last replay

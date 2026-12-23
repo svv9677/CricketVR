@@ -7,6 +7,10 @@ using NUnit.Framework;
 /// </summary>
 public class StumpRulesTests
 {
+    [Test]
+    public void ABallInTheKeepersGlovesBowlsNobody() =>
+        Assert.IsFalse(StumpRules.CountsAsBowled(true, eGameState.InGame_DeliverBallLoop, true));
+
     private static readonly eGameState[] Live =
         { eGameState.InGame_DeliverBallLoop, eGameState.InGame_BallHit, eGameState.InGame_BallHitLoop };
 

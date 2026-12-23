@@ -108,6 +108,7 @@ public partial class HUD : MonoBehaviour
         KeepActions(before, Bowlers);
         BowlingAttack.NewInnings();
         NoBalls.NewInnings();
+        Reviews.NewInnings(TotalOvers);
         int opener = BowlingAttack.PickNextBowler(Bowlers, null, 0, TotalOvers, () => Random.value);
         CurrentBowler = Bowlers[Mathf.Max(0, opener)];
         //CurrentBowler = Bowlers[2];               // QWERTYUIOP
@@ -173,7 +174,11 @@ public partial class HUD : MonoBehaviour
         if(st == eGameState.InGame_BallMissed)
         {
             // Ball was missed: possible outcomes - LBW or stumped, dot ball, wide(s) or bye(s)
-            if (Dismissals.Pending != eHowOut.None)
+            if (Dismissals.Pending != eHowOut.None && Main.Instance.theBallScript.wide)
+            {
+                ScoreWideWicket();
+            }
+            else if (Dismissals.Pending != eHowOut.None)
             {
                 AddRuns(-1);
             }

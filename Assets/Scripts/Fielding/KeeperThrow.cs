@@ -24,7 +24,7 @@ public partial class KeeperCatcher : IThrowPlayer
     /// Not counting while he is down from a dive: he gets up before he throws.
     public float HeldFor => holding && !diving ? Time.time - Mathf.Max(heldSince, diveUpAt) : 0f;
     public Vector3 ReleasePoint => KeeperHandPoint;
-    public bool ReadyToRelease => throwingOut && Time.time - throwOutStart >= KeeperReleaseTime;
+    public bool ReadyToRelease => throwingOut && Time.time - throwOutStart >= KeeperReleaseTime / throwQuick;
 
     public Vector3 CatchPointFrom(Vector3 from)
     {
@@ -34,8 +34,11 @@ public partial class KeeperCatcher : IThrowPlayer
         return at + Vector3.up * KeeperCatchHeight + facing * KeeperCatchAhead;
     }
 
-    public void BeginThrow(Vector3 target)
+    private float throwQuick = 1f;
+
+    public void BeginThrow(Vector3 target, float quick = 1f)
     {
+        throwQuick = quick;
         throwingOut = true;
         throwOutStart = Time.time;
         throwOutAt = target;
@@ -44,7 +47,7 @@ public partial class KeeperCatcher : IThrowPlayer
         Animator a = body != null ? body.GetComponent<Animator>() : null;
         if (a != null)
         {
-            a.speed = 1f;
+            a.speed = quick;
             a.CrossFadeInFixedTime("5 Throw", 0.15f);
         }
     }
@@ -53,6 +56,8 @@ public partial class KeeperCatcher : IThrowPlayer
     {
         holding = false;
         throwingOut = false;
+        if (body != null && body.TryGetComponent(out Animator a))
+            a.speed = 1f;
         standAfterThrowUntil = Time.time + KeeperFollowThrough;
     }
 

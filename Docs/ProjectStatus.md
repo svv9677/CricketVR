@@ -74,8 +74,10 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
   switched from the main menu, or with Y at a Local Match innings break
 - [~] **Handicaps**: a bat each, and gentle, normal or quick pace, in Quick Play and Local Match (career ignores them)
 - [~] **Short formats**: 1 over, 2 overs, and a last-over chase
-- [~] **Pause** is on the left controller's menu button; B only stops a run, cancels, or closes an open pause menu.
+- [~] **Pause** is on the left controller's menu button; the right trigger calls
+  a run and the left one stops it; B closes a menu or cancels.
   All the controls are in `Docs/Roadmap.md`
+- [~] **Comfort**: while running, the view glides, blinks or stays put, with dark edges; kept for each person
 
 ### Batting
 - [x] Bat in either hand, right- or left-handed batting
@@ -101,7 +103,8 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [x] Wicketkeeper: footwork, dives, fetches, throws
 - [x] Bowler fields his own bowling
 - [x] Fielders call "Mine!" and "Keeper's!"; team chatter and clapping
-- [~] Throws are for show only: the ball is already dead, so they cannot run anyone out
+- [~] Added 2026-12-23, not yet tried in a headset: a fielder covers the empty end; quicker pick-ups and throws when a
+  run out is on; long throws relayed; boundary saves flicked back; misfields and dropped catches
 
 ### Rules and scoring
 - [x] Runs (the ones the batters finish), fours, sixes, wides, no-balls, free hits, byes
@@ -114,10 +117,11 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [~] Appeals for LBW, stumpings and close run outs, with the umpire pausing before he answers and "NOT OUT"
   with the reason; backing up and overthrows; the fielding side in maroon in Quick Play (added 2026-12-22).
   Correct in Editor play tests, not yet tried in a headset; nobody has listened to the "Howzat!" shouts yet
-- [~] Running between the wickets and run outs, in every mode (added 2026-12-22): A runs, B sends them back,
+- [~] Running between the wickets and run outs, in every mode (added 2026-12-22): the right trigger runs, the left sends them back,
   the view draws back to show both batters. Correct in Editor play tests, not yet tried in a headset
-- [ ] Hit wicket
-- [ ] Follow-on, overthrows, player reviews (DRS)
+- [~] Added 2026-12-23, not yet tried in a headset: hit wicket (bat only), stumping off a wide, sliding the bat in,
+  LBW reviews with ball tracking, a third umpire for close run outs and stumpings, retired hurt and retired out
+- [ ] Follow-on, short runs, run out backing up, obstructing the field
 
 ### Career
 - [x] Create a player: name, nation, look, hand, shirt number; six save slots
@@ -135,6 +139,8 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [x] Laptop bowler picks bowler, delivery, pitch spot, field and a timing meter
 - [x] Limit of three special balls an over; innings swap, Super Over, rematch
 - [~] Played end to end on 2026-12-22 with the Editor as the headset; a real headset and laptop still to do
+- [~] Added 2026-12-23: the bowler can review an LBW (R), choose the end to throw to (K or B), and sees the fielding
+  limits; each device says so when the other runs a different version
 - [~] The Cloudflare address serves an older laptop page; the new build has not been deployed
 
 ### Presentation

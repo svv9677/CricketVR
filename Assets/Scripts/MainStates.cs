@@ -201,6 +201,7 @@ public partial class Main
         currentFielderName = "";
         Extras.Clear();
         BodyContact.Clear();
+        HitWicket.Clear();
         Dismissals.Clear();
 
         // Reset stumps - both ends

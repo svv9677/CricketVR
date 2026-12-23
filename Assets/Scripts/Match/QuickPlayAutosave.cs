@@ -32,6 +32,7 @@ public class QuickPlayAutosave : MonoBehaviour
             yield break;
         HUD.BatterOut += OnOut;
         HUD.StrikeChanged += OnStrike;
+        HUD.Retired += Save;
         yield return null;          // HUD.Start (its Reset) and MatchFlow.Start have run
         while (HUD.Instance == null || Main.Instance == null)
             yield return null;
@@ -55,6 +56,7 @@ public class QuickPlayAutosave : MonoBehaviour
     {
         HUD.BatterOut -= OnOut;
         HUD.StrikeChanged -= OnStrike;
+        HUD.Retired -= Save;
         if (subscribed && Main.Instance != null)
             Main.Instance.onGameStateChanged -= OnGameState;
     }
@@ -67,6 +69,9 @@ public class QuickPlayAutosave : MonoBehaviour
     /// A new innings (a Test's, HUD.Reset) brings a fresh eleven: the old dismissals go.
     private void OnStrike(Batsman b)
     {
+        // Retired hurt, and in again.
+        if (b != null && outs.TryGetValue(b, out string how) && how.Contains(HUD.RetiredHurt))
+            outs.Remove(b);
         if (HUD.Instance != null && HUD.Instance.Wickets == 0 && HUD.Instance.Overs == 0 && HUD.Instance.Balls == 0)
             outs.Clear();
     }

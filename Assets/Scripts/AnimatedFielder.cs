@@ -96,7 +96,7 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
     private Vector3 lastBall;
     private Vector3 takenAt, takenAlong;
 
-    public float RunSpeed => BaseRunSpeed * Constants.FielderSpeed;
+    public float RunSpeed => BaseRunSpeed * Constants.FielderSpeed * RunPlay.Legs;
     public bool HoldingBall => holdingBall;
     public float CurrentSpeed => speed;
     public Vector3 Target => target;
@@ -107,8 +107,8 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
     /// Free to be sent after the ball: not holding it, and not down from a dive (review: a fielder
     /// lying on the grass after a spill was made the caller and everyone else stood off).
     public bool Available => isActiveAndEnabled && !holdingBall && !diving && !Beaten;
-    /// The bowler at his stumps, and the throw has gone past him.
-    private bool Beaten => IsBowler && RunPlay.JustBeat(false);
+    /// He is the man at the stumps, and the throw has gone past him.
+    private bool Beaten => RunPlay.JustBeat(this);
     public bool IsKeeper => false;
     public string Name => name;
 
@@ -572,6 +572,8 @@ public partial class AnimatedFielder : MonoBehaviour, IFielder, IThrowPlayer
             {
                 if (diving && !DiveTakeSticks())
                     DiveSpill();   // a diving take only sometimes holds
+                else if (!diving && FieldingErrors.Happens(name, !inst.theBallScript.bounced, inst.theBallRigidBody.linearVelocity.magnitude))
+                    Misfield();
                 else
                     animatedFielderManagementScript.Gather(this);   // -> Take -> TakeBall
             }

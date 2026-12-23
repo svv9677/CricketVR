@@ -21,7 +21,9 @@ public class KeeperCollider : MonoBehaviour
             {
                 inst.resetDelay = Main.NextBallDelay;
                 inst.theBallScript.wide = true;
-                inst.gameState = eGameState.InGame_BallMissed;
+                // Down the pitch to it with the keeper up: it stays live, he may be stumped (Law 22).
+                if (!KeeperCatcher.StumpingOn())
+                    inst.gameState = eGameState.InGame_BallMissed;
             }
             return;
         }
@@ -31,7 +33,7 @@ public class KeeperCollider : MonoBehaviour
         if (rb == null || rb.isKinematic)
             return;
         if (state == eGameState.InGame_DeliverBallLoop)
-            Extras.Begin(false);
+            Extras.BeginLive();
         else if (state == eGameState.InGame_BallMissed || state == eGameState.InGame_BallMissedLoop)
             Extras.Begin(inst.theBallScript.wide);
     }

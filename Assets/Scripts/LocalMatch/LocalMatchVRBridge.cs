@@ -121,7 +121,11 @@ namespace CricketVR.LocalMatch
             if (Main.Instance != null)
                 Main.Instance.onGameStateChanged += OnGameState;
             HUD.BallScored += OnBallScored;
+            HUD.Retired += OnRetired;
             Bat.ShotStruck += OnShotStruck;
+            Appeal.Shown += OnAppeal;
+            CameraReplay.ReviewStarted += OnReviewStarted;
+            CameraReplay.ReviewEnded += OnReviewEnded;
 
             CacheSceneActors();
 
@@ -162,7 +166,11 @@ namespace CricketVR.LocalMatch
             if (Main.Instance != null)
                 Main.Instance.onGameStateChanged -= OnGameState;
             HUD.BallScored -= OnBallScored;
+            HUD.Retired -= OnRetired;
             Bat.ShotStruck -= OnShotStruck;
+            Appeal.Shown -= OnAppeal;
+            CameraReplay.ReviewStarted -= OnReviewStarted;
+            CameraReplay.ReviewEnded -= OnReviewEnded;
 
             if (Instance == this)
                 Instance = null;
@@ -373,6 +381,7 @@ namespace CricketVR.LocalMatch
                 code = LocalMatchSession.RoomCode,
                 role = "vr",
             });
+            client.Send(new LocalWireMessage { type = "hello", build = LocalVersion.Current });
             PushMatchState();
         }
 
@@ -416,6 +425,22 @@ namespace CricketVR.LocalMatch
                             LocalMatchSession.Machine.State.currentBowlerIndex = msg.delivery.bowlerIndex;
                         TryLaunchDelivery();
                     }
+                    break;
+
+                case "peer_status":
+                    // The page reloaded: it does not know this headset yet.
+                    if (msg.role == "web" && msg.connected)
+                        client.Send(new LocalWireMessage { type = "hello", build = LocalVersion.Current });
+                    break;
+
+                case "review_request":
+                    if (!LocalMatchSession.AiBowling)
+                        Appeal.Ask(eReviewSide.Fielding);
+                    break;
+
+                case "throw_end":
+                    if (!LocalMatchSession.AiBowling)
+                        RunPlay.CallThrow(msg.strikersEnd);
                     break;
 
                 case "innings_ready":
@@ -516,6 +541,47 @@ namespace CricketVR.LocalMatch
             if (outcome.Signal == UmpireSignal.Four) foursThisInnings++;
             else if (outcome.Signal == UmpireSignal.Six) sixesThisInnings++;
         }
+
+        // ---- Appeals, for the bowler's screen ------------------------------------------------------
+
+        private void OnAppeal(Appeal.Notice n)
+        {
+            bool bowlers = n.side == eReviewSide.Fielding;
+            // Words for him, not for the batter with the headset on.
+            string caption = !n.offered ? n.caption : bowlers ? n.caption.Replace(".  Bowler may review", "") : "LBW. The batter may ask for a review";
+            client?.Send(new LocalWireMessage
+            {
+                type = "appeal",
+                review = new LocalReview
+                {
+                    title = n.title, caption = caption, mayAsk = n.offered && bowlers, seconds = n.seconds,
+                    bowlerLeft = Reviews.Fielding, batterLeft = Reviews.Batting,
+                },
+            });
+        }
+
+        private void OnReviewStarted(CameraReplay.ReviewView v)
+        {
+            var r = new LocalReview
+            {
+                from = v.shot.from - ballStartedAt, to = v.shot.to - ballStartedAt, speed = v.shot.speed, fov = v.shot.fov,
+                eye = v.shot.eye, at = v.shot.at, tracking = v.tracking, bowlerLeft = Reviews.Fielding, batterLeft = Reviews.Batting,
+            };
+            if (v.tracking)
+            {
+                r.path = v.path.ToArray();
+                r.ahead = v.ahead.ToArray();
+                r.pitching = (int)v.read.pitching;
+                r.impact = (int)v.read.impact;
+                r.wickets = (int)v.read.wickets;
+                r.pitchingText = v.read.pitchingText;
+                r.impactText = v.read.impactText;
+                r.wicketsText = v.read.wicketsText;
+            }
+            client?.Send(new LocalWireMessage { type = "review_show", review = r });
+        }
+
+        private void OnReviewEnded() => client?.Send(new LocalWireMessage { type = "review_end" });
 
         private void OnGameState()
         {
@@ -628,6 +694,18 @@ namespace CricketVR.LocalMatch
             lastWickets = hud.Wickets;
             lastOvers = hud.Overs;
             lastLegal = hud.Overs * 6 + hud.Balls;
+        }
+
+        /// Somebody else bats from here (RetireScreen): this player's person for the rest of the match.
+        private void OnRetired()
+        {
+            LocalMatchState st = LocalMatchSession.Machine?.State;
+            if (st == null || HUD.Instance == null)
+                return;
+            LocalBatters.Confirm(st.battingPlayer);
+            st.wickets = HUD.Instance.Wickets;
+            st.battingHand = (int)GameSettings.BattingStyle;
+            PushMatchState();
         }
 
         private void PushMatchState()

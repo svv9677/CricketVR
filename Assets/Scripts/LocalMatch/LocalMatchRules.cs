@@ -335,6 +335,37 @@ namespace CricketVR.LocalMatch
             return new Vector3(flat.x, 0f, flat.y);
         }
 
+        /// The fielding limit of over `over` (0-based), for the bowler's status line: how long the
+        /// powerplay has to go, and how many may stand outside the ring. "" when there is no limit.
+        public static string LimitText(int over, int totalOvers)
+        {
+            if (FormatRules.IsTest(totalOvers))
+                return "";
+            int powerplay = FormatRules.PowerplayOvers(totalOvers), max = FormatRules.MaxOutside(over, totalOvers);
+            return over < powerplay
+                ? $"POWERPLAY {over + 1}/{powerplay} · max {max} outside ring"
+                : $"Max {max} outside ring";
+        }
+
+        /// What to tell the bowler as over `over` begins with another limit than the one before. ""
+        /// when it is the same.
+        public static string LimitChange(int over, int totalOvers)
+        {
+            if (over <= 0 || over >= totalOvers)
+                return "";
+            int was = FormatRules.MaxOutside(over - 1, totalOvers), now = FormatRules.MaxOutside(over, totalOvers);
+            if (was == now)
+                return "";
+            string why = over == FormatRules.PowerplayOvers(totalOvers) ? "Powerplay over: " : "New limit: ";
+            return $"{why}{now} may stand outside the ring now";
+        }
+
+        /// This man is one of those breaking a limit (the radar shows him red).
+        public static bool Offends(Vector3 place, FieldSets.Ground g, Validation v) =>
+            (v.outside > v.maxOutside && !FieldSets.InsideRing(place, g)) ||
+            (v.leg > v.maxLeg && FieldSets.LegSide(place, g)) ||
+            (v.behindLeg > v.maxBehindLeg && FieldSets.BehindSquareLeg(place, g));
+
         public static Validation Validate(IList<Vector3> places, FieldSets.Ground g)
         {
             FieldSets.Count(places, g, out int outside, out int behindLeg, out int leg);

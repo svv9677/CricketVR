@@ -20,6 +20,12 @@ public sealed class ReplayOverlay : MonoBehaviour
     private Canvas canvas;
     [SerializeField]
     private TMP_Text score, batters, bowler;
+    [Tooltip("The words at the top left: REPLAY, THIRD UMPIRE or REVIEW.")]
+    [SerializeField]
+    private TMP_Text tag;
+    [Tooltip("Ball tracking's three answers, down the right side.")]
+    [SerializeField]
+    private TrackingPanel tracking;
 
     /// The scorecard as it stands now, and this delivery's speed (km/h, 0 if unknown).
     public void Show(float speedKmh)
@@ -44,6 +50,42 @@ public sealed class ReplayOverlay : MonoBehaviour
     public void SetSix(float metres, string batter) => sixCard?.Set(metres, batter);
     /// Seconds into the card's animate-in; negative puts it away.
     public void PoseSix(float time) => sixCard?.Pose(time);
+
+    /// An appeal is being looked at: its name in place of "REPLAY".
+    public void ShowReview(string title)
+    {
+        if (tag != null)
+            tag.text = $"<b>{title}</b>";
+        tracking?.Hide();
+    }
+
+    public void ShowTracking(in BallTracking read, bool pitching, bool impact, bool wickets) =>
+        tracking?.Show(read, pitching, impact, wickets);
+
+    /// Ball tracking films through a longer lens than any replay, and the canvas, held at one distance,
+    /// shrinks with it until the lettering is too small for its shader and is not drawn at all. So below
+    /// `NarrowestDrawn` the canvas moves away, and stays the size it was.
+    public const float NarrowestDrawn = 9f;
+    private float nearest;
+
+    public void FitTo(float fov)
+    {
+        if (nearest <= 0f)
+            nearest = canvas.planeDistance;
+        canvas.planeDistance = PlaneFor(nearest, fov);
+    }
+
+    public static float PlaneFor(float nearest, float fov) => fov >= NarrowestDrawn ? nearest
+        : nearest * Mathf.Tan(NarrowestDrawn * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad);
+
+    public void HideReview()
+    {
+        if (nearest > 0f)
+            canvas.planeDistance = nearest;
+        if (tag != null)
+            tag.text = "<b>REPLAY</b>";
+        tracking?.Hide();
+    }
 
     public void Hide()
     {

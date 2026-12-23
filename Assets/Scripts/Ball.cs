@@ -87,7 +87,8 @@ public class Ball : MonoBehaviour
         if (!fresh && !BodyContact.Struck && !myRigidBody.isKinematic && myRigidBody.linearVelocity.magnitude < 0.1f && inst.gameState == eGameState.InGame_DeliverBallLoop)
         {
             inst.resetDelay = 0.5f;
-            inst.gameState = eGameState.InGame_ResetToReady;
+            // A wide still live for a stumping is a wide yet.
+            inst.gameState = wide ? eGameState.InGame_BallMissed : eGameState.InGame_ResetToReady;
         }
 
         // Set the particles to not leave unwanted trails

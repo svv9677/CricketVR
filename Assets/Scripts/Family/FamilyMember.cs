@@ -28,6 +28,9 @@ public class FamilyMember
     public int bat = (int)eDifficulty.Easy;
     public int pace = (int)eFacedPace.Normal;
     public bool autoRun;
+    /// His view while the batters run (eRunCamera), and whether its edges stay clear as it moves.
+    public int runCamera;
+    public bool noVignette;
     /// Metres added to the headset's own eye height (GameSettings.CameraHeight).
     public float height;
     public SavedGrip left = new SavedGrip(), right = new SavedGrip();

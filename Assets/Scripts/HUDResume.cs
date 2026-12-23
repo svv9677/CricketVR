@@ -58,6 +58,9 @@ public partial class HUD
         BowledBalls = new List<string>(s.bowledBalls);
         for (int i = 0; i < Batsmen.Count; i++)
         {
+            // The order may have changed: a man retired hurt goes to the end of it.
+            if (!string.IsNullOrEmpty(s.batters[i].name))
+                Batsmen[i].Name = s.batters[i].name;
             Batsmen[i].Runs = s.batters[i].runs;
             Batsmen[i].Balls = s.batters[i].balls;
         }
@@ -79,6 +82,7 @@ public partial class HUD
             if (i >= 0 && i < Bowlers.Count)
                 BowlingAttack.OverDone(Bowlers[i]);
         NoBalls.NewInnings();
+        Reviews.NewInnings(TotalOvers);
         NoBalls.OweFreeHit(s.nextFreeHit);
         NextBowlerIndex = s.nextBowler;
         SetBowler(s.bowler);

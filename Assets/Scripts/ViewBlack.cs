@@ -13,7 +13,13 @@ using UnityEngine;
 /// </summary>
 public class ViewBlack
 {
-    public const string ChildName = "Blink";
+    public const string ChildName = "Blink", VignetteName = "Vignette";
+
+    private readonly string child;
+
+    /// The blink, or the ring that narrows the view while it moves (RunView): both are quads the same way.
+    public ViewBlack(string child = ChildName) => this.child = child;
+
     private static readonly int ColorId = Shader.PropertyToID("_Color");
 
     private GameObject blackQuad;
@@ -36,13 +42,13 @@ public class ViewBlack
             return false;
         if (blackQuad != null && blackQuad.transform.parent == cam.transform)
             return true;
-        Transform child = cam.transform.Find(ChildName);
-        if (child == null)
+        Transform found = cam.transform.Find(child);
+        if (found == null)
             return false;
-        blackRenderer = child.GetComponent<Renderer>();
+        blackRenderer = found.GetComponent<Renderer>();
         if (blackRenderer == null)
             return false;
-        blackQuad = child.gameObject;
+        blackQuad = found.gameObject;
         return true;
     }
 

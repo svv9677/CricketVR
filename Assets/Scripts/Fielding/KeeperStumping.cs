@@ -11,6 +11,8 @@ public partial class KeeperCatcher
     private const float StumpingTime = 0.35f, UpToStumps = 2f;
     /// Not off a ball that took him this far across: his gloves would not reach back to the stumps.
     private const float StumpingShuffle = 0.7f;
+    /// Off a wide he goes further for it and brings it back, which takes him longer (s for each metre more).
+    private const float WideShuffle = 1.4f, BackTime = 0.35f;
     /// Bails: their height, and how they are flicked (toward the batter).
     private const float BailHeight = 0.74f;
 
@@ -22,12 +24,33 @@ public partial class KeeperCatcher
     /// He has just taken a delivery: go for the stumps if it is on.
     private bool BeginStumping()
     {
-        if (away || diving || jumping || Mathf.Abs(shuffleX) > StumpingShuffle || NoBalls.Protected || Striker.IsPartner ||
-            Dismissals.Pending != eHowOut.None || Mathf.Abs(transform.position.x - BallDelivery.BatsmanStumpsX) > UpToStumps || BatterIn())
+        float across = Mathf.Abs(shuffleX);
+        if (away || diving || jumping || across > (Main.Instance.theBallScript.wide ? WideShuffle : StumpingShuffle) || !MayStump())
             return false;
-        stumpingAt = Time.time + StumpingTime;
+        stumpingAt = Time.time + StumpingTime + BackTime * Mathf.Max(0f, across - StumpingShuffle);
+        stumpingTakes = stumpingAt - Time.time;
         return true;
     }
+
+    private float stumpingTakes = StumpingTime;
+
+    /// He is keeping up to the stumps, and the batter is out of his ground.
+    private bool MayStump() =>
+        !NoBalls.Protected && !Striker.IsPartner && Dismissals.Pending == eHowOut.None &&
+        Mathf.Abs(transform.position.x - BallDelivery.BatsmanStumpsX) <= UpToStumps && !BatterIn();
+
+    /// A wide has just been called: is a stumping on, so that it stays live until he has it?
+    public static bool StumpingOn()
+    {
+        Main inst = Main.Instance;
+        KeeperCatcher k = inst.theKeeper != null ? inst.theKeeper.GetComponentInChildren<KeeperCatcher>() : null;
+        return k != null && !k.away && !k.diving && k.hasIntercept && k.MayStump() &&
+               Mathf.Abs(k.FootworkGoal(k.transform.InverseTransformPoint(k.intercept).x)) <= WideShuffle;
+    }
+
+    /// Where his feet go while he has it: back to within reach of the stumps if he is taking the bails off.
+    private float HoldingGoal() =>
+        stumpingAt >= 0f ? Mathf.Clamp(shuffleX, -StumpingShuffle, StumpingShuffle) : shuffleX;
 
     private static bool BatterIn()
     {
@@ -68,7 +91,7 @@ public partial class KeeperCatcher
     {
         if (stumpingAt < 0f)
             return;
-        float t = Mathf.Clamp01(1f - (stumpingAt - Time.time) / StumpingTime);
+        float t = Mathf.Clamp01(1f - (stumpingAt - Time.time) / stumpingTakes);
         body.handTarget = Vector3.Lerp(contact, new Vector3(BallDelivery.BatsmanStumpsX + 0.05f, BailHeight, 0f), Mathf.SmoothStep(0f, 1f, t));
         body.weight = 1f;
         body.leftHandShare = 1f;
@@ -96,7 +119,7 @@ public partial class KeeperCatcher
         if (NoBalls.Protected)
             End();
         else
-            Appeal.Up(isOut, Appeal.StumpsPause, "Back in time", End);
+            Appeal.UpToThird(isOut, "Back in time", ReviewShot.AtCrease(true, Time.time, -EndPose.NonStrikerSide), End);
         foreach (Bail bail in FindObjectsByType<Bail>(FindObjectsSortMode.None))
             if (bail.transform.position.x > 0f)
                 bail.TakeOff(new Vector3(-0.3f, 0.6f, Random.Range(-0.2f, 0.2f)));

@@ -131,6 +131,8 @@ public static class LocalMatchSceneBuilder
         }
 
         // Disable/remove every existing Camera, AudioListener, Canvas, and Replay screen inside the cloned scene.
+        foreach (ReviewTrack t in Object.FindObjectsByType<ReviewTrack>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            Object.DestroyImmediate(t.gameObject);   // the laptop's own, below
         foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(c.gameObject);
         foreach (Canvas cv in Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -204,6 +206,7 @@ public static class LocalMatchSceneBuilder
         sProp.arraySize = stumpList.Count;
         for (int i = 0; i < stumpList.Count; i++)
             sProp.GetArrayElementAtIndex(i).objectReferenceValue = stumpList[i];
+        stageSo.FindProperty("track").objectReferenceValue = ReviewScreenBuilder.Track(null, true);
         stageSo.ApplyModifiedProperties();
 
         // ---- EventSystem & Responsive 1920x1080 Web UI Canvas --------------------------------------
@@ -504,6 +507,33 @@ public static class LocalMatchSceneBuilder
         Transform remRow = MakeHRow(overOverlay.transform, "RematchRow", 56f, 12f);
         MakeBoolBtn(remRow, "Play Again (Swap Sides)", AccentGreen, app.OnRematchClicked, true, 54f, 18f);
         MakeBoolBtn(remRow, "Play Again (Same Order)", AccentBlue, app.OnRematchClicked, false, 54f, 18f);
+
+        // Appeals and reviews, under the top bar; and where the next throw goes (WebMatchApp).
+        GameObject appealBar = MakePanel(root, "AppealBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(640f, 130f), new Vector2(-230f, -150f), BgCard);
+        AddVLayout(appealBar, 8f, 12);
+        TextMeshProUGUI appealText = MakeLabel(appealBar.transform, "", 22f, FontStyles.Bold, Color.white, 44f, TextAlignmentOptions.Center);
+        Button reviewBtn = MakeActionBtnObj(appealBar.transform, "REVIEW IT (R)", AccentAmber, app.OnReviewClicked, 48f, 20f, out TextMeshProUGUI reviewLbl);
+        GameObject throwBar = MakePanel(root, "ThrowBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(640f, 72f), new Vector2(-230f, 60f), BgCard);
+        AddVLayout(throwBar, 0f, 10);
+        Transform throwRow = MakeHRow(throwBar.transform, "Ends", 52f, 10f);
+        MakeLabel(throwRow, "Throw to", 18f, FontStyles.Bold, Color.white, 50f, TextAlignmentOptions.Center, 100f);
+        var throwBtns = new[]
+        {
+            MakeIntBtn(throwRow, "Keeper's end (K)", AccentBlue, app.OnThrowTo, 0, 50f, 18f, out _),
+            MakeIntBtn(throwRow, "Bowler's end (B)", AccentBlue, app.OnThrowTo, 1, 50f, 18f, out _),
+        };
+        appealBar.SetActive(false);
+        throwBar.SetActive(false);
+        so.FindProperty("appealBar").objectReferenceValue = appealBar;
+        so.FindProperty("appealText").objectReferenceValue = appealText;
+        so.FindProperty("reviewButton").objectReferenceValue = reviewBtn;
+        so.FindProperty("reviewButtonLabel").objectReferenceValue = reviewLbl;
+        so.FindProperty("throwBar").objectReferenceValue = throwBar;
+        SetArrayProp(so, "throwButtons", throwBtns);
+        var stageUi = new SerializedObject(stage);
+        stageUi.FindProperty("trackingPanel").objectReferenceValue =
+            ReviewScreenBuilder.Panel(root, new Vector2(300f, 84f), 28f, new Vector2(-500f, -96f));
+        stageUi.ApplyModifiedProperties();
 
         // Wire SerializedObject fields onto WebMatchApp
         so.FindProperty("pitchMap").objectReferenceValue = pitchMap;

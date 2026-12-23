@@ -27,6 +27,9 @@ namespace CricketVR.LocalMatch
              (eLocalPhase)Machine.State.phase == eLocalPhase.SuperOverBreak ||
              (eLocalPhase)Machine.State.phase == eLocalPhase.MatchOver);
 
+        /// <summary>A person on the laptop has the field, and a page that can ask for reviews and call throws.</summary>
+        public static bool BowlerCanCall => Active && !AiBowling && Config != null && Config.build >= LocalVersion.Reviews;
+
         /// <summary>True when Main.StartNextBall should not fire directly on A press (handled by LocalMatchVRBridge).</summary>
         public static bool InterceptStartBall => Active && !IsWebClient;
 

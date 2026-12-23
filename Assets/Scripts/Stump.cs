@@ -50,7 +50,7 @@ public class Stump : MonoBehaviour
         // Only the striker's stumps can bowl him (StumpRules): a straight drive onto the bowler's
         // end, or a knock from whoever stands there, is not a wicket.
         // Nor is a fielder's throw running on into them (RunPlay's overthrows).
-        if (RunPlay.Thrown || !StumpRules.CountsAsBowled(StrikersEnd, inst.gameState))
+        if (RunPlay.Thrown || !StumpRules.CountsAsBowled(StrikersEnd, inst.gameState, inst.theBallRigidBody.isKinematic))
             return;
         if (inst.gameState == eGameState.InGame_DeliverBallLoop ||
             inst.gameState == eGameState.InGame_BallHit ||
@@ -61,7 +61,8 @@ public class Stump : MonoBehaviour
 
             // dampen the velocity on the ball
             float mag = ballRigidBody.linearVelocity.magnitude;
-            ballRigidBody.linearVelocity *= Random.Range(2f, 5f) / mag;
+            if (mag > 0.01f)
+                ballRigidBody.linearVelocity *= Random.Range(2f, 5f) / mag;
 
             StartCoroutine(PlayBallHitStumpSoundDelayed(transform.position));
 

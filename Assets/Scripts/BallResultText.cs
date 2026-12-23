@@ -6,7 +6,8 @@ using UnityEngine;
 /// it is worth saying (2026-11-05: "not so cluttered, and AI sloppy, make it professional"):
 ///   * a boundary, a wicket (with the batter's scorecard line), a wide, a no-ball / free hit:
 ///     a clean title with a small caption under it, soft shadow, no outline;
-///   * an appeal turned down: "NOT OUT" and why (Appeal);
+///   * an appeal: "NOT OUT" and why, "OUT" with a review to be had, or that it has gone upstairs (Appeal);
+///   * a catch put down: "DROPPED", until the ball is scored;
 ///   * 1, 2 or 3 runs: a small grey figure; a dot ball: nothing (the scoreboard has it).
 /// It eases in when the ball is scored (HUD.BallScored), holds still - no bobbing, no pulsing -
 /// turned to face the player, and fades as the bowler starts his next run-up. While the player
@@ -42,7 +43,8 @@ public class BallResultText : MonoBehaviour
     private void OnEnable()
     {
         HUD.BallScored += Show;
-        Appeal.Decided += ShowDecision;
+        Appeal.Shown += ShowDecision;
+        FieldingErrors.Dropped += ShowDrop;
         PlayerEnd.Changed += FollowEnd;
         FollowEnd();
     }
@@ -50,7 +52,8 @@ public class BallResultText : MonoBehaviour
     private void OnDisable()
     {
         HUD.BallScored -= Show;
-        Appeal.Decided -= ShowDecision;
+        Appeal.Shown -= ShowDecision;
+        FieldingErrors.Dropped -= ShowDrop;
         PlayerEnd.Changed -= FollowEnd;
     }
 
@@ -93,15 +96,25 @@ public class BallResultText : MonoBehaviour
     private const float DecisionStays = 1.8f;
     private float decidedAt = -100f;
 
-    /// Out is shown as the wicket is scored, right after this.
-    private void ShowDecision(bool isOut, string why)
+    /// The last word being "out" is shown as the wicket is scored, right after this.
+    private void ShowDecision(Appeal.Notice n)
     {
-        if (isOut)
+        if (n.title == "OUT" && !n.offered)
             return;
         size = 1f;
-        text.text = Titled("NOT OUT", why);
-        text.color = new Color(0.85f, 0.88f, 0.92f);
+        text.text = Titled(n.title, n.caption);
+        text.color = n.title == "OUT" ? new Color(0.95f, 0.3f, 0.3f) : new Color(0.85f, 0.88f, 0.92f);
         shownAt = decidedAt = Time.time;
+        showing = true;
+    }
+
+    /// Put down: up until the ball is scored.
+    private void ShowDrop(string who)
+    {
+        size = 0.8f;
+        text.text = Titled("DROPPED", null);
+        text.color = new Color(0.85f, 0.88f, 0.92f);
+        shownAt = Time.time;
         showing = true;
     }
 

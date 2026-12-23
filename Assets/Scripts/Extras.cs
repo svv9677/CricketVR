@@ -43,6 +43,17 @@ public static class Extras
         inst.gameState = eGameState.InGame_BallHit;
     }
 
+    /// The same for a delivery that is still live: a wide kept so for a stumping (KeeperCatcher.StumpingOn)
+    /// is scored first, as it would have been when it was called.
+    public static void BeginLive()
+    {
+        Main inst = Main.Instance;
+        bool wide = inst != null && inst.theBallScript.wide;
+        if (wide)
+            inst.gameState = eGameState.InGame_BallMissed;
+        Begin(wide);
+    }
+
     /// ...off the batter's body, so they are leg byes (Law 23).
     public static bool OffBody => InPlay && BodyContact.Struck;
 

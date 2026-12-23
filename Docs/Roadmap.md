@@ -39,17 +39,20 @@ laptop), with most of the real rules of cricket working.
 
 | Control | What it does |
 |---|---|
-| **A** (right) | Bowl the next ball; call a run, and another while running; continue past a card |
-| **B** (right) | Stop a run and send the batters to their nearest ends; cancel grip calibration; close an open pause menu |
-| **X** (left) | Reset for the next ball (a leftover testing shortcut) |
+| **A** (right) | Bowl the next ball; continue past a card |
+| **B** (right) | Close an open menu; cancel grip calibration |
+| **Right trigger** | Call a run, and another while running (ignored for 0.3 s after the shot, as the hands tighten on the bat); select what the laser points at |
+| **Left trigger** | Stop a run and send the batters to their nearest ends; select what the laser points at |
+| **X** (left) | Ask for a review, for 6 seconds after you are given out LBW |
+| **Push a hand out** | Near the crease on a run: slide the bat in |
 | **Y** (left) | Local Match, innings break: next family member, or switch batting hand when there is only one |
 | **Menu button** (left, three lines) | Pause and resume, during a run too |
-| **Either trigger** | Select what the laser points at |
 | **Either grip** | Point at a panel and hold to move it (not in the main menu) |
 | **Thumbsticks** | Not used |
 | **Meta button** (right) | Belongs to the headset, not the game |
 
-The bat follows your batting hand; there is nothing to hold down.
+The bat follows your batting hand; there is nothing to hold down. While a menu or the grip
+calibration is open, the game ignores every button except the ones that work the menu.
 
 ---
 
@@ -63,8 +66,8 @@ The bat follows your batting hand; there is nothing to hold down.
 | A4 | Play a full match between headset and laptop over the live relay; list what breaks | S | A2, A3 | Done with the Editor as the headset (two innings and a Super Over); needs a real headset and laptop |
 | A5 | Fix what A4 finds | ? | A4 | Done: live view fell 20 s behind, unseen fielders in T-pose, needless reconnects |
 | A6 | Give the laptop side a web address the family can simply open | S to M | A3 | Exists already: the Cloudflare address |
-| A7 | Check that both devices run the same version, with a clear message if not | S | | |
-| A8 | Option to run the relay on the home network, with no internet | M | A4 | |
+| A7 | Check that both devices run the same version, with a clear message if not | S | | Done: both sides are told what to update; they can still play |
+| A8 | Option to run the relay on the home network, with no internet | M | A4 | Lowest |
 
 ## B. Foundations for the rules
 
@@ -85,11 +88,11 @@ The bat follows your batting hand; there is nothing to hold down.
 | C3 | Fielders and keeper appeal; the umpire pauses, then decides | M | C2 | Done for LBW, stumpings and close run outs, needs headset tuning; catches are given at once |
 | C4 | **Stumping**: the keeper gathers and breaks the stumps while the batter is out of the crease | M | B2, B4 | Done, needs headset tuning |
 | C5 | **Run out** at either end, including which batter is out | L | B1, B2, B4, D1 | Done, needs headset tuning |
-| C6 | Hit wicket: the batter's bat or body breaks the stumps | S to M | B2 | |
+| C6 | Hit wicket: the batter's bat or body breaks the stumps | S to M | B2 | Done with the bat, needs headset tuning; the body is not tracked |
 | C7 | Correct rules on free hits and no-balls: only a run out counts | S | C5 | Done |
-| C8 | Stumping off a wide | S | C4 | |
-| C9 | Run out at the bowler's end when the partner backs up too far, or a shot deflects off the bowler | M | C5 | |
-| C10 | Obstructing the field, hitting the ball twice, timed out | M | B1, B2 | |
+| C8 | Stumping off a wide | S | C4 | Done, needs headset tuning |
+| C9 | Run out at the bowler's end when the partner backs up too far, or a shot deflects off the bowler | M | C5 | Lowest |
+| C10 | Obstructing the field, hitting the ball twice, timed out | M | B1, B2 | Lowest |
 
 ## D. Running between the wickets
 
@@ -97,12 +100,12 @@ The bat follows your batting hand; there is nothing to hold down.
 |---|---|---|---|---|
 | D1 | **Runs come from batters crossing**, not from a stopwatch | L | B1, B5 | Done |
 | D2 | **How the player runs** (see the decision below) | M to L | D1 | Done: call and watch, with the view drawn back |
-| D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | Done by button (A run, B stop); no voice, and the partner does not call |
+| D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | Done by button (right trigger run, left trigger stop); no voice, and the partner does not call |
 | D4 | Turning for a second or third run; sending the partner back | M | D2 | Done |
-| D5 | Sliding or reaching the bat in to beat the throw | S | B4, D2 | |
-| D6 | Motion comfort: viewpoint choice, vignette, short blink | M | D2 | Partly: moves without turning, and blinks home; no vignette |
+| D5 | Sliding or reaching the bat in to beat the throw | S | B4, D2 | Done, needs headset tuning: push a hand out near the crease to slide the bat in |
+| D6 | Motion comfort: viewpoint choice, vignette, short blink | M | D2 | Done, needs headset tuning: Settings, View & Comfort: glide, blink or stay put, and dark edges |
 | D7 | Keep automatic running as an option for new or younger players | S | D1 | Done: Settings, Batting, Running |
-| D8 | Short runs, and batters who crossed before a catch | S | D1 | |
+| D8 | Short runs, and batters who crossed before a catch | S | D1 | Lowest |
 
 ## E. Fielders playing for run outs
 
@@ -111,36 +114,36 @@ The bat follows your batting hand; there is nothing to hold down.
 | E1 | **Choose the right end**, from where both batters are and how long the throw takes | M | B1, D1 | Done |
 | E2 | **Real throws at the stumps**: direct hits and misses, by distance and pressure | L | B1 | Done |
 | E3 | Keeper or bowler takes the throw and breaks the stumps | M | B1 | Done |
-| E4 | A fielder covers the empty end | M | E1 | |
+| E4 | A fielder covers the empty end | M | E1 | Done |
 | E5 | Backing up, and **overthrows** when a throw beats everyone | M | E2 | Done, needs headset tuning. Overthrows are always run, never four |
-| E6 | Quicker pick-ups and throws when a run out is on; relaxed when it is not | M | E1 | |
-| E7 | Relay throws and boundary saves flicked back by a second fielder | M | B1 | |
-| E8 | Fielders with different arms, speed and hands | M | E2 | |
-| E9 | Misfields and dropped catches at a believable rate | M | B1 | |
-| E10 | Laptop player picks the end to throw to, or triggers the throw | M | C1, E1 | |
+| E6 | Quicker pick-ups and throws when a run out is on; relaxed when it is not | M | E1 | Done, needs headset tuning |
+| E7 | Relay throws and boundary saves flicked back by a second fielder | M | B1 | Done, needs headset tuning |
+| E8 | Fielders with different arms, speed and hands | M | E2 | Lowest |
+| E9 | Misfields and dropped catches at a believable rate | M | B1 | Done, needs headset tuning: at most one error a ball |
+| E10 | Laptop player picks the end to throw to, or triggers the throw | M | C1, E1 | Done: K the keeper's end, B the bowler's, or the two buttons |
 
 ## F. The rest of the rules
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
 | F1 | Leg byes, with the umpire signal that already exists | S | B3, D1 | Done |
-| F2 | Follow-on in Test matches | S | | |
-| F3 | Reviews (DRS) for both players, with ball tracking on headset and laptop | L | C2, C3 | |
-| F4 | Third umpire replay for close run outs and stumpings | M | C4, C5 | |
-| F5 | Penalties for a slow over rate or too many short balls | S | | |
-| F6 | Powerplays and fielding limits shown clearly to the bowler | S | | |
-| F7 | Retired out or retired hurt, for swapping players mid-innings | S | B2 | |
+| F2 | Follow-on in Test matches | S | | Lowest |
+| F3 | Reviews (DRS) for both players, with ball tracking on headset and laptop | L | C2, C3 | Done, needs headset tuning: LBWs only, two each an innings (one in 1 and 2 over matches). Batter asks with X, bowler with R |
+| F4 | Third umpire replay for close run outs and stumpings | M | C4, C5 | Done, needs headset tuning: close run outs and stumpings go up by themselves |
+| F5 | Penalties for a slow over rate or too many short balls | S | | Lowest |
+| F6 | Powerplays and fielding limits shown clearly to the bowler | S | | Done: limits by the field radar, and what is wrong with a field that breaks them |
+| F7 | Retired out or retired hurt, for swapping players mid-innings | S | B2 | Done: Pause, Swap batter. Retired hurt can bat again; retired out is a wicket |
 
 ## G. More fun for the bowler
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| G1 | See why a ball was good or bad: where it pitched, where it would have gone | M | | |
-| G2 | Bowler appeals and calls for the review | S | C3, F3 | |
-| G3 | Drag fielders between balls, and save favorite fields | S to M | | |
-| G4 | Bowl from a phone or tablet instead of a laptop | M to L | A6 | |
-| G5 | Bowler tiredness and form through a spell | M | | |
-| G6 | Second headset: the other player bowls or fields in VR | L+ | A4 | |
+| G1 | See why a ball was good or bad: where it pitched, where it would have gone | M | | Batch 7 |
+| G2 | Bowler appeals and calls for the review | S | C3, F3 | Batch 7 |
+| G3 | Drag fielders between balls, and save favorite fields | S to M | | Batch 7 |
+| G4 | Bowl from a phone or tablet instead of a laptop | M to L | A6 | Lowest |
+| G5 | Bowler tiredness and form through a spell | M | | Batch 7 |
+| G6 | Second headset: the other player bowls or fields in VR | L+ | A4 | Batch 7 |
 
 ## H. More fun for the family
 
@@ -191,6 +194,10 @@ The bat follows your batting hand; there is nothing to hold down.
 3. **Running and run outs:** B1, B5, D1, D2, D7, E1, E2, E3, C5
 4. **Finish the feel:** C3, E5, F1, I1, I3
 5. **Family extras:** H1, H2, H5
+6. **Rules and fielding** (done 2026-12-23, not yet tried in a headset): F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10
+7. **More for the bowler:** G1, G2, G3, G5, G6
+
+Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4.
 
 Group 3 is the biggest and riskiest: it changes how every run is scored, so career and Quick Play are
 affected too. Groups 1 and 2 stand on their own if group 3 runs over.

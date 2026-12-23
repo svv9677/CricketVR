@@ -176,7 +176,7 @@ public class ThrowBack : MonoBehaviour
             receiver = BowlerReceiver();
         if (receiver == null)
             return;
-        holder.BeginThrow(receiver.CatchPointFrom(holder.Position));
+        holder.BeginThrow(receiver.CatchPointFrom(holder.Position), RunOutRules.RelaxedThrow);
         windingSince = Time.time;
         if (receiver == (IThrowPlayer)keeper)
         {
@@ -374,7 +374,7 @@ public class ThrowBack : MonoBehaviour
             return at + Vector3.up * 1.3f + side * 0.45f;
         }
 
-        public void BeginThrow(Vector3 target) { }
+        public void BeginThrow(Vector3 target, float quick = 1f) { }
         public void Release() => holding = false;
 
         /// He sees it coming: hands up to it as he walks (BowlerFielding).

@@ -103,9 +103,14 @@ public class OverBreak : MonoBehaviour
 
     private void Update()
     {
-        if (Showing && Main.Instance != null && Main.Instance.GetButton(XRButton.A))
+        if (Showing && Main.Instance != null && Main.Instance.GetButton(XRButton.A) &&
+            Time.unscaledTime - shownAt > IgnoreAFor)
             Close();
     }
+
+    /// Seconds before A closes it: a press meant for the last ball must not (CareerMatch's cards do the same).
+    private const float IgnoreAFor = 0.5f;
+    private float shownAt;
 
     private void Show(HUD hud)
     {
@@ -121,6 +126,7 @@ public class OverBreak : MonoBehaviour
         card.SetActive(true);
         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);
         Showing = true;
+        shownAt = Time.unscaledTime;
     }
 
     private void Close()
