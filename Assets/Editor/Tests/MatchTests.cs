@@ -40,6 +40,43 @@ public class MatchTests
     }
 
     [Test]
+    public void EasySlowsTheQuicksAndLeavesTheRest()
+    {
+        float Kph(BowlingLevels.Level l, float[] cfg, eSwingType t, bool local = false) =>
+            0.5f * (cfg[0] + cfg[1]) * Constants.KmhPerSpeedUnit * BowlingLevels.Speed(l, t, local);
+        Assert.That(Kph(BowlingLevels.Easy, Constants.paceCfg, eSwingType.Pace), Is.InRange(90f, 100f));
+        Assert.That(Kph(BowlingLevels.Easy, Constants.inSwingCfg, eSwingType.InSwing), Is.InRange(85f, 100f));
+        foreach (eSwingType spin in new[] { eSwingType.LegSpin, eSwingType.OffSpin })
+            Assert.AreEqual(0.85f, BowlingLevels.Speed(BowlingLevels.Easy, spin, false));
+        foreach (BowlingLevels.Level l in new[] { BowlingLevels.Medium, BowlingLevels.Hard, BowlingLevels.Pro })
+            Assert.AreEqual(l.speed, BowlingLevels.Speed(l, eSwingType.Pace, false));
+        Assert.AreEqual(0.85f, BowlingLevels.Speed(BowlingLevels.Easy, eSwingType.Pace, true), "a person's bowling");
+    }
+
+    [Test]
+    public void OnEasyTheKeeperIsWhereASlowerBallReachesHim()
+    {
+        foreach (var (type, usual, kph) in new[] { (eSwingType.Pace, Constants.KeeperPositionFast.x, 99f),
+                                                   (eSwingType.InSwing, Constants.KeeperPositionMedium.x, 88f) })
+        {
+            float keeper = BowlingLevels.KeeperX(BowlingLevels.Easy, type, false, usual);
+            Assert.Less(keeper, usual - 3f);
+            Assert.AreEqual(usual, BowlingLevels.KeeperX(BowlingLevels.Hard, type, false, usual), 1e-4f);
+            Assert.AreEqual(usual, BowlingLevels.KeeperX(BowlingLevels.Easy, type, true, usual), 1e-4f);
+            foreach (float d in new[] { 3f, 5.5f, 8f, 10.5f })   // full to short
+            {
+                BallDelivery.Solution s = BallDelivery.Solve(BallDelivery.NominalRelease, BallDelivery.BatsmanStumpsX - d,
+                                                             kph / 3.6f, 0.2f, BallFlight.DeliveryEffects.None);
+                Assert.AreEqual(BallDelivery.BatsmanStumpsX - d, s.pitchX, 0.1f, s.ToString());
+                var path = new System.Collections.Generic.List<BallFlight.Sample>();
+                BallFlight.Simulate(s.releasePosition, s.releaseVelocity, BallFlight.DeliveryEffects.None, 3f, path);
+                float height = path.Find(p => p.position.x >= keeper).position.y;
+                Assert.That(height, Is.InRange(0.2f, 1.6f), $"{type} {d} m from the stumps reaches him at {height:F2} m");
+            }
+        }
+    }
+
+    [Test]
     public void EasyBowlsMoreLooseBallsThanPro()
     {
         float Loose(BowlingLevels.Level l)

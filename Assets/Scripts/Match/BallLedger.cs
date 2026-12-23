@@ -327,6 +327,9 @@ public class BallLedger : MonoBehaviour
         r.action = BallLedgerMath.Action(touched, r.realContact, r.closestApproach, r.swingSpeed);
         if (!touched)
             r.realContact = eRealContact.None;
+        // One line a ball, misses too: read over USB when the batting feels wrong ([BatHit] has the hits).
+        Debug.Log($"[BallFaced] {r.action} {r.lengthBand} {r.speedKph:F0} km/h line={r.lineAtStumps:F2} height={r.heightAtStumps:F2} " +
+                  $"closest={r.closestApproach:F2} swing={r.swingSpeed:F1} exit={r.exitSpeed:F1} launch={r.launchDeg:F0} bat={main.Difficulty}");
         r.headStep = head.Step;
         r.headClearance = head.Clearance;
 

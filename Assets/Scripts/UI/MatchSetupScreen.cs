@@ -47,7 +47,7 @@ public class MatchSetupScreen : MenuScreen
     {
         switch (level)
         {
-            case eDifficulty.Easy: return $"Bat shield: the blade plays {Constants.BatColliderMultiplierEasy:0}× wide.";
+            case eDifficulty.Easy: return $"Bat shield: the blade plays {Constants.BatColliderMultiplierEasy:0}× wide, and forgives timing.";
             case eDifficulty.Medium: return $"Bat shield: the blade plays {Constants.BatColliderMultiplierMedium:0}× wide.";
             default: return "No shield: a real bat's width.";
         }

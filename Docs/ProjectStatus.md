@@ -28,7 +28,7 @@ Run on 2026-12-21 in Unity 6000.3.24f1 with Android as the active platform, on R
 | Prefabs under `Assets/Resources` (29) | None with missing scripts |
 | Android setup: OpenXR loader, Meta Quest feature, Touch / Pro / Plus controllers, foveation | On |
 | Android SDK levels, backend | Min 32, target 34, IL2CPP, ARM64 |
-| EditMode tests (1,050 on 2026-12-22) | 1,047 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
+| EditMode tests (1,058 on 2026-12-22) | 1,055 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
 | LBW, stumping and leg byes (`DismissalPlayTest`, 9 balls) | Pass |
 | Appeals, close run outs and overthrows (`AppealPlayTest`, 4 balls) | Pass |
 | Running and run outs (`RunningPlayTest`, 7 balls; and a career match from both ends) | Pass |

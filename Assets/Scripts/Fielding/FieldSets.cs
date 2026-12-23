@@ -68,7 +68,10 @@ public static class FieldSets
     public static bool IsSpin(eSwingType t) => t == eSwingType.LegSpin || t == eSwingType.OffSpin;
 
     /// Where the keeper stands to this bowler (HUD.UpdateKeeperPosition), along the pitch.
-    public static float KeeperX(eSwingType bowler)
+    public static float KeeperX(eSwingType bowler) =>
+        BowlingLevels.KeeperX(BowlingLevels.Current, bowler, CricketVR.LocalMatch.LocalMatchSession.Active, UsualKeeperX(bowler));
+
+    private static float UsualKeeperX(eSwingType bowler)
     {
         switch (bowler)
         {

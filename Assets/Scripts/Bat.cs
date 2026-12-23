@@ -111,6 +111,8 @@ public partial class Bat : MonoBehaviour
     private Vector3 previousPosition;
     private Quaternion previousRotation;
     private Vector3 previousBallPosition;
+    /// The Easy bat's help: how fast the sweet spot has been going (BattingHelp).
+    private readonly BattingHelp.Swing swing = new BattingHelp.Swing();
 
     /// Every bat-ball contact, for the scoreboard and anything else that wants to know.
     public static event System.Action<ShotInfo> ShotStruck;
@@ -127,6 +129,7 @@ public partial class Bat : MonoBehaviour
         // the bat turned up to 20-40 degrees short of where it looked in a hard swing.
         Vector3 ballNow = ball != null ? ball.transform.position : Vector3.zero;
 
+        RememberSwing();
         bool live = ball != null && !ball.isKinematic && !hasHitBall && !holdingStill &&
                     inst.gameState == eGameState.InGame_DeliverBallLoop && !ContactSuspended;
         if (live && havePreviousPose && (ballNow - previousBallPosition).sqrMagnitude < 9f)
@@ -143,6 +146,29 @@ public partial class Bat : MonoBehaviour
         previousRotation = transform.rotation;
         previousBallPosition = ballNow;
         havePreviousPose = true;
+    }
+
+    /// The sweet spot's velocity this frame, before the contact check, so the peak includes it.
+    private void RememberSwing()
+    {
+        if (geometry == null)
+            geometry = GetComponent<BatGeometry>();
+        if (geometry == null || !geometry.IsFitted)
+            return;
+        if (!havePreviousPose)
+        {
+            swing.Clear();
+            return;
+        }
+        swing.Add(SweetSpotVelocity(1f), Time.time);
+    }
+
+    private Vector3 SweetSpotVelocity(float t)
+    {
+        Vector3 pivotLocal = attachParent != null ? transform.InverseTransformPoint(attachParent.position) : Vector3.zero;
+        return BatContact.PointVelocity(new Vector3(0f, 0f, geometry.Blade.sweetZ), transform.lossyScale.x,
+                                        previousPosition, previousRotation, transform.position, transform.rotation,
+                                        Mathf.Max(Time.deltaTime, 1e-4f), pivotLocal, t);
     }
 
     private void TrySweep(Main inst, Rigidbody ball, Vector3 ballNow)
@@ -188,6 +214,20 @@ public partial class Bat : MonoBehaviour
         BatContact.Result result = BatContact.Respond(hit, blade, scale, incoming, batPointVelocity, ball.mass, widthMultiplier);
         if (result.velocity == incoming)
             return; // grazed, already separating
+        // Easy helps the ball on its way; where it was met (quality, kind) is still reported as it was.
+        bool help = BattingHelp.For(inst.Difficulty);
+        float plainExit = result.velocity.magnitude;
+        if (help)
+        {
+            BatContact.Hit helpedHit = BattingHelp.TowardMiddle(hit, blade, incoming);
+            Vector3 helpedSwing = BattingHelp.Velocity(SweetSpotVelocity(hit.t), hit.rotation * helpedHit.localNormal, swing, Time.time);
+            BatContact.Result helped = BatContact.Respond(helpedHit, blade, scale, incoming, helpedSwing, ball.mass, widthMultiplier);
+            if (helped.velocity != incoming)
+            {
+                result.velocity = helped.velocity;
+                result.impactSpeed = helped.impactSpeed;
+            }
+        }
         Vector3 outgoing = result.velocity;
 
         // Put the ball back where it touched the bat - the frame may have carried it through.
@@ -200,7 +240,8 @@ public partial class Bat : MonoBehaviour
 
         Debug.Log($"[BatHit] {result.kind} quality={result.quality:F2} e={result.restitution:F2} M={result.effectiveMass:F2} " +
                   $"in={incoming.magnitude:F1} bat={batPointVelocity.magnitude:F1} impact={result.impactSpeed:F1} out={outgoing.magnitude:F1} " +
-                  $"local={hit.localBat.ToString("F3")} normal={normal.ToString("F2")} t={hit.t:F2}");
+                  $"local={hit.localBat.ToString("F3")} normal={normal.ToString("F2")} t={hit.t:F2} " +
+                  $"width={widthMultiplier:F0}x help={help} plain={plainExit:F1}");
         // The same contact on the real-width blade, for measuring (the career): the shield only
         // ever changes the shot, never the measurement (RealBlade).
         RealBlade.Contact real = RealBlade.Evaluate(hit, blade, scale, widthMultiplier, incoming, batPointVelocity, ball.mass);

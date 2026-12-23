@@ -392,41 +392,13 @@ public partial class HUD : MonoBehaviour
         AnimatedBowler.Instance.UpdateInfo(index);
     }
 
+    /// Back to the quicks, up to the spinners (FieldSets.KeeperX, which the field is set by too).
     void UpdateKeeperPosition()
     {
-        switch (Main.Instance.swingType)
-        {
-            case eSwingType.Pace:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionFast;
-                }
-                break;
-            case eSwingType.InSwing:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionMedium;
-                }
-                break;
-            case eSwingType.OutSwing:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionMedium;
-                }
-                break;
-            case eSwingType.OffSpin:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionSlow;
-                }
-                break;
-            case eSwingType.LegSpin:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionSlow;
-                }
-                break;
-            default:
-                {
-                    Main.Instance.theKeeper.transform.position = Constants.KeeperPositionMedium;
-                }
-                break;
-        }
+        eSwingType type = Main.Instance.swingType;
+        bool known = type != eSwingType.None && type != eSwingType.Random;
+        Main.Instance.theKeeper.transform.position =
+            new Vector3(FieldSets.KeeperX(known ? type : eSwingType.InSwing), 0f, 0f);
     }
 
     void IncrementRuns(int runs)

@@ -71,7 +71,7 @@ public static class MatchSetup
     {
         switch (l)
         {
-            case eBowlingLevel.Easy: return "Club bowlers: slower, little movement, plenty of loose balls.";
+            case eBowlingLevel.Easy: return "Club bowlers: gentle pace, little movement, plenty of loose balls.";
             case eBowlingLevel.Medium: return "County standard: decent pace and some plans.";
             case eBowlingLevel.Hard: return "International pace and movement; the captain plans for you.";
             default: return "The best in the world: quicker, more movement, very few bad balls.";

@@ -250,7 +250,7 @@ public class BowlingProfile
         // ...as this standard of attack bowls it (BowlingLevels: pace, movement, loose balls).
         BowlingLevels.Level level = BowlingLevels.Current;
         plan = BowlingLevels.Apply(plan, level);
-        param.speedX *= plan.speedScale * level.speed;
+        param.speedX *= plan.speedScale * BowlingLevels.Speed(level, swingType, CricketVR.LocalMatch.LocalMatchSession.Active);
         if (ownVariations && Random.value < plan.slowerChance)
             param.speedX *= BowlingPlan.SlowerBy;
         // length is the world X it pitches at; speedZ is the LINE at the batsman's stumps, off side
