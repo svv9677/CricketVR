@@ -90,8 +90,10 @@ public partial class SettingsPanel : MonoBehaviour
             OpenXRMenuInputModule.RegisterPanel(panel);
             registered = true;
         }
-        // Its fixed spot in front of the player (MenuLayout); in a scene without one, ahead of the gaze.
-        if (MenuLayout.TryGet(MenuLayout.Settings, out Vector3 spot, out Quaternion facing))
+        // Its fixed spot in front of the player (MenuLayout); in a scene without one, or paused in the
+        // middle of a run with the view drawn back (RunView), ahead of the gaze.
+        bool away = RunView.Away;
+        if (!away && MenuLayout.TryGet(MenuLayout.Settings, out Vector3 spot, out Quaternion facing))
         {
             panel.transform.SetPositionAndRotation(spot, facing);
         }
@@ -106,7 +108,7 @@ public partial class SettingsPanel : MonoBehaviour
         }
         // Moved by hand before (grip): open where it was left instead.
         GrabbablePanel grab = GetComponent<GrabbablePanel>();
-        if (grab != null)
+        if (grab != null && !away)
             grab.Restore();
         if (M != null)
             M.ApplyTweaks();   // the bowler may have changed at the end of an over

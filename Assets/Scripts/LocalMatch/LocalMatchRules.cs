@@ -404,11 +404,11 @@ namespace CricketVR.LocalMatch
             {
                 phase = (int)eLocalPhase.Lobby,
                 inningsNumber = 1,
-                target = 0,
+                target = Config.lastOverTarget,
                 battingPlayer = Config.FirstBatter,
                 bowlingPlayer = Config.FirstBowler,
                 battingHand = (int)eBattingStyle.RightHanded,
-                totalOvers = Mathf.Max(1, Config.overs),
+                totalOvers = Config.IsLastOver ? 1 : Mathf.Max(1, Config.overs),
                 maxWickets = Mathf.Clamp(Config.wickets, 1, 10),
                 currentBowlerIndex = 0,
                 lastOverBowlerIndex = -1,
@@ -475,15 +475,22 @@ namespace CricketVR.LocalMatch
                 case 1:
                     State.innings1 = summary;
                     State.inningsNumber = 2;
-                    State.target = runs + 1;
+                    State.target = Config.IsLastOver ? Config.lastOverTarget : runs + 1;
                     SwapRoles();
                     State.phase = (int)eLocalPhase.InningsBreak;
+                    if (Config.IsLastOver)
+                    {
+                        State.resultText = $"{summary.battingPlayer} {LastOverText(summary)}. Now {State.battingPlayer} needs {State.target} off 6 balls.";
+                        return true;
+                    }
                     State.resultText = $"{summary.battingPlayer} scored {summary.ScoreText} ({summary.OversText}). {State.battingPlayer} needs {State.target} to win.";
                     return true;
 
                 case 2:
                     State.innings2 = summary;
-                    if (chasedDown)
+                    if (Config.IsLastOver)
+                        DecideLastOver();
+                    else if (chasedDown)
                     {
                         int wicketsLeft = Mathf.Max(1, State.maxWickets - wickets);
                         int ballsLeft = Mathf.Max(0, totalBalls - legalBalls);
@@ -545,6 +552,38 @@ namespace CricketVR.LocalMatch
             }
         }
 
+        /// Both went for the same target: getting there beats not, then fewer balls, then (neither
+        /// there) more runs. Level on that, a Super Over is offered.
+        private void DecideLastOver()
+        {
+            LocalInningsSummary a = State.innings1, b = State.innings2;
+            bool aHome = a.runs >= Config.lastOverTarget, bHome = b.runs >= Config.lastOverTarget;
+            int aBalls = a.overs * 6 + a.balls, bBalls = b.overs * 6 + b.balls;
+            int better = aHome != bHome ? (aHome ? 1 : -1)
+                       : aHome ? bBalls.CompareTo(aBalls) : a.runs.CompareTo(b.runs);
+            if (better == 0)
+            {
+                State.isTie = true;
+                State.winnerName = "";
+                State.resultText = "Nothing between them! Ready for a 1-over Super Over (2 wickets)?";
+                State.phase = (int)eLocalPhase.SuperOverBreak;
+                return;
+            }
+            LocalInningsSummary won = better > 0 ? a : b, lost = better > 0 ? b : a;
+            State.isTie = false;
+            State.winnerName = won.battingPlayer;
+            State.resultText = $"{won.battingPlayer} won: {LastOverText(won)}; {lost.battingPlayer} {LastOverText(lost)}";
+            State.phase = (int)eLocalPhase.MatchOver;
+        }
+
+        /// "got there in 5 balls", "made 8 of 12".
+        private string LastOverText(LocalInningsSummary s)
+        {
+            int balls = s.overs * 6 + s.balls;
+            return s.runs >= Config.lastOverTarget ? $"got there in {balls} ball{(balls == 1 ? "" : "s")}"
+                                                   : $"made {s.runs} of {Config.lastOverTarget}";
+        }
+
         public void StartSuperOver()
         {
             State.inningsNumber = 3;
@@ -561,7 +600,7 @@ namespace CricketVR.LocalMatch
         {
             State.isTie = true;
             State.winnerName = "";
-            State.resultText = $"Match tied at {State.innings1.runs} apiece.";
+            State.resultText = Config.IsLastOver ? "Match tied." : $"Match tied at {State.innings1.runs} apiece.";
             State.phase = (int)eLocalPhase.MatchOver;
         }
 

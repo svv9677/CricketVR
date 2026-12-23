@@ -176,17 +176,17 @@ public class QuickPlaySetup
 
     public static QuickPlaySetup FromCurrent() => new QuickPlaySetup
     {
-        bowling = (int)MatchSetup.Bowling, type = (int)MatchSetup.Type,
+        bowling = (int)MatchSetup.Bowling, type = (int)(MatchFormat.Chasing ? eMatchType.Chase : eMatchType.SetTotal),
         difficulty = (int)GameSettings.Difficulty, hand = (int)GameSettings.BattingStyle,
         venue = (int)MatchSetup.Venue, crowd = (int)MatchSetup.Crowd, pitch = (int)MatchSetup.Pitch, time = (int)MatchSetup.TimeOfDay,
     };
 
+    /// The match's own setup back on. The hand and the bat are kept for the record but stay those of
+    /// whoever is batting (FamilyProfiles; 2026-12-23): another person's match must not change them.
     public void Apply()
     {
         MatchSetup.Bowling = (eBowlingLevel)bowling;
         MatchSetup.Type = (eMatchType)type;
-        if (difficulty != (int)eDifficulty.None) GameSettings.Difficulty = (eDifficulty)difficulty;
-        if (hand != (int)eBattingStyle.None) GameSettings.BattingStyle = (eBattingStyle)hand;
         MatchSetup.Venue = (eVenue)venue;
         MatchSetup.Crowd = (eCrowd)crowd;
         MatchSetup.Pitch = (ePitch)pitch;

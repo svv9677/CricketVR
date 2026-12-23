@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// The pause card in CricketVR and Nets, opened with B: Resume, Settings, Main Menu.
+/// The pause card in CricketVR and Nets, opened with the left controller's menu button: Resume, Settings, Main Menu.
 ///
 /// Pausing sets Time.timeScale to 0, which deliberately freezes a ball in mid-air rather than
 /// letting it complete - that is the correct behaviour for a paused match, and resuming picks the

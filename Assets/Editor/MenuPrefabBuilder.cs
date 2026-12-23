@@ -80,6 +80,8 @@ public static class MenuPrefabBuilder
         {
             QuickPlayMenuBuilder.Build(panel.transform),
             LocalMatchMenuBuilder.Build(panel.transform),
+            FamilyMenuBuilder.BuildList(panel.transform), FamilyMenuBuilder.BuildEdit(panel.transform),
+            FamilyMenuBuilder.BuildName(panel.transform),
             BuildMatchSetup(panel.transform), BuildCustomise(panel.transform),
             CareerMenuBuilder.BuildSlots(panel.transform), CareerMenuBuilder.BuildCreatePlayer(panel.transform),
             CareerMenuBuilder.BuildCreateLook(panel.transform), CareerMenuBuilder2.BuildHub(panel.transform),
@@ -175,6 +177,8 @@ public static class MenuPrefabBuilder
         Transform pair2 = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
         UIControls.ActionButton(pair2, "Local Match", extras.OnLocalMatch, false);
         UIControls.ActionButton(pair2, "Settings", screen.OnSettings, false);
+        // Whose grip, height, bat and pace are on (FamilyProfiles, 2026-12-23).
+        Button batting = UIControls.ActionButton(column, "Who's batting?", extras.OnFamily, false);
         UIControls.Divider(column);
         TextMeshProUGUI last = WorldPanelBuilder.Line(column, "No matches played yet", UIStyle.LabelSize, FontStyles.Bold,
                                                       UIStyle.Text, 34f, TextAlignmentOptions.Center);
@@ -183,6 +187,7 @@ public static class MenuPrefabBuilder
 
         var eso = new SerializedObject(extras);
         eso.FindProperty("lastMatch").objectReferenceValue = last;
+        eso.FindProperty("batting").objectReferenceValue = UIControls.LabelOf(batting);
         eso.FindProperty("lastDetail").objectReferenceValue = lastDetail;
         eso.ApplyModifiedProperties();
         return screen;

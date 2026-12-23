@@ -83,7 +83,7 @@ public static class ReplayTheatre
         string against = h == null || string.IsNullOrEmpty(h.opponent) ? "" : $"vs {h.opponent}";
         string when = h == null ? "" : Ladder.Name(h.rung) + (string.IsNullOrEmpty(h.date) ? "" : ", " + h.date);
         string line = against.Length > 0 && when.Length > 0 ? against + "\n" + when : against + when;
-        return (line.Length > 0 ? line + "\n" : "") + "<size=80%><color=#98A2B3>Looping. Press B, then Main Menu, to leave.</color></size>";
+        return (line.Length > 0 ? line + "\n" : "") + "<size=80%><color=#98A2B3>Looping. Press the left menu button, then Main Menu, to leave.</color></size>";
     }
 
     /// The theatre's scene is going (ReplayTheatreStage). Records is wanted back at Splash, and is set

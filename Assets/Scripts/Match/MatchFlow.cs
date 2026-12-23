@@ -123,6 +123,8 @@ public partial class MatchFlow : MonoBehaviour
         }
         if (IsTestMatch())
             TestStart();   // two innings a side (MatchFlowTest)
+        else if (MatchFormat.IsLastOver && !CareerMatchSession.Active)
+            Target = LastOver.Target(MatchSetup.Bowling, rng);   // no innings behind it, just the over
         else if (MatchSetup.Type == eMatchType.Chase)
         {
             AIFirst = PlayAI(GameSettings.Overs, 0, MatchSetup.Bowling, rng);

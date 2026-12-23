@@ -199,8 +199,10 @@ public static class BowlingAttack
         float chosenSpeed = Mathf.Lerp(range.x, range.y, Mathf.Clamp01(speedNorm));
         // Preserve each variation's relative pace shift (e.g. slower ball, slider, flighted).
         float baseMid = 0.5f * (range.x + range.y);
-        float variationFactor = baseMid > 0.01f ? Mathf.Clamp(p.speedX / baseMid, 0.65f, 1.25f) : 1f;
-        p.speedX = chosenSpeed * variationFactor;
+        // The batter's handicap (FacedPace) is in p already: out for the clamp, then back whole.
+        float faced = FacedPace.Speed(FacedPace.Current);
+        float variationFactor = baseMid > 0.01f ? Mathf.Clamp(p.speedX / (baseMid * faced), 0.65f, 1.25f) : 1f;
+        p.speedX = chosenSpeed * variationFactor * faced;
 
         float fullest = BallDelivery.BatsmanStumpsX - BallDelivery.PoppingCreaseDistance;
         p.length = Mathf.Clamp(pitchX, BallDelivery.MinPitchX, fullest);

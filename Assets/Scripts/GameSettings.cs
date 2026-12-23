@@ -158,18 +158,25 @@ public static class GameSettings
         }
     }
 
-    // ---- This session only ----------------------------------------------------------------------
-
     public const float MinCameraHeight = -0.5f, MaxCameraHeight = 0.5f;
 
     /// Metres added to the player's eye height, for a player shorter or taller than their
-    /// headset thinks, or sitting down. Not saved: it lasts until the game is closed, and every
-    /// session starts from the headset's own height. XRRigSetup applies it every frame.
+    /// headset thinks, or sitting down. Saved, and kept with each person (FamilyProfiles;
+    /// 2026-12-23: it used to last only until the game was closed). XRRigSetup applies it every frame.
     public static float CameraHeight
     {
-        get => cameraHeight;
-        set => cameraHeight = Mathf.Clamp(value, MinCameraHeight, MaxCameraHeight);
+        get { Load(); return cameraHeight; }
+        set
+        {
+            Load();
+            float clamped = Mathf.Clamp(value, MinCameraHeight, MaxCameraHeight);
+            if (Mathf.Approximately(clamped, cameraHeight)) return;
+            cameraHeight = clamped;
+            PlayerPrefs.SetFloat(PP_CameraHeight, clamped);
+            PlayerPrefs.Save();
+        }
     }
+    private const string PP_CameraHeight = "camera_height";
     private static float cameraHeight;
 
     // ---- Persistence --------------------------------------------------------------------------
@@ -186,6 +193,7 @@ public static class GameSettings
         overlayVisible = PlayerPrefs.GetInt(Constants.PP_Overlay, 0) == 1;
         autoRun = PlayerPrefs.GetInt(PP_AutoRun, 0) == 1;
         batController = PlayerPrefs.GetInt(PP_BatController, FollowStance);
+        cameraHeight = Mathf.Clamp(PlayerPrefs.GetFloat(PP_CameraHeight, 0f), MinCameraHeight, MaxCameraHeight);
     }
 
     private static void Save()

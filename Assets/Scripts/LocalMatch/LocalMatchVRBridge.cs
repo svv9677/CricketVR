@@ -799,10 +799,20 @@ namespace CricketVR.LocalMatch
             if (!BuildCard())
                 return;
             cardShownAt = Time.unscaledTime;
+            // The headset changes hands: the next batter's own grip, height, bat and pace.
+            if ((eLocalPhase)LocalMatchSession.Machine.State.phase == eLocalPhase.InningsBreak)
+                PickBatter(swapped: true);
             RefreshSwapCard();
             PlaceCard();
             card.SetActive(true);
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);
+        }
+
+        private static void PickBatter(bool swapped)
+        {
+            LocalMatchState st = LocalMatchSession.Machine.State;
+            LocalBatters.Pick(st.battingPlayer, swapped);
+            st.battingHand = (int)GameSettings.BattingStyle;
         }
 
         private void RefreshSwapCard()
@@ -822,7 +832,10 @@ namespace CricketVR.LocalMatch
                     $"{CardText.Title($"Target: {st.target}")}\n" +
                     $"{st.resultText}\n\n" +
                     $"Hand the headset to <b>{st.battingPlayer}</b>!\n" +
-                    $"Batting hand: <b>{handText}</b>  <size=75%>(Press Y to switch)</size>\n" +
+                    (FamilyProfiles.Count > 1
+                        ? $"Playing as <b>{FamilyProfiles.Current.name}</b>  <size=75%>(Press Y for the next person)</size>\n" +
+                          $"<size=85%>{FamilyProfiles.Current.Summary}</size>\n"
+                        : $"Batting hand: <b>{handText}</b>  <size=75%>(Press Y to switch)</size>\n") +
                     CardText.Caption($"{vrStatus}   ·   {webStatus}"));
                 if (cardButtonLabel != null)
                     cardButtonLabel.text = vrInningsReady ? "Waiting for laptop..." : "Ready for 2nd Innings (A)";
@@ -861,11 +874,16 @@ namespace CricketVR.LocalMatch
             eLocalPhase phase = (eLocalPhase)LocalMatchSession.Machine.State.phase;
             if (phase == eLocalPhase.InningsBreak && main.GetButton(XRButton.Y))
             {
-                eBattingStyle next = GameSettings.BattingStyle == eBattingStyle.LeftHanded
-                    ? eBattingStyle.RightHanded
-                    : eBattingStyle.LeftHanded;
-                GameSettings.BattingStyle = next;
-                LocalMatchSession.Machine.State.battingHand = (int)next;
+                if (FamilyProfiles.Count > 1)
+                {
+                    FamilyProfiles.SelectNext();
+                    LocalBatters.Confirm(LocalMatchSession.Machine.State.battingPlayer);
+                }
+                else
+                    GameSettings.BattingStyle = GameSettings.BattingStyle == eBattingStyle.LeftHanded
+                        ? eBattingStyle.RightHanded
+                        : eBattingStyle.LeftHanded;
+                LocalMatchSession.Machine.State.battingHand = (int)GameSettings.BattingStyle;
                 PushMatchState();
                 RefreshSwapCard();
             }
@@ -926,6 +944,7 @@ namespace CricketVR.LocalMatch
             LocalMatchSession.PendingDelivery = null;
             LocalMatchSession.BatterReadyForBall = false;
             LocalMatchSession.BowlerLockedBall = false;
+            PickBatter(swapped: false);   // a rematch may have changed who bats without a break
             LocalMatchSession.ApplyConfigToGame();
             PushMatchState();
             if (card != null) card.SetActive(false);

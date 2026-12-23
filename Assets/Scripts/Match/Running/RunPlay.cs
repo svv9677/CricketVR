@@ -113,7 +113,7 @@ public class RunPlay : MonoBehaviour
 
     // ---- What the rest of the game asks -----------------------------------------------------------
 
-    /// B, before it opens the pause menu: true when it was "No!" to the batters instead.
+    /// B: true when it was "No!" to the batters (Main).
     public static bool TookStop()
     {
         if (Instance == null || !Instance.Live || !Instance.rules.Running || Time.timeScale <= 0f)

@@ -202,8 +202,10 @@ public class MenuRoot : MonoBehaviour
     /// card, and moving only the card left the backdrop behind at the origin.
     private void Place()
     {
-        // Its fixed spot in front of the player, when the scene has a MenuLayout.
-        if (MenuLayout.TryGet(MenuLayout.Menu, out Vector3 spot, out Quaternion facing))
+        // Its fixed spot in front of the player, when the scene has a MenuLayout - and he is there to
+        // see it: paused in the middle of a run, his view is drawn back far from the crease (RunView).
+        bool away = RunView.Away;
+        if (!away && MenuLayout.TryGet(MenuLayout.Menu, out Vector3 spot, out Quaternion facing))
         {
             transform.SetPositionAndRotation(spot, facing);
             if (TryGetComponent(out GrabbablePanel moved))
@@ -220,7 +222,7 @@ public class MenuRoot : MonoBehaviour
             head.transform.position + forward * Distance + Vector3.down * BelowEyes,
             Quaternion.LookRotation(forward, Vector3.up) * Quaternion.Euler(8f, 0f, 0f));
         // Moved by hand before (grip): open where it was left instead.
-        if (TryGetComponent(out GrabbablePanel grab))
+        if (!away && TryGetComponent(out GrabbablePanel grab))
             grab.Restore();
     }
 }

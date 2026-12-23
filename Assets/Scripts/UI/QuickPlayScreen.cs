@@ -19,11 +19,20 @@ public class QuickPlayScreen : MenuScreen
     }
 
     [SerializeField] private SlotRow[] slots;
+    [Tooltip("The short matches' buttons (MatchFormat.Short): Continue when one is on, else New Game.")]
+    [SerializeField] private TextMeshProUGUI[] shortLabels;
 
     public override void OnShow() => Refresh();
 
     private void Refresh()
     {
+        if (shortLabels != null)
+            for (int i = 0; i < shortLabels.Length && i < MatchFormat.Short.Length; i++)
+            {
+                eMatchFormat f = MatchFormat.Short[i];
+                if (shortLabels[i] != null)
+                    shortLabels[i].text = ShortLabel(f, QuickPlaySlots.Load(f).inProgress);
+            }
         if (slots == null)
             return;
         for (int i = 0; i < slots.Length && i < MatchFormat.Order.Length; i++)
@@ -43,6 +52,23 @@ public class QuickPlayScreen : MenuScreen
             }
             if (row.continueButton != null) row.continueButton.SetActive(slot.inProgress);
         }
+    }
+
+    public static string ShortLabel(eMatchFormat f, bool inProgress) =>
+        inProgress ? $"Continue {MatchFormat.Label(f).ToLowerInvariant()}" : MatchFormat.Label(f);
+
+    /// A short match: one that is on goes on (it is over in minutes), else a new one.
+    public void OnShort(int i)
+    {
+        eMatchFormat f = MatchFormat.Short[Mathf.Clamp(i, 0, MatchFormat.Short.Length - 1)];
+        if (QuickPlaySlots.Load(f).inProgress)
+        {
+            QuickPlaySlots.Continue(f);
+            return;
+        }
+        QuickPlaySlots.BeginNew(f);
+        if (Root != null)
+            Root.Push("setup");
     }
 
     // ---- Wired in the prefab, each with its row's index in MatchFormat.Order ---------------------

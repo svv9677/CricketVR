@@ -24,11 +24,29 @@ public static class QuickPlayMenuBuilder
         slots.arraySize = MatchFormat.Order.Length;
         for (int i = 0; i < MatchFormat.Order.Length; i++)
             Tile(column, screen, i, slots.GetArrayElementAtIndex(i));
+        ShortTile(column, screen, so.FindProperty("shortLabels"));
         so.ApplyModifiedProperties();
 
         UIControls.Divider(column);
         UIControls.ActionButton(column, "Back", screen.OnBack, false);
         return screen;
+    }
+
+    /// The short matches (MatchFormat.Short), a button each on one line.
+    private static void ShortTile(Transform column, QuickPlayScreen screen, SerializedProperty labels)
+    {
+        Transform row = WorldPanelBuilder.Column(column, false, UIStyle.Unit);
+        row.name = "Short matches";
+        labels.arraySize = MatchFormat.Short.Length;
+        for (int i = 0; i < MatchFormat.Short.Length; i++)
+        {
+            Button b = CareerMenuBuilder.IntButton(row, MatchFormat.Label(MatchFormat.Short[i]), screen.OnShort, i, 0f);
+            TextMeshProUGUI label = UIControls.LabelOf(b);
+            label.enableAutoSizing = true;   // "Continue last over" is the longest
+            label.fontSizeMin = UIStyle.HintSize - 4f;
+            label.fontSizeMax = label.fontSize;
+            labels.GetArrayElementAtIndex(i).objectReferenceValue = label;
+        }
     }
 
     private static void Tile(Transform column, QuickPlayScreen screen, int i, SerializedProperty slot)

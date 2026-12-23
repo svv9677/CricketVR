@@ -113,7 +113,7 @@ namespace CricketVR.LocalMatch
                 : Mathf.Max(1, Config.overs);
 
             GameSettings.Overs = overs;
-            GameSettings.Difficulty = (eDifficulty)Mathf.Clamp(Config.batShield, (int)eDifficulty.Easy, (int)eDifficulty.Hard);
+            // Not the bat: that is the batter's own (LocalBatters, FamilyProfiles).
             MatchSetup.Type = eMatchType.SetTotal;
             MatchSetup.Venue = (eVenue)Config.venue;
             MatchSetup.Pitch = (ePitch)Config.pitch;
@@ -151,6 +151,7 @@ namespace CricketVR.LocalMatch
             BowlerLockedBall = false;
             RoundTheWicketNext = false;
             AiBowling = false;
+            LocalBatters.Clear();
             BowlingAttack.LocalDeliveryOverride = null;
             NoBalls.ForceNext = false;
             FieldCaptain.Suspended = false;

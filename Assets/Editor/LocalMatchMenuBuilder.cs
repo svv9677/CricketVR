@@ -46,7 +46,7 @@ public static class LocalMatchMenuBuilder
         UIControls.ActionButton(editRow, "Clear", screen.OnClear, false);
         UIControls.ActionButton(editRow, "Backspace", screen.OnBackspace, false);
 
-        WorldPanelBuilder.Section(col, "You bat");
+        TextMeshProUGUI batter = CareerMenuBuilder.StepperRow(col, "Who's batting", screen.OnBatter, false, out _);
         SegmentedControl hand = UIControls.Segmented(col, new[] { "Right-handed", "Left-handed" }, screen.OnHand);
 
         TextMeshProUGUI status = WorldPanelBuilder.Line(
@@ -67,6 +67,7 @@ public static class LocalMatchMenuBuilder
         so.FindProperty("codeDisplay").objectReferenceValue = codeDisplay;
         so.FindProperty("statusText").objectReferenceValue = status;
         so.FindProperty("summaryText").objectReferenceValue = summary;
+        so.FindProperty("batterLabel").objectReferenceValue = batter;
         so.FindProperty("handControl").objectReferenceValue = hand;
         so.FindProperty("joinButton").objectReferenceValue = joinBtn;
         so.FindProperty("joinButtonLabel").objectReferenceValue = joinLabel;

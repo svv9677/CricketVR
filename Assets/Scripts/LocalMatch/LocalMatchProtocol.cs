@@ -39,8 +39,16 @@ namespace CricketVR.LocalMatch
         public int pitch = (int)ePitch.Flat;
         public int crowd = (int)eCrowd.Packed;
         public int timeOfDay = (int)eTimeOfDay.Afternoon;
+        /// Not used since 2026-12-23: each batter plays with his own bat (FamilyProfiles, in the
+        /// headset). Still sent, for a headset with an older build.
         public int batShield = (int)eDifficulty.Medium;
+        /// The last over of a chase: both players go for this many off six balls (0: an ordinary match).
+        public int lastOverTarget;
         public int timingDifficulty = (int)eTimingDifficulty.Medium;
+
+        public bool IsLastOver => lastOverTarget > 0;
+        /// "5 overs", "1 over", "Last over: 12 to win".
+        public string LengthText => IsLastOver ? $"Last over: {lastOverTarget} to win" : overs == 1 ? "1 over" : $"{overs} overs";
 
         public string FirstBatter => player1BatsFirst ? player1 : player2;
         public string FirstBowler => player1BatsFirst ? player2 : player1;

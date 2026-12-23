@@ -22,13 +22,13 @@ Run on 2026-12-21 in Unity 6000.3.24f1 with Android as the active platform, on R
 |---|---|
 | Project opens, all assets import | Pass, no errors |
 | Editor compile | Pass, 0 errors, 3 minor warnings |
-| Player-view compile (`Tools/verify_compile.py`) | Pass, 409 sources, 0 errors |
+| Player-view compile (`Tools/verify_compile.py`) | Pass, 427 sources, 0 errors |
 | Script reference scan (`Tools/scan_guids.py`) | Pass, 4 dangling, the known baseline |
 | Missing scripts, prefabs, materials in Splash, CricketVR, Nets, LocalBowlerWeb | None |
 | Prefabs under `Assets/Resources` (29) | None with missing scripts |
 | Android setup: OpenXR loader, Meta Quest feature, Touch / Pro / Plus controllers, foveation | On |
 | Android SDK levels, backend | Min 32, target 34, IL2CPP, ARM64 |
-| EditMode tests (1,058 on 2026-12-22) | 1,055 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
+| EditMode tests (1,070 on 2026-12-23) | 1,067 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
 | LBW, stumping and leg byes (`DismissalPlayTest`, 9 balls) | Pass |
 | Appeals, close run outs and overthrows (`AppealPlayTest`, 4 balls) | Pass |
 | Running and run outs (`RunningPlayTest`, 7 balls; and a career match from both ends) | Pass |
@@ -63,11 +63,19 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 ## 2. Features in the game
 
 ### Game modes
-- [x] **Quick Play**: 5, 10, 20 or 50 overs, or a Test match; one saved match per length, Continue or New Game
+- [x] **Quick Play**: the last over, 1, 2, 5, 10, 20 or 50 overs, or a Test match; one saved match per length, Continue or New Game
 - [x] **Career**: club to international (section below)
 - [x] **Nets**: open practice; choose bowler, action, delivery, over or round the wicket
 - [~] **Local Match**: one player bats in VR, the other bowls from a laptop browser, joined by a 4-digit code
   (section below)
+
+### Family (2026-12-23, not yet tried in a headset)
+- [~] **Profiles**: up to 8 people, each with a name, hand, height, bat, pace faced, running choice and bat grip;
+  switched from the main menu, or with Y at a Local Match innings break
+- [~] **Handicaps**: a bat each, and gentle, normal or quick pace, in Quick Play and Local Match (career ignores them)
+- [~] **Short formats**: 1 over, 2 overs, and a last-over chase
+- [~] **Pause** is on the left controller's menu button; B only stops a run, cancels, or closes an open pause menu.
+  All the controls are in `Docs/Roadmap.md`
 
 ### Batting
 - [x] Bat in either hand, right- or left-handed batting

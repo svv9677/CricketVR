@@ -366,7 +366,7 @@ public partial class Main : MonoBehaviour
         }
 
         // Grip calibration owns A and B while it runs, so the A that locks the grip cannot also
-        // start a delivery and B cancels it rather than opening the menu.
+        // start a delivery and B cancels it.
         if (gripCalibration != null && gripCalibration.IsActive)
         {
             gripCalibration.Tick(GetButton(XRButton.A), GetButton(XRButton.B),
@@ -385,12 +385,19 @@ public partial class Main : MonoBehaviour
             StepGameState();
 
 
-        // Pause: B brings up Resume / Settings / Main Menu. Settings is a screen inside it, so
-        // there is one way in from every scene. Closing with B resumes, like the Resume button.
-        // While the batters are running it is "No!": back to their nearest ends (RunPlay).
-        if (GetButton(XRButton.B) && !RunPlay.TookStop())
+        // B is "No!" to the batters while they run: back to their nearest ends (RunPlay). It never
+        // opens the pause menu (2026-12-23: both were on B, and a late "No!" paused the match), but
+        // still closes one that is open, as its Done button says.
+        MenuRoot menu = MenuRoot.Instance;
+        bool stop = GetButton(XRButton.B);
+        if (stop && RunPlay.TookStop())
+            stop = false;
+
+        // Pause: the left controller's menu button brings up Resume / Settings / Main Menu, and
+        // closes it again, which resumes, like the Resume button. Settings is a screen inside it, so
+        // there is one way in from every scene.
+        if (GetButton(XRButton.Menu) || (stop && (menu != null ? menu.IsOpen : menuToggle)))
         {
-            MenuRoot menu = MenuRoot.Instance;
             if (menu != null)
             {
                 if (menu.IsOpen)
@@ -449,6 +456,7 @@ public partial class Main : MonoBehaviour
             case XRButton.B: return Key.Slash;
             case XRButton.X: return Key.LeftShift;
             case XRButton.Y: return Key.Z;
+            case XRButton.Menu: return Key.Escape;
         }
         return Key.None;
     }

@@ -70,7 +70,7 @@ public class NetsTrialCard
     public const string PracticeHeading = "Practice done";
 
     /// Under the progress: the last ball's reading (ShotReading.Read, already rich text), and how
-    /// to finish (B opens the pause card).
+    /// to finish (the menu button opens the pause card).
     public static string Footer(string reading) =>
         "\n<size=58%>" + (string.IsNullOrEmpty(reading) ? "" : Latin1(reading) + "\n") +
         "<size=50%><color=#98A2B3>B, then End session, to finish</color></size></size>";

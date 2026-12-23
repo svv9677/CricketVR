@@ -2,7 +2,8 @@ using UnityEngine;
 using UnityEngine.XR;
 using System.Collections.Generic;
 
-public enum XRButton { A, B, X, Y }
+/// Menu: the left controller's button with the three lines (the right one's is the headset's own).
+public enum XRButton { A, B, X, Y, Menu }
 
 public static class XRInput
 {
@@ -35,6 +36,7 @@ public static class XRInput
         _prev[XRButton.B] = Get(XRButton.B);
         _prev[XRButton.X] = Get(XRButton.X);
         _prev[XRButton.Y] = Get(XRButton.Y);
+        _prev[XRButton.Menu] = Get(XRButton.Menu);
     }
 
     /// <summary>Thumbstick axes for one hand, with a small dead zone. Zero when absent.</summary>
@@ -87,6 +89,10 @@ public static class XRInput
             case XRButton.Y:
                 chars = InputDeviceCharacteristics.Left | InputDeviceCharacteristics.Controller;
                 usage = CommonUsages.secondaryButton;
+                return;
+            case XRButton.Menu:
+                chars = InputDeviceCharacteristics.Left | InputDeviceCharacteristics.Controller;
+                usage = CommonUsages.menuButton;
                 return;
             default:
                 chars = 0;

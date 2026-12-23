@@ -1,7 +1,7 @@
 # CricketVR: Full Backlog for Family Play
 
-**Drafted 2026-12-21.** Rao picked steps 1 and 2 of the suggested order the same day; their state is in the
-Priority column. Everything else is waiting for a priority.
+**Drafted 2026-12-21, last updated 2026-12-23.** Steps 1 to 5 of the suggested order are built;
+step 5, the family extras (2026-12-23), is still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
 
 **Goal:** two family members play each other in Local Match (one bats in the headset, one bowls from the
 laptop), with most of the real rules of cricket working.
@@ -20,14 +20,36 @@ laptop), with most of the real rules of cricket working.
 
 - **The ball stays live until the running is over** (added with running, 2026-12-22). Runs are the ones the
   batters finish (`RunPlay.cs`, `RunningRules.cs`), not a stopwatch, and a throw can run either batter out.
-- **A wicket is one code, -1, with no reason attached** (`HUD.AddRuns`). Its description is worked out
-  afterwards. New ways of getting out need a proper reason, batter and fielder (B2).
+- **A wicket carries its reason** (added with LBW): how, who was out and who bowled (`Dismissals.cs`). New ways of
+  getting out need a reason of their own there.
 - **The ball now hits the batter's legs** (added with LBW). The headset does not track legs, so their position
   is estimated from the head.
 - **Useful parts already exist:** the game predicts whether a ball would have hit the stumps (used by
-  career coaching), an animated batting partner exists (career only), and replays have a ball trail.
-- **The laptop is told only "wicket: yes or no" and a short label** for each ball. It is not sent the
-  partner or the umpire. Each new rule needs a matching laptop change (C1).
+  career coaching), an animated batting partner runs in every mode, and replays have a ball trail.
+- **The laptop is told how the batter was out**, but not shown the partner or the umpire. New rules may need a
+  matching laptop change (C1), and nothing new on the laptop shows until its page is published again.
+- **Easy is easier than it was** (2026-12-22, not a roadmap item): the wide bat forgives timing, and the Easy quicks
+  bowl a third slower.
+
+---
+
+## Controls on the Quest
+
+![CricketVR controls on the Meta Quest controllers](quest-controls.png)
+
+| Control | What it does |
+|---|---|
+| **A** (right) | Bowl the next ball; call a run, and another while running; continue past a card |
+| **B** (right) | Stop a run and send the batters to their nearest ends; cancel grip calibration; close an open pause menu |
+| **X** (left) | Reset for the next ball (a leftover testing shortcut) |
+| **Y** (left) | Local Match, innings break: next family member, or switch batting hand when there is only one |
+| **Menu button** (left, three lines) | Pause and resume, during a run too |
+| **Either trigger** | Select what the laser points at |
+| **Either grip** | Point at a panel and hold to move it (not in the main menu) |
+| **Thumbsticks** | Not used |
+| **Meta button** (right) | Belongs to the headset, not the game |
+
+The bat follows your batting hand; there is nothing to hold down.
 
 ---
 
@@ -124,11 +146,11 @@ laptop), with most of the real rules of cricket working.
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| H1 | Family profiles: name, hand, height, difficulty, and quick switching | M | | |
-| H2 | Handicaps: easier bat for some, faster bowling for others, in the same match | S to M | H1 | |
+| H1 | Family profiles: name, hand, height, difficulty, and quick switching | M | | Done, needs a headset check. Up to 8 people; batting difficulty is the bat and the pace each one faces |
+| H2 | Handicaps: easier bat for some, faster bowling for others, in the same match | S to M | H1 | Done, needs headset tuning: a bat each, and gentle, normal or quick pace. Not in career |
 | H3 | Family leaderboard, head-to-head record, best innings and best bowling | M | H1 | |
 | H4 | Short first-time tutorial: grip, stance, first ball, running | M | D2 | |
-| H5 | Short formats: 1 over, 2 overs, last-over chase | S | | |
+| H5 | Short formats: 1 over, 2 overs, last-over chase | S | | Done, needs a headset check. The laptop's own menu gets them once its page is published again |
 | H6 | Family tournament across several people | M | H3 | |
 | H7 | Teams with family names and chosen kit colors | M | | |
 | H8 | Team play: two or more people a side, passing the headset on each wicket | M | F7, H1 | |

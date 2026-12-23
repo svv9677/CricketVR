@@ -27,9 +27,14 @@ public class MatchSetupScreen : MenuScreen
         MatchFormat.Sync();
         int overs = GameSettings.Overs;
         if (oversLabel != null) oversLabel.text = MatchFormat.Label();
-        if (matchType != null) matchType.SetValueWithoutNotify((int)MatchSetup.Type);
+        if (matchType != null)
+        {
+            matchType.SetValueWithoutNotify((int)MatchSetup.Type);
+            matchType.gameObject.SetActive(!MatchFormat.IsLastOver);   // always a chase
+        }
         if (matchTypeHint != null)
-            matchTypeHint.text = MatchFormat.IsTest
+            matchTypeHint.text = MatchFormat.IsLastOver ? LastOverHint(MatchSetup.Bowling)
+                : MatchFormat.IsTest
                 ? (MatchSetup.Type == eMatchType.Chase ? "A Test: the AI bats first. Two innings each, five days." :
                                                          "A Test: you bat first. Two innings each, five days; declare when you like.")
                 : MatchSetup.Type == eMatchType.Chase
@@ -41,6 +46,12 @@ public class MatchSetupScreen : MenuScreen
         if (shieldHint != null) shieldHint.text = ShieldHint(GameSettings.Difficulty);
         if (stepTitle != null) stepTitle.text = $"New {MatchFormat.MatchName(MatchFormat.Current)}";
         if (hand != null) hand.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 1 : 0);
+    }
+
+    public static string LastOverHint(eBowlingLevel level)
+    {
+        LastOver.Range(level, out int least, out int most);
+        return $"Six balls left and you need between {least} and {most}.";
     }
 
     public static string ShieldHint(eDifficulty level)

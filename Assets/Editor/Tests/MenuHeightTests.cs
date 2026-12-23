@@ -249,6 +249,29 @@ public class MenuHeightTests
         });
     }
 
+    /// The family's screens (2026-12-23) with all they can show, and the two that grew for them.
+    [Test]
+    public void TheFamilyScreens_FitTheCard()
+    {
+        WithMenu(s =>
+        {
+            float list = Height(s["family"], f =>
+            {
+                SerializedProperty rows = new SerializedObject(f).FindProperty("rows");
+                Assert.AreEqual(FamilyProfiles.Max, rows.arraySize);
+                for (int i = 0; i < rows.arraySize; i++)
+                    ((GameObject)rows.GetArrayElementAtIndex(i).FindPropertyRelative("tile").objectReferenceValue).SetActive(true);
+            });
+            RowsFit(s["family"]);
+            Assert.LessOrEqual(list, 1120f, "all eight people");
+            foreach (string name in new[] { "familyEdit", "familyName", "local_match", "quickplay" })
+            {
+                Assert.LessOrEqual(Height(s[name]), 1120f, name);
+                RowsFit(s[name]);
+            }
+        });
+    }
+
     // ---- Widths -----------------------------------------------------------------------------------
 
     [Test]

@@ -120,7 +120,7 @@ public static class UIPrefabBuilder
         UIControls.ActionButton(card, "Bowl" + A, c.OnNextBall, true, 88f);
         Transform more = WorldPanelBuilder.Column(card, false, UIStyle.Gap);
         Button change = UIControls.ActionButton(more, "Change bowler", c.OnChangeBowler, false);
-        UIControls.ActionButton(more, "Settings" + B, c.OnSettings, false);
+        UIControls.ActionButton(more, "Settings", c.OnSettings, false);
         UIControls.ActionButton(more, "Bat grip", c.OnCalibrateGrip, false);
         // Declare, for a Test (NextBallMenu shows it when MatchFlow.CanDeclare).
         Button declare = UIControls.ActionButton(more, "Declare", c.OnDeclare, false);

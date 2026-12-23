@@ -13,7 +13,9 @@ namespace CricketVR.LocalMatch
     /// </summary>
     public sealed class WebMatchApp : MonoBehaviour
     {
-        private static readonly int[] OverOptions = { 2, 5, 10, 20, 50 };
+        private static readonly int[] OverOptions = { 1, 2, 5, 10, 20, 50 };
+        /// After the overs on the same button: the last over of a chase, with this many needed.
+        private static readonly int[] LastOverTargets = { 8, 12, 16 };
         private static readonly int[] WicketOptions = { 3, 5, 10 };
 
         [Header("Core References")]
@@ -92,7 +94,7 @@ namespace CricketVR.LocalMatch
         private LocalMatchClient client;
         private LocalMatchState matchState = new LocalMatchState();
 
-        private int overOptIdx = 1;         // 5 overs
+        private int overOptIdx = 2;         // 5 overs
         private int wicketOptIdx = 1;       // 5 wickets
         private int selectedBowlerIdx;
         private bool roundTheWicket;
@@ -177,13 +179,21 @@ namespace CricketVR.LocalMatch
         // ---- Setup Controls (wired by LocalMatchSceneBuilder) --------------------------------------
 
         public void OnToggleBatFirst() { config.player1BatsFirst = !config.player1BatsFirst; RefreshSetupLabels(); }
-        public void OnCycleOvers() { overOptIdx = (overOptIdx + 1) % OverOptions.Length; config.overs = OverOptions[overOptIdx]; RefreshSetupLabels(); }
+        public void OnCycleOvers()
+        {
+            overOptIdx = (overOptIdx + 1) % (OverOptions.Length + LastOverTargets.Length);
+            bool lastOver = overOptIdx >= OverOptions.Length;
+            config.overs = lastOver ? 1 : OverOptions[overOptIdx];
+            config.lastOverTarget = lastOver ? LastOverTargets[overOptIdx - OverOptions.Length] : 0;
+            RefreshSetupLabels();
+        }
         public void OnCycleWickets() { wicketOptIdx = (wicketOptIdx + 1) % WicketOptions.Length; config.wickets = WicketOptions[wicketOptIdx]; RefreshSetupLabels(); }
         public void OnCycleVenue() { config.venue = config.venue == (int)eVenue.Stadium ? (int)eVenue.ClubGround : (int)eVenue.Stadium; RefreshSetupLabels(); }
         public void OnCyclePitch() { config.pitch = (config.pitch + 1) % 3; RefreshSetupLabels(); }
         public void OnCycleCrowd() { config.crowd = (config.crowd + 1) % 3; RefreshSetupLabels(); }
         public void OnCycleTimeOfDay() { config.timeOfDay = (config.timeOfDay + 1) % 3; RefreshSetupLabels(); }
-        public void OnCycleShield() { config.batShield = config.batShield >= (int)eDifficulty.Hard ? (int)eDifficulty.Easy : config.batShield + 1; RefreshSetupLabels(); }
+        /// Nothing to change here: each batter has his own bat, chosen in the headset (FamilyProfiles).
+        public void OnCycleShield() { }
         public void OnCycleTimingDiff() { config.timingDifficulty = (config.timingDifficulty + 1) % 3; RefreshSetupLabels(); }
 
         public void OnCreateRoom()
@@ -630,7 +640,7 @@ namespace CricketVR.LocalMatch
             if (lobbySummaryLabel != null)
             {
                 string venue = (eVenue)config.venue == eVenue.ClubGround ? "Club Ground" : "Stadium";
-                lobbySummaryLabel.text = $"{config.FirstBatter} bats first vs {config.FirstBowler} · {config.overs} ov · {config.wickets} wkts · {venue}";
+                lobbySummaryLabel.text = $"{config.FirstBatter} bats first vs {config.FirstBowler} · {config.LengthText} · {config.wickets} wkts · {venue}";
             }
             if (lobbyStartButton != null) lobbyStartButton.interactable = peerConnected;
         }
@@ -733,14 +743,14 @@ namespace CricketVR.LocalMatch
             string p1 = player1Input != null && !string.IsNullOrWhiteSpace(player1Input.text) ? player1Input.text.Trim() : config.player1;
             string p2 = player2Input != null && !string.IsNullOrWhiteSpace(player2Input.text) ? player2Input.text.Trim() : config.player2;
             if (batFirstLabel != null) batFirstLabel.text = $"Bats First: {(config.player1BatsFirst ? p1 : p2)}";
-            if (oversLabel != null) oversLabel.text = $"Overs: {config.overs}";
+            if (oversLabel != null) oversLabel.text = config.IsLastOver ? config.LengthText : $"Overs: {config.overs}";
             if (wicketsLabel != null) wicketsLabel.text = $"Wickets: {config.wickets}";
             if (venueLabel != null) venueLabel.text = $"Venue: {((eVenue)config.venue == eVenue.ClubGround ? "Club Ground" : "Stadium")}";
             if (pitchLabel != null) pitchLabel.text = $"Pitch: {MatchSetup.Name((ePitch)config.pitch)}";
             if (crowdLabel != null) crowdLabel.text = $"Crowd: {(eCrowd)config.crowd}";
             if (timeLabel != null) timeLabel.text = $"Time: {(eTimeOfDay)config.timeOfDay}";
             if (shieldLabel != null)
-                shieldLabel.text = $"Bat Shield: {(config.batShield == (int)eDifficulty.Easy ? "Wide" : config.batShield == (int)eDifficulty.Medium ? "Medium" : "Real Bat")}";
+                shieldLabel.text = "Bat: set in headset";
             if (timingDiffLabel != null) timingDiffLabel.text = $"Bowling Timing: {(eTimingDifficulty)config.timingDifficulty}";
         }
 

@@ -308,6 +308,44 @@ public class BatGripCalibration : MonoBehaviour
         PlayerPrefs.Save();
     }
 
+    /// The grip saved for a hand, to keep with the person whose it is (FamilyProfiles).
+    public static SavedGrip Saved(bool left)
+    {
+        string posKey = left ? Constants.PP_GripLeftPosition : Constants.PP_GripRightPosition;
+        string eulerKey = left ? Constants.PP_GripLeftEuler : Constants.PP_GripRightEuler;
+        if (!PlayerPrefs.HasKey(posKey) || !PlayerPrefs.HasKey(eulerKey))
+            return new SavedGrip();
+        return new SavedGrip
+        {
+            saved = true,
+            position = JsonUtility.FromJson<Vector3>(PlayerPrefs.GetString(posKey)),
+            euler = JsonUtility.FromJson<Vector3>(PlayerPrefs.GetString(eulerKey)),
+            scale = PlayerPrefs.GetFloat(left ? PP_GripLeftScale : PP_GripRightScale, ScaleBeforeRecording),
+        };
+    }
+
+    /// Another person's grip in for a hand, or none (the scene's own). A bat already in the scene
+    /// takes it the next time the scene loads.
+    public static void PutSaved(bool left, SavedGrip grip)
+    {
+        string posKey = left ? Constants.PP_GripLeftPosition : Constants.PP_GripRightPosition;
+        string eulerKey = left ? Constants.PP_GripLeftEuler : Constants.PP_GripRightEuler;
+        string scaleKey = left ? PP_GripLeftScale : PP_GripRightScale;
+        if (grip == null || !grip.saved)
+        {
+            PlayerPrefs.DeleteKey(posKey);
+            PlayerPrefs.DeleteKey(eulerKey);
+            PlayerPrefs.DeleteKey(scaleKey);
+        }
+        else
+        {
+            PlayerPrefs.SetString(posKey, JsonUtility.ToJson(grip.position));
+            PlayerPrefs.SetString(eulerKey, JsonUtility.ToJson(grip.euler));
+            PlayerPrefs.SetFloat(scaleKey, grip.scale > 0f ? grip.scale : ScaleBeforeRecording);
+        }
+        PlayerPrefs.Save();
+    }
+
     private const string PP_GripLeftScale = "GripLeftBatScale", PP_GripRightScale = "GripRightBatScale";
     /// Grips saved before the scale was recorded were all made on the 0.51 bat.
     private const float ScaleBeforeRecording = 0.51f;

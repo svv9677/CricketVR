@@ -18,6 +18,8 @@ public class MainMenuExtras : MonoBehaviour
     [SerializeField] private TextMeshProUGUI lastMatch;
     [SerializeField] private TextMeshProUGUI lastDetail;
     [SerializeField] private TextMeshProUGUI setup;
+    [Tooltip("The button to the family's profiles, reading who is batting.")]
+    [SerializeField] private TextMeshProUGUI batting;
 
     private MenuScreen screen;
 
@@ -80,6 +82,8 @@ public class MainMenuExtras : MonoBehaviour
     private void Refresh()
     {
         RefreshSetup();
+        if (batting != null)
+            batting.text = $"Batting: {FamilyProfiles.Current.name}";
         MatchHistory.Record r = MatchHistory.Latest;
         if (lastMatch != null)
             lastMatch.text = r == null ? "<color=#98A2B3>No matches played yet</color>"
@@ -94,7 +98,7 @@ public class MainMenuExtras : MonoBehaviour
     {
         if (setup == null)
             return;
-        string who = MatchSetup.Type == eMatchType.Chase ? "AI bats first, you chase" : "You bat first, AI chases";
+        string who = MatchFormat.Chasing ? "AI bats first, you chase" : "You bat first, AI chases";
         setup.text = $"{MatchFormat.Label()} · {MatchSetup.Name(MatchSetup.Bowling)} bowling · " +
                      $"{MatchSetup.Name(MatchSetup.Pitch)} pitch · {who}";
     }
@@ -155,6 +159,9 @@ public class MainMenuExtras : MonoBehaviour
         if (screen != null && screen.Root != null)
             screen.Root.Push(name);
     }
+
+    /// "Who's batting?" (FamilyScreen).
+    public void OnFamily() => Push("family");
 
     /// The main menu's Quick Play (2026-11-09: "one of the screens could be quick play, one ...
     /// career mode, and one ... settings"): the slots, one per match length.

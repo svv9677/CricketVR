@@ -15,6 +15,8 @@ namespace CricketVR.LocalMatch
         [SerializeField] private TextMeshProUGUI statusText;
         [SerializeField] private TextMeshProUGUI summaryText;
         [SerializeField] private SegmentedControl handControl;
+        [Tooltip("Who is in the headset (FamilyProfiles), between two arrows.")]
+        [SerializeField] private TextMeshProUGUI batterLabel;
         [SerializeField] private Button joinButton;
         [SerializeField] private TextMeshProUGUI joinButtonLabel;
         [SerializeField] private TextMeshProUGUI serverLabel;
@@ -29,8 +31,6 @@ namespace CricketVR.LocalMatch
             enteredCode = "";
             connecting = false;
             joined = false;
-            if (handControl != null)
-                handControl.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 1 : 0);
             RefreshUI("Enter the 4-digit code shown on the laptop.");
         }
 
@@ -75,9 +75,33 @@ namespace CricketVR.LocalMatch
             RefreshUI("Enter the 4-digit code shown on the laptop.");
         }
 
+        /// The next or previous person in the headset; his hand and handicap come with him.
+        public void OnBatter(int step)
+        {
+            int n = FamilyProfiles.Count;
+            FamilyProfiles.Select((FamilyProfiles.CurrentIndex + step + n) % n);
+            if (joined && LocalMatchSession.Machine != null)
+                LocalBatters.Confirm(LocalMatchSession.Machine.State.battingPlayer);
+            RefreshBatter();
+            SendHand();
+        }
+
+        private void RefreshBatter()
+        {
+            if (batterLabel != null)
+                batterLabel.text = FamilyProfiles.Current.name;
+            if (handControl != null)
+                handControl.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 1 : 0);
+        }
+
         public void OnHand(int i)
         {
             GameSettings.BattingStyle = i == 1 ? eBattingStyle.LeftHanded : eBattingStyle.RightHanded;
+            SendHand();
+        }
+
+        private void SendHand()
+        {
             if (joined && LocalMatchSession.Machine != null)
             {
                 LocalMatchSession.Machine.State.battingHand = (int)GameSettings.BattingStyle;
@@ -182,18 +206,23 @@ namespace CricketVR.LocalMatch
                 joined = true;
                 LocalMatchSession.StartVRSession(msg.code, msg.config, msg.matchState, msg.lastField);
                 if (LocalMatchSession.Machine != null)
+                    LocalBatters.Pick(LocalMatchSession.Machine.State.battingPlayer, swapped: false);
+                if (LocalMatchSession.Machine != null)
                     LocalMatchSession.Machine.State.battingHand = (int)GameSettings.BattingStyle;
                 RefreshUI($"<color=#22C55E>Joined room {msg.code}!</color> Press Enter Stadium when ready.");
             }
             else if (msg.type == "update_config" && joined && msg.config != null)
             {
                 LocalMatchSession.StartVRSession(LocalMatchSession.RoomCode, msg.config, null, LocalMatchSession.PendingField);
+                LocalBatters.Clear();   // the names, or who bats first, may be others now
+                LocalBatters.Pick(LocalMatchSession.Machine.State.battingPlayer, swapped: false);
                 RefreshUI($"<color=#22C55E>Joined room {LocalMatchSession.RoomCode}</color> (settings updated).");
             }
         }
 
         private void RefreshUI(string status)
         {
+            RefreshBatter();
             if (codeDisplay != null)
             {
                 char[] slots = { '_', '_', '_', '_' };
@@ -213,7 +242,7 @@ namespace CricketVR.LocalMatch
                     string venueName = (eVenue)c.venue == eVenue.ClubGround ? "Club Ground" : "Stadium";
                     summaryText.text =
                         $"<b>{c.FirstBatter}</b> bats first vs <b>{c.FirstBowler}</b>\n" +
-                        $"{c.overs} overs · {c.wickets} wkts · {venueName} · {MatchSetup.Name((ePitch)c.pitch)} pitch";
+                        $"{c.LengthText} · {c.wickets} wkts · {venueName} · {MatchSetup.Name((ePitch)c.pitch)} pitch";
                 }
                 else
                 {

@@ -110,7 +110,7 @@ public class ReplayTheatreStage : MonoBehaviour
         if (clip == null)
         {
             Debug.LogWarning("[ReplayTheatre] the record clip could not be read");
-            card.Show("Replay unavailable", "This clip could not be played.\n<size=80%><color=#98A2B3>Press B, then Main Menu, to leave.</color></size>");
+            card.Show("Replay unavailable", "This clip could not be played.\n<size=80%><color=#98A2B3>Press the left menu button, then Main Menu, to leave.</color></size>");
             return;
         }
         if (ShotReplay.Instance != null)

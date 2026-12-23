@@ -124,7 +124,7 @@ public static class CareerMenuBuilder
         UIControls.ActionButton(field, "Random", screen.OnRandom, false, NameHeight, RandomWidth);
         TextMeshProUGUI hint = MenuPrefabBuilder.Hint(column);
 
-        Keyboard(column, screen);
+        Keyboard(column, screen.OnKey, screen.OnBackspace);
 
         UIControls.Divider(column);
         Transform actions = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
@@ -141,7 +141,7 @@ public static class CareerMenuBuilder
 
     /// QWERTY, three letter rows, then hyphen, apostrophe, Space and Backspace. Every key is wired
     /// to OnKey with its own character, so the keyboard is one handler, not thirty.
-    private static void Keyboard(Transform column, CreatePlayerScreen screen)
+    internal static void Keyboard(Transform column, UnityAction<string> onKey, UnityAction onBackspace)
     {
         Transform keys = WorldPanelBuilder.Column(column, true, KeyGap);
         keys.name = "Keyboard";
@@ -149,13 +149,13 @@ public static class CareerMenuBuilder
         {
             Transform row = KeyRow(keys);
             foreach (char c in letters)
-                StringButton(row, c.ToString(), screen.OnKey, c.ToString(), KeyWidth);
+                StringButton(row, c.ToString(), onKey, c.ToString(), KeyWidth);
         }
         Transform last = KeyRow(keys);
-        StringButton(last, OnScreenKeyboard.Hyphen, screen.OnKey, OnScreenKeyboard.Hyphen, KeyWidth);
-        StringButton(last, OnScreenKeyboard.Apostrophe, screen.OnKey, OnScreenKeyboard.Apostrophe, KeyWidth);
-        StringButton(last, "Space", screen.OnKey, OnScreenKeyboard.Space, 0f);
-        UIControls.ActionButton(last, "Backspace", screen.OnBackspace, false, UIStyle.Control, BackspaceWidth);
+        StringButton(last, OnScreenKeyboard.Hyphen, onKey, OnScreenKeyboard.Hyphen, KeyWidth);
+        StringButton(last, OnScreenKeyboard.Apostrophe, onKey, OnScreenKeyboard.Apostrophe, KeyWidth);
+        StringButton(last, "Space", onKey, OnScreenKeyboard.Space, 0f);
+        UIControls.ActionButton(last, "Backspace", onBackspace, false, UIStyle.Control, BackspaceWidth);
     }
 
     /// A row of keys at their own widths, centred (the shorter rows sit in the middle, as on a
@@ -227,7 +227,7 @@ public static class CareerMenuBuilder
         return text;
     }
 
-    private static Transform LabelledRow(Transform column, string label)
+    internal static Transform LabelledRow(Transform column, string label)
     {
         Transform row = Row(column, UIStyle.Unit);
         WorldPanelBuilder.Line(row, label, UIStyle.LabelSize, FontStyles.Normal, UIStyle.TextMuted, UIStyle.Control,
