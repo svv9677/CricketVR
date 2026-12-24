@@ -2,8 +2,9 @@
 
 **As of 2026-12-21, `master` at `231348ee`** (includes Tarun's PRs 3 to 7: 276 commits since `1a0ea4d5`).
 
-This is the starting point for the two-week roadmap. The other documents in `Docs/` were last updated
-on 2026-09-28. They are still useful history, but where they disagree with this file, trust this one.
+This is the starting point for the two-week roadmap. The technical and design documents were rewritten on
+2026-12-23 and describe the current game. The revival plan, issue backlog, baseline and scene realism plan date
+from September: useful history, but where they disagree with this file, trust this one.
 
 **How to read the checkboxes**
 
@@ -188,7 +189,6 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 | Priority | Item | Why it matters |
 |---|---|---|
 | High | No headset confirmation of the current game | The new APK is `Builds/Android/CricketVR.apk`, installed on the Quest 3S on 2026-12-23; the bowler features (G1, G2, G3, G5, G6), teams and watching (H7, H9) have not been tried in a headset |
-| Medium | Docs describe the September game | Technical and design documents no longer match the code |
 | Medium | Repo size: 1.3 GB of history, 714 MB in `Assets/Resources` | Slow clones. Everything in `Resources` ships in the APK, used or not |
 | Medium | No automatic checks on GitHub | Both failures reached `master` through a merge |
 | Low | `Animator.GotoState: State could not be found` during fielding | One warning in 4 balls, no visible effect, cause not traced |
@@ -233,7 +233,7 @@ Candidates for the roadmap discussion, in suggested order. Nothing here is agree
 
 ### Housekeeping candidates
 - [ ] Run the compile check and tests automatically on each pull request
-- [ ] Refresh the technical and design documents
+- [x] Refresh the technical and design documents (2026-12-23)
 - [ ] Reduce `Assets/Resources` and the repo history
 
 ### Decisions needed before the roadmap

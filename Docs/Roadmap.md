@@ -190,7 +190,7 @@ calibration is open, the game ignores every button except the ones that work the
 | J3 | Frame-rate check in the headset after each large item | S | A2 | |
 | J4 | Merge or close Tarun's Anderson branch; settle the stashed XR settings | S | | Anderson merged; stash still to decide |
 | J5 | Raise the app version on every test build | S | | |
-| J6 | Refresh the technical and design documents | M | | |
+| J6 | Refresh the technical and design documents | M | | Done 2026-12-23: both rewritten from the current code |
 | J7 | Reduce app and repository size | M | | |
 | J8 | Trace the fielding animation warning | S | | |
 
