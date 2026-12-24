@@ -1,7 +1,7 @@
 # CricketVR: Full Backlog for Family Play
 
 **Drafted 2026-12-21, last updated 2026-12-23.** Steps 1 to 5 of the suggested order are built;
-step 5, the family extras (2026-12-23), is still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
+step 5, the family extras, and batch 7, more fun for the bowler (both 2026-12-23), are still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
 
 **Goal:** two family members play each other in Local Match (one bats in the headset, one bowls from the
 laptop), with most of the real rules of cricket working.
@@ -50,6 +50,15 @@ laptop), with most of the real rules of cricket working.
 | **Either grip** | Point at a panel and hold to move it (not in the main menu) |
 | **Thumbsticks** | Not used |
 | **Meta button** (right) | Belongs to the headset, not the game |
+
+**Bowling from a second headset** (Local Match, "Bowl from this headset instead"):
+
+| Control | What it does |
+|---|---|
+| **Either trigger** | Select what the laser points at: bowler, spot on the pitch, delivery, field |
+| **A** (right) | Bowl, and again to stop the timing marker |
+| **B** (right) | Howzat; ask for a review when one is offered |
+| **X** / **Y** (left) | Throw to the keeper's end / the bowler's end |
 
 The bat follows your batting hand; there is nothing to hold down. While a menu or the grip
 calibration is open, the game ignores every button except the ones that work the menu.
@@ -138,12 +147,12 @@ calibration is open, the game ignores every button except the ones that work the
 
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
-| G1 | See why a ball was good or bad: where it pitched, where it would have gone | M | | Batch 7 |
-| G2 | Bowler appeals and calls for the review | S | C3, F3 | Batch 7 |
-| G3 | Drag fielders between balls, and save favorite fields | S to M | | Batch 7 |
+| G1 | See why a ball was good or bad: where it pitched, where it would have gone | M | | Done: a picture of the stumps, what the ball did, and one tip, after each ball |
+| G2 | Bowler appeals and calls for the review | S | C3, F3 | Done, needs headset tuning: Howzat (H), LBWs only, once a ball. A ball dead off the pad waits up to 2.4 s for it |
+| G3 | Drag fielders between balls, and save favorite fields | S to M | | Done: four fields, kept on the bowler's device. They turn round for a left-hander and are brought inside the limits |
 | G4 | Bowl from a phone or tablet instead of a laptop | M to L | A6 | Lowest |
-| G5 | Bowler tiredness and form through a spell | M | | Batch 7 |
-| G6 | Second headset: the other player bowls or fields in VR | L+ | A4 | Batch 7 |
+| G5 | Bowler tiredness and form through a spell | M | | Done, needs tuning in play: a tired man is up to 10% slower with a narrower green; wickets widen it, runs narrow it; rest brings him back |
+| G6 | Second headset: the other player bowls or fields in VR | L+ | A4 | Bowling done, needs two headsets to check: the laptop's panels in the stadium, behind the bowler's arm; the headsets change jobs at the break. Not done: bowling with your own arm, fielding by hand |
 
 ## H. More fun for the family
 
@@ -195,7 +204,7 @@ calibration is open, the game ignores every button except the ones that work the
 4. **Finish the feel:** C3, E5, F1, I1, I3
 5. **Family extras:** H1, H2, H5
 6. **Rules and fielding** (done 2026-12-23, not yet tried in a headset): F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10
-7. **More for the bowler:** G1, G2, G3, G5, G6
+7. ~~**More for the bowler:** G1, G2, G3, G5, G6~~ Built 2026-12-23
 
 Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4.
 

@@ -119,6 +119,8 @@ public static class DismissalPlayTest
             got = null;
             bowling = true;
             since = Time.time;
+            // As after a ball thrown in at the stumps: that must not keep this one from bowling him.
+            typeof(RunPlay).GetField("thrown", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(RunPlay.Instance, true);
             inst.StartNextBall();
             return;
         }

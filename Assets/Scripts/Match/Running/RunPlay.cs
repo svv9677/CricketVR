@@ -113,6 +113,7 @@ public class RunPlay : MonoBehaviour
         {
             rules.Clear();
             Out = eRunOut.NotOut;
+            thrown = false;   // the ball before's: left on, this one could not bowl him (Stump)
         }
         else if (s == eGameState.InGame_BallHit)
         {

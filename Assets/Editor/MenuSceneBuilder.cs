@@ -248,7 +248,7 @@ public static class MenuSceneBuilder
     }
 
     /// A screen-space overlay canvas with a full-screen black image, sorting above everything.
-    private static void EnsureFader()
+    internal static void EnsureFader()
     {
         if (Object.FindFirstObjectByType<SceneFader>(FindObjectsInactive.Include) != null)
             return;
@@ -276,18 +276,21 @@ public static class MenuSceneBuilder
         return go.transform;
     }
 
-    private static void SetUpBuildList()
+    internal static void SetUpBuildList()
     {
+        const string bowler = LocalMatchSceneBuilder.HeadsetScenePath;
         var scenes = new List<EditorBuildSettingsScene>
         {
             new EditorBuildSettingsScene(SplashPath, true),
             new EditorBuildSettingsScene(CricketPath, true),
             new EditorBuildSettingsScene(NetsPath, true),
         };
+        if (System.IO.File.Exists(bowler))
+            scenes.Add(new EditorBuildSettingsScene(bowler, true));
         // Keep the existing disabled Oculus sample entries after ours, still disabled.
         foreach (EditorBuildSettingsScene s in EditorBuildSettings.scenes)
         {
-            if (s.path == SplashPath || s.path == CricketPath || s.path == NetsPath)
+            if (s.path == SplashPath || s.path == CricketPath || s.path == NetsPath || s.path == bowler)
                 continue;
             scenes.Add(new EditorBuildSettingsScene(s.path, false));
         }

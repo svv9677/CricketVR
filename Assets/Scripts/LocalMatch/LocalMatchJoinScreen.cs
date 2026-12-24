@@ -31,7 +31,7 @@ namespace CricketVR.LocalMatch
             enteredCode = "";
             connecting = false;
             joined = false;
-            RefreshUI("Enter the 4-digit code shown on the laptop.");
+            RefreshUI("Enter the 4-digit code the bowler sees.");
         }
 
         public override void OnHide()
@@ -72,7 +72,7 @@ namespace CricketVR.LocalMatch
                 connecting = false;
             }
             enteredCode = "";
-            RefreshUI("Enter the 4-digit code shown on the laptop.");
+            RefreshUI("Enter the 4-digit code the bowler sees.");
         }
 
         /// The next or previous person in the headset; his hand and handicap come with him.
@@ -140,6 +140,16 @@ namespace CricketVR.LocalMatch
             RefreshUI($"Connecting to {LocalMatchSession.RelayUrl}...");
             AttachClient();
             client.Connect(LocalMatchSession.RelayUrl);
+        }
+
+        /// This headset bowls (HeadsetBowler): it makes the room, and the batter's headset enters the code.
+        public void OnBowlHere()
+        {
+            DetachClient();
+            LocalMatchSession.LeaveAndClear();
+            joined = false;
+            connecting = false;
+            SceneFader.Load(HeadsetBowler.SceneName);
         }
 
         public new void OnBack()
@@ -250,7 +260,7 @@ namespace CricketVR.LocalMatch
                 }
                 else
                 {
-                    summaryText.text = "Create a game on the laptop web app to get your 4-digit room code.";
+                    summaryText.text = "The bowler makes the room, on the laptop page or in a second headset, and gets the code.";
                 }
             }
             if (joinButtonLabel != null)

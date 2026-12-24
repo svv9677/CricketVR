@@ -27,6 +27,12 @@ public static class BodyContact
     /// The bat moved this fast (m/s) within this long of the ball arriving: he was playing a shot.
     private const float ShotSpeed = 2.5f, ShotWindow = 0.35f;
 
+    /// A person is bowling: a ball dead at the batter's feet waits this long for him to appeal (his picture
+    /// of it comes a little late, and he has to make up his mind).
+    public const float BowlerDecides = 2.4f;
+    private static LbwCase lbw;
+    private static bool asked;
+
     private static bool held;
     private static float struckAt, swungAt = -1f;
     private static readonly List<BallFlight.Sample> path = new List<BallFlight.Sample>(64);
@@ -36,7 +42,7 @@ public static class BodyContact
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void Clear()
     {
-        Struck = PlayedAShot = held = false;
+        Struck = PlayedAShot = held = asked = false;
         swungAt = -1f;
         LineAtStumps = HeightAtStumps = float.NaN;
     }
@@ -45,12 +51,41 @@ public static class BodyContact
     /// ball then ends with his decision (Tick) rather than with the take.
     public static bool HoldForUmpire()
     {
-        held = Struck && Appeal.Deciding;
+        held = Struck && (Appeal.Deciding || WaitingForBowler);
         return held;
     }
 
     /// Runs may be taken off his body only if he played at the ball (Law 23); otherwise it is dead.
     public static bool RunsAllowed => !Struck || (PlayedAShot && Dismissals.Pending == eHowOut.None);
+
+    /// Off the pad, nobody has gone up for it, and the person bowling still may.
+    private static bool WaitingForBowler =>
+        Struck && !asked && !NoBalls.Protected && Time.time - struckAt < BowlerDecides &&
+        CricketVR.LocalMatch.LocalMatchSession.BowlerCanAppeal;
+
+    /// The person bowling goes up. "" when the umpire is now thinking about it; otherwise why he is not.
+    public static string BowlerAppeals()
+    {
+        Main inst = Main.Instance;
+        if (Appeal.Deciding)
+            return "";
+        if (inst == null || inst.gameState != eGameState.InGame_DeliverBallLoop || !Struck)
+            return "It did not hit the pad";
+        if (NoBalls.Protected)
+            return "Not off a no-ball or a free hit";
+        if (asked)
+            return "The umpire has answered";
+        GoUp();
+        return "";
+    }
+
+    /// What the umpire makes of it, seen once: a review may say otherwise (Appeal).
+    private static void GoUp()
+    {
+        asked = true;
+        LbwRules.Verdict seen = UmpireEyes.Judge(UmpireEyes.See(lbw, () => Random.value));
+        Appeal.UpForLbw(seen == LbwRules.Verdict.Out && Dismissals.Give(eHowOut.Lbw), AppealRules.Why(seen), lbw);
+    }
 
     /// A live delivery's path this frame, as drawn, that the bat did not touch.
     public static void Check(Main inst, Rigidbody ball, Vector3 from, Vector3 to, float batSpeed)
@@ -79,13 +114,10 @@ public static class BodyContact
             lineAtStumps = BallLedgerMath.LineInBatterFrame(LineAtStumps, left), heightAtStumps = HeightAtStumps,
             playedAShot = PlayedAShot, struckAt = Time.time,
         };
+        lbw = actual;
         Verdict = UmpireEyes.Judge(actual);
         if (!NoBalls.Protected && AppealRules.ForLbw(Verdict, pitchLine, actual.impactLine, actual.lineAtStumps, HeightAtStumps))
-        {
-            // What the umpire makes of it, seen once: a review may say otherwise (Appeal).
-            LbwRules.Verdict seen = UmpireEyes.Judge(UmpireEyes.See(actual, () => Random.value));
-            Appeal.UpForLbw(seen == LbwRules.Verdict.Out && Dismissals.Give(eHowOut.Lbw), AppealRules.Why(seen), actual);
-        }
+            GoUp();
 
         ball.position = at;
         ball.transform.position = at;
@@ -141,12 +173,14 @@ public static class BodyContact
             return;
         if (ball.isKinematic)
         {
-            if (held)
+            if (held && !WaitingForBowler)
                 inst.gameState = eGameState.InGame_BallMissed;
             return;
         }
         Vector3 v = ball.linearVelocity;
         float speed = new Vector2(v.x, v.z).magnitude;
+        if (WaitingForBowler && (!RunsAllowed || speed < StoppedSpeed))
+            return;
         if (!RunsAllowed || (speed < StoppedSpeed && !Appeal.Deciding))
             inst.gameState = eGameState.InGame_BallMissed;
         else if (since >= RunOn && !(Appeal.Deciding && speed < RunningSpeed))

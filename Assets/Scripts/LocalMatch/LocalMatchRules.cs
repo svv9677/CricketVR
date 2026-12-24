@@ -105,6 +105,9 @@ namespace CricketVR.LocalMatch
             }
         }
 
+        /// The green as wide as this bowler has it now (BowlerSpell), never the whole of the yellow.
+        public static float Green(float greenHalf, float yellowHalf, float scale) => Mathf.Min(greenHalf * scale, yellowHalf * 0.8f);
+
         /// <summary>Triangle wave cursor in [-1, +1] at elapsed seconds `t`.</summary>
         public static float CursorAt(float t, eTimingDifficulty diff)
         {
@@ -113,11 +116,12 @@ namespace CricketVR.LocalMatch
             return phase - 1f;
         }
 
-        public static Outcome Evaluate(float cursor, eTimingDifficulty diff, float randPitch01, float randLine01, float randNoBall01)
+        public static Outcome Evaluate(float cursor, eTimingDifficulty diff, float randPitch01, float randLine01, float randNoBall01, float greenScale = 1f)
         {
             float clamped = Mathf.Clamp(cursor, -1f, 1f);
             float abs = Mathf.Abs(clamped);
             ZoneBounds(diff, out float greenHalf, out float yellowHalf, out _, out float noBallChance);
+            greenHalf = Green(greenHalf, yellowHalf, greenScale);
 
             if (abs <= greenHalf)
             {
@@ -469,6 +473,8 @@ namespace CricketVR.LocalMatch
             State.vrReadyForInnings = false;
             State.webReadyForInnings = false;
             State.bowlerOversUsed = new int[8];
+            State.energy = BowlerSpell.Fresh();
+            State.form = new float[BowlerSpell.Men];
         }
 
         /// <summary>Updates score and checks whether the current innings or match has finished.</summary>

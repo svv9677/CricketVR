@@ -8,13 +8,13 @@ public class LocalVersionTests
 {
     /// Everything sent, as it is at LocalVersion.Current. When this test fails, what is sent has changed:
     /// add one to LocalVersion.Current, and put the new number and text here.
-    private const int At = 2;
-    private const string Shape = "LocalBallResult=13/180a2960 LocalDeliveryCommand=12/9141848d LocalFieldUpdate=3/aeab26aa LocalInningsSummary=8/32d34b5a LocalMatchConfig=13/5f4986d1 LocalMatchState=27/da44bc5d LocalReview=21/e84bcfe5 LocalWireMessage=27/a47e4db0";
+    private const int At = 3;
+    private const string Shape = "LocalBallReport=14/f81a657a LocalBallResult=13/180a2960 LocalDeliveryCommand=12/9141848d LocalFieldUpdate=3/aeab26aa LocalInningsSummary=8/32d34b5a LocalMatchConfig=14/7137abc9 LocalMatchState=29/0799de53 LocalReview=21/e84bcfe5 LocalWireMessage=28/43f2c0de";
 
     [Test]
     public void AChangeInWhatIsSentNeedsANewVersion()
     {
-        Assert.AreEqual(Shape, ShapeNow(), "what is sent has changed: see the comment here");
+        Assert.AreEqual(Shape, ShapeNow(), "what is sent has changed: see the comment here. Now: " + ShapeNow());
         Assert.AreEqual(At, LocalVersion.Current);
     }
 

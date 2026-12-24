@@ -28,6 +28,10 @@ namespace CricketVR.LocalMatch
         private string activePreset = "Standard";
         private float nextDragSendAt;
         private string limitText = "";
+        /// The field of his own that is set (SavedFields), or -1; and how many of its men the limits moved.
+        private int savedSlot = -1;
+        private int savedMoved;
+        public FieldSets.Ground Ground => ground;
 
         private void Awake()
         {
@@ -51,19 +55,59 @@ namespace CricketVR.LocalMatch
         {
             bool first = ground.boundary <= 0f;
             int was = ground.MaxOutsideNow;
+            bool otherHand = !first && ground.offSign * (battingLeft(hand) ? -1f : 1f) < 0f;
             ground = LocalFieldRules.MakeGround(over, totalOvers, hand, bowlerType);
             limitText = LocalFieldRules.LimitText(over, totalOvers);
             // Another limit now (the powerplay is over, or a new innings has begun): a preset is set
             // again to make the most of it. A field he placed himself is his to change.
-            if ((first || was != ground.MaxOutsideNow) && Enum.TryParse(activePreset, out LocalFieldRules.Preset preset))
+            // The other hand is batting: the field turns round with him.
+            bool again = first || otherHand || was != ground.MaxOutsideNow;
+            if (again && savedSlot >= 0)
+                ApplySaved(savedSlot, notify: !first && Interactable);
+            else if (again && Enum.TryParse(activePreset, out LocalFieldRules.Preset preset))
                 ApplyPreset(preset, notify: !first && Interactable);
+            else if (otherHand)
+            {
+                for (int i = 0; i < FieldPositions.Length; i++)
+                    FieldPositions[i].z = -FieldPositions[i].z;
+                RevalidateAndRefresh();
+                if (Interactable) EmitFieldUpdate();
+            }
             else
                 RevalidateAndRefresh();
+        }
+
+        private static bool battingLeft(eBattingStyle hand) => hand == eBattingStyle.LeftHanded;
+
+        /// One of his own fields (SavedFields). False: nothing is saved there.
+        public bool ApplySaved(int slot, bool notify = true)
+        {
+            Vector3[] places = SavedFields.Load(slot, ground, out int moved);
+            if (places == null)
+                return false;
+            activePreset = "Custom";
+            savedSlot = slot;
+            savedMoved = moved;
+            for (int i = 0; i < places.Length; i++)
+                FieldPositions[i] = places[i];
+            RevalidateAndRefresh();
+            if (notify)
+                EmitFieldUpdate();
+            return true;
+        }
+
+        public void SaveTo(int slot)
+        {
+            SavedFields.Save(slot, FieldPositions, ground);
+            savedSlot = slot;
+            savedMoved = 0;
         }
 
         public void ApplyPreset(LocalFieldRules.Preset preset, bool notify = true)
         {
             activePreset = preset.ToString();
+            savedSlot = -1;
+            savedMoved = 0;
             Vector3[] positions = LocalFieldRules.BuildPreset(preset, ground);
             for (int i = 0; i < LocalFieldRules.FielderCount && i < positions.Length; i++)
                 FieldPositions[i] = positions[i];
@@ -106,6 +150,8 @@ namespace CricketVR.LocalMatch
                 norm = norm.normalized * 0.96f;
 
             activePreset = "Custom";
+            savedSlot = -1;
+            savedMoved = 0;
             FieldPositions[index] = LocalFieldRules.RadarToWorld(norm, ground.boundary);
             RevalidateAndRefresh();
 
@@ -147,7 +193,7 @@ namespace CricketVR.LocalMatch
             if (validationLabel != null)
             {
                 validationLabel.text = (limitText.Length > 0 ? $"<size=86%><color=#F59E0B>{limitText}</color></size>\n<size=86%>" : "") + (LastValidation.isValid
-                    ? $"<color=#22C55E>Legal Field</color> · Out {LastValidation.outside}/{LastValidation.maxOutside} · Leg {LastValidation.leg}/{LastValidation.maxLeg} · Behind {LastValidation.behindLeg}/{LastValidation.maxBehindLeg}"
+                    ? $"<color=#22C55E>{(savedMoved > 0 ? $"{savedMoved} moved to keep the limits" : "Legal Field")}</color> · Out {LastValidation.outside}/{LastValidation.maxOutside} · Leg {LastValidation.leg}/{LastValidation.maxLeg} · Behind {LastValidation.behindLeg}/{LastValidation.maxBehindLeg}"
                     : $"<color=#EF4444>Illegal: {LastValidation.reason}</color>");
             }
         }

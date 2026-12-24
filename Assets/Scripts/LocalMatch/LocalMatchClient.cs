@@ -35,6 +35,8 @@ namespace CricketVR.LocalMatch
         /// </summary>
         public float LastBinaryAgeSeconds { get; private set; }
         public string ConnectedUrl { get; private set; }
+        /// This device's claim on its place in the room. The two headsets swap them to change jobs.
+        public string RoomToken => roomToken;
 
         private bool wantConnected;
         private float reconnectAt;
@@ -117,6 +119,14 @@ namespace CricketVR.LocalMatch
                 IsConnected = false;
                 Disconnected?.Invoke();
             }
+        }
+
+        /// Take this place in the room, with the claim of whoever has it now.
+        public void Take(string code, string role, string token)
+        {
+            roomCode = code;
+            roomToken = token;
+            Send(new LocalWireMessage { type = "join_room", code = code, role = role });
         }
 
         public void Send(LocalWireMessage message)

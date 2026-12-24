@@ -30,6 +30,14 @@ namespace CricketVR.LocalMatch
         /// <summary>A person on the laptop has the field, and a page that can ask for reviews and call throws.</summary>
         public static bool BowlerCanCall => Active && !AiBowling && Config != null && Config.build >= LocalVersion.Reviews;
 
+        /// <summary>...and one that can appeal, and knows about tiredness.</summary>
+        public static bool BowlerCanAppeal => BowlerCanCall && Config.build >= LocalVersion.Spells;
+
+        /// Which of the two players is in this headset; with two headsets it tells when they must change jobs.
+        public static string PlayerHere { get; private set; } = "";
+        /// Set while this headset goes from batting to bowling: its claim on the bowler's place.
+        public static string BowlerToken { get; set; }
+
         /// <summary>True when Main.StartNextBall should not fire directly on A press (handled by LocalMatchVRBridge).</summary>
         public static bool InterceptStartBall => Active && !IsWebClient;
 
@@ -84,6 +92,7 @@ namespace CricketVR.LocalMatch
             BowlerLockedBall = false;
             RoundTheWicketNext = false;
             AiBowling = restoredState != null && restoredState.aiBowling;
+            PlayerHere = Machine.State.battingPlayer;
             ApplyConfigToGame();
         }
 
@@ -104,6 +113,22 @@ namespace CricketVR.LocalMatch
             BowlerLockedBall = false;
             RoundTheWicketNext = false;
             AiBowling = false;
+            PlayerHere = Machine.State.bowlingPlayer;
+        }
+
+        /// The batter's headset goes over to bowling in the same room, the match as it stands (two headsets).
+        public static void BecomeBowler(string token)
+        {
+            LocalMatchState now = Machine.State;
+            StartWebSession(RoomCode, Config);
+            CopyState(now, Machine.State);
+            PlayerHere = Machine.State.bowlingPlayer;
+            AiBowling = Machine.State.aiBowling;
+            BowlerToken = token;
+            BowlingAttack.LocalDeliveryOverride = null;
+            NoBalls.ForceNext = false;
+            FieldCaptain.Suspended = false;
+            MatchFlow.ClearOverrides();
         }
 
         /// <summary>Applies match config into CricketVR's global settings before loading CricketVR.unity.</summary>
@@ -146,6 +171,8 @@ namespace CricketVR.LocalMatch
             Active = false;
             IsWebClient = false;
             RoomCode = null;
+            PlayerHere = "";
+            BowlerToken = null;
             Config = null;
             Machine = null;
             PendingField = null;

@@ -32,7 +32,7 @@ public static class LocalMatchMenuBuilder
         Transform col = go.transform;
         WorldPanelBuilder.Text(col, "Local Match", UIStyle.TitleSize, FontStyles.Bold, UIStyle.Text, 54f);
         TextMeshProUGUI summary = WorldPanelBuilder.Text(
-            col, "Create a game on the laptop web app to get your 4-digit room code.",
+            col, "The bowler makes the room, on the laptop page or in a second headset, and gets the code.",
             UIStyle.HintSize, FontStyles.Normal, UIStyle.TextMuted, 52f);
 
         TextMeshProUGUI codeDisplay = WorldPanelBuilder.Line(
@@ -50,12 +50,13 @@ public static class LocalMatchMenuBuilder
         SegmentedControl hand = UIControls.Segmented(col, new[] { "Right-handed", "Left-handed" }, screen.OnHand);
 
         TextMeshProUGUI status = WorldPanelBuilder.Line(
-            col, "Enter the 4-digit code shown on the laptop.", UIStyle.HintSize, FontStyles.Normal,
+            col, "Enter the 4-digit code the bowler sees.", UIStyle.HintSize, FontStyles.Normal,
             UIStyle.Text, 34f, TextAlignmentOptions.Center);
         TextMeshProUGUI server = WorldPanelBuilder.Line(
             col, "Server: ws://localhost:8080", 20f, FontStyles.Normal,
             UIStyle.TextMuted, 26f, TextAlignmentOptions.Center);
 
+        UIControls.ActionButton(col, "Bowl from this headset instead", screen.OnBowlHere, false);
         UIControls.Divider(col);
         Transform actions = WorldPanelBuilder.Column(col, false, UIStyle.Gap);
         UIControls.ActionButton(actions, "Back", screen.OnBack, false);

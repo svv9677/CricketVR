@@ -1,3 +1,4 @@
+using System.Linq;
 using System.IO;
 using CricketVR.LocalMatch;
 using TMPro;
@@ -28,8 +29,20 @@ public static class LocalMatchSceneBuilder
     private static readonly Color PitchGreen = new Color(0.56f, 0.50f, 0.36f, 1f);
     private static readonly Color GrassGreen = new Color(0.14f, 0.42f, 0.20f, 1f);
 
+    /// The bowler in a headset of his own (HeadsetBowler): the same stage and screens, seen from a platform
+    /// behind the bowler's arm.
+    public const string HeadsetScenePath = "Assets/Scenes/" + HeadsetBowler.SceneName + ".unity";
+    private static readonly Vector3 Stand = new Vector3(BallDelivery.BowlerStumpsX - 8f, 2.5f, 0f);
+    /// The screens: this far in front of him and this wide (m), their middle this high above his feet.
+    private const float ScreenAway = 2.4f, ScreenWide = 3.2f, ScreenHigh = 1.4f;
+
     [MenuItem("Tools/CricketVR/Build Local Match Web Scene")]
-    public static void BuildScene()
+    public static void BuildScene() => Build(false);
+
+    [MenuItem("Tools/CricketVR/Build Local Match Headset Bowler Scene")]
+    public static void BuildHeadsetScene() => Build(true);
+
+    private static void Build(bool headset)
     {
         // Clone the real CricketVR scene so Stadium, Grass/Floor, Skybox, Fog, Lights, Clouds,
         // PostProcessVolume, Crowd, Umpire, Pitch Lines, SightScreen, and all player rigs are
@@ -130,6 +143,12 @@ public static class LocalMatchSceneBuilder
             }
         }
 
+        // The batter's own view of the ground, for the bowler's headset to see it the same way.
+        Camera eye = System.Array.Find(Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None), c => c.CompareTag("MainCamera"));
+        string eyeLens = headset && eye != null ? EditorJsonUtility.ToJson(eye) : null;
+        var eyeData = headset && eye != null ? eye.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>() : null;
+        string eyeUrp = eyeData != null ? EditorJsonUtility.ToJson(eyeData) : null;
+
         // Disable/remove every existing Camera, AudioListener, Canvas, and Replay screen inside the cloned scene.
         foreach (ReviewTrack t in Object.FindObjectsByType<ReviewTrack>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             Object.DestroyImmediate(t.gameObject);   // the laptop's own, below
@@ -175,22 +194,17 @@ public static class LocalMatchSceneBuilder
         if (keeperTr != null) keeperTr.gameObject.SetActive(true);
 
         // Create the clean BroadcastCamera at the EXACT CameraReplay world position & rotation.
-        var camGo = new GameObject("BroadcastCamera");
-        camGo.tag = "MainCamera";
-        camGo.transform.SetPositionAndRotation(camPos, camRot);
-        Camera cam = camGo.AddComponent<Camera>();
-        cam.fieldOfView = 7f;
-        cam.nearClipPlane = 0.3f;
-        cam.farClipPlane = camFar;
-        cam.allowMSAA = true;
-        camGo.AddComponent<AudioListener>();
+        Camera cam = headset ? MakeRig(eyeLens, eyeUrp) : MakeBroadcastCamera(camPos, camRot, camFar);
 
         // Wire WebLiveStage to the real cloned CricketVR actors & BroadcastCamera.
         var stageGo = new GameObject("WebLiveStage");
         WebLiveStage stage = stageGo.AddComponent<WebLiveStage>();
         var stageSo = new SerializedObject(stage);
-        stageSo.FindProperty("broadcastLens").objectReferenceValue = cam;
+        stageSo.FindProperty("broadcastLens").objectReferenceValue = headset ? null : cam;
+        stageSo.FindProperty("inHeadset").boolValue = headset;
         stageSo.FindProperty("ballVisual").objectReferenceValue = ballTr;
+        stageSo.FindProperty("idle").objectReferenceValue = fielderList.Select(f => f.GetComponentInChildren<Animator>(true)).Where(a => a != null).Select(a => a.runtimeAnimatorController).FirstOrDefault(c => c != null);
+        DressFielders(fielderList.Append(bowlerTr).Append(keeperTr));
         stageSo.FindProperty("batVisual").objectReferenceValue = batTr;
         stageSo.FindProperty("batterHeadVisual").objectReferenceValue = batterHeadTr;
         stageSo.FindProperty("bowlerVisual").objectReferenceValue = bowlerTr;
@@ -210,25 +224,116 @@ public static class LocalMatchSceneBuilder
         stageSo.ApplyModifiedProperties();
 
         // ---- EventSystem & Responsive 1920x1080 Web UI Canvas --------------------------------------
-        var esGo = new GameObject("EventSystem");
-        esGo.AddComponent<EventSystem>();
-        esGo.AddComponent<InputSystemUIInputModule>();
+        if (headset)
+            CricketVRSceneBuilder.SetUpPointer();
+        else
+        {
+            var esGo = new GameObject("EventSystem");
+            esGo.AddComponent<EventSystem>();
+            esGo.AddComponent<InputSystemUIInputModule>();
+        }
 
         var canvasGo = new GameObject("WebUICanvas");
         Canvas canvas = canvasGo.AddComponent<Canvas>();
-        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         CanvasScaler scaler = canvasGo.AddComponent<CanvasScaler>();
-        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
         canvasGo.AddComponent<GraphicRaycaster>();
+        if (headset)
+        {
+            // The same screens, hung in the air in front of him: he looks between them at the pitch.
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = cam;
+            scaler.dynamicPixelsPerUnit = 2f;
+            canvasGo.AddComponent<UnityEngine.InputSystem.UI.TrackedDeviceRaycaster>();
+            var rect = (RectTransform)canvasGo.transform;
+            rect.sizeDelta = new Vector2(1920f, 1080f);
+            rect.SetPositionAndRotation(Stand + new Vector3(ScreenAway, ScreenHigh, 0f), Quaternion.LookRotation(Vector3.right, Vector3.up));
+            rect.localScale = Vector3.one * (ScreenWide / 1920f);
+        }
+        else
+        {
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+        }
 
         WebMatchApp app = canvasGo.AddComponent<WebMatchApp>();
-        BuildWebUI(canvasGo.transform, app, stage);
+        HeadsetBowler bowlerHere = headset ? canvasGo.AddComponent<HeadsetBowler>() : null;
+        BuildWebUI(canvasGo.transform, app, stage, bowlerHere);
+        if (headset)
+            MenuSceneBuilder.EnsureFader();
 
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        string path = headset ? HeadsetScenePath : ScenePath;
+        EditorSceneManager.SaveScene(scene, path);
         AssetDatabase.Refresh();
-        Debug.Log($"[LocalMatchSceneBuilder] Built {ScenePath} cloned from CricketVR.unity (cam={camPos}, fielders={fCount}, stumps={stumpList.Count})");
+        if (headset)
+            MenuSceneBuilder.SetUpBuildList();
+        Debug.Log($"[LocalMatchSceneBuilder] Built {path} cloned from CricketVR.unity (cam={camPos}, fielders={fCount}, stumps={stumpList.Count})");
+    }
+
+    private static Camera MakeBroadcastCamera(Vector3 at, Quaternion facing, float far)
+    {
+        var camGo = new GameObject("BroadcastCamera") { tag = "MainCamera" };
+        camGo.transform.SetPositionAndRotation(at, facing);
+        Camera cam = camGo.AddComponent<Camera>();
+        cam.fieldOfView = 7f;
+        cam.nearClipPlane = 0.3f;
+        cam.farClipPlane = far;
+        cam.allowMSAA = true;
+        camGo.AddComponent<AudioListener>();
+        return cam;
+    }
+
+    /// The fielding side in its own colours, as the batter sees it (FieldingKit does it at the start of a match there).
+    private static void DressFielders(System.Collections.Generic.IEnumerable<Transform> side)
+    {
+        foreach (SkinnedMeshRenderer skin in side.Where(t => t != null).SelectMany(t => t.GetComponentsInChildren<SkinnedMeshRenderer>(true)))
+        {
+            string part = skin.name.Contains("Hoody") ? "Shirt_" : skin.name.Contains("Pants") ? "Trousers_" : null;
+            Material wear = part != null ? AssetDatabase.LoadAssetAtPath<Material>($"{TeamKitBuilder.Folder}/{part}{FieldingKit.Colour}.mat") : null;
+            if (wear != null)
+                skin.sharedMaterials = Enumerable.Repeat(wear, skin.sharedMaterials.Length).ToArray();
+        }
+    }
+
+    private static Material DeckMaterial()
+    {
+        var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        m.SetColor("_BaseColor", new Color(0.13f, 0.17f, 0.24f));
+        return SceneObjectAssets.SaveMaterial(m, SceneObjectAssets.GeneratedFolder + "/Bowler Deck.mat");
+    }
+
+    /// The bowler's own head, on a platform behind the arm: XRRigSetup puts him there, facing the batter.
+    private static Camera MakeRig(string lens, string urp)
+    {
+        var spot = new GameObject("Bowler Stand").transform;
+        spot.SetPositionAndRotation(Stand, Quaternion.LookRotation(Vector3.right, Vector3.up));
+        GameObject deck = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        Object.DestroyImmediate(deck.GetComponent<Collider>());
+        deck.name = "Deck";
+        deck.transform.SetParent(spot, false);
+        deck.transform.localPosition = new Vector3(0f, -0.05f, 0f);
+        deck.transform.localScale = new Vector3(1.8f, 0.05f, 1.8f);
+        deck.GetComponent<MeshRenderer>().sharedMaterial = DeckMaterial();
+
+        var rig = new GameObject("XRRig");
+        rig.transform.SetPositionAndRotation(Stand, spot.rotation);
+        var head = new GameObject("Main Camera") { tag = "MainCamera" };
+        head.transform.SetParent(rig.transform, false);
+        Camera cam = head.AddComponent<Camera>();
+        if (lens != null) EditorJsonUtility.FromJsonOverwrite(lens, cam);
+        cam.targetTexture = null;
+        cam.nearClipPlane = 0.05f;
+        var data = head.AddComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+        if (urp != null) EditorJsonUtility.FromJsonOverwrite(urp, data);
+        head.AddComponent<AudioListener>();
+        MenuLayoutBuilder.TrackHead(cam);
+        var setup = rig.AddComponent<XRRigSetup>();
+        var so = new SerializedObject(setup);
+        so.FindProperty("cameraTransform").objectReferenceValue = head.transform;
+        so.FindProperty("standAt").objectReferenceValue = spot;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return cam;
     }
 
     /// <summary>
@@ -361,9 +466,11 @@ public static class LocalMatchSceneBuilder
 
     // ---- UI Construction ---------------------------------------------------------------------------
 
-    private static void BuildWebUI(Transform root, WebMatchApp app, WebLiveStage stage)
+    private static void BuildWebUI(Transform root, WebMatchApp app, WebLiveStage stage, HeadsetBowler headset)
     {
+        bool vr = headset != null;
         var so = new SerializedObject(app);
+        so.FindProperty("inHeadset").boolValue = vr;
         so.FindProperty("liveStage").objectReferenceValue = stage;
         so.FindProperty("teamSheet").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TeamSheet>("Assets/Resources/Data/QuickPlayTeams.asset");
 
@@ -371,14 +478,30 @@ public static class LocalMatchSceneBuilder
         GameObject setup = MakePanel(root, "SetupPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(780f, 840f), Vector2.zero, BgCard);
         VerticalLayoutGroup setupCol = AddVLayout(setup, 12f, 28);
         MakeLabel(setup.transform, "CricketVR — Local Match Setup", 34f, FontStyles.Bold, Color.white, 48f);
-        MakeLabel(setup.transform, "Create a room on your laptop, then enter the 4-digit code in Meta Quest VR.", 18f, FontStyles.Normal, new Color(0.7f, 0.78f, 0.88f), 28f);
+        MakeLabel(setup.transform, vr ? "You bowl first, in this headset. The batter enters the 4-digit code in the other one." : "Create a room on your laptop, then enter the 4-digit code in Meta Quest VR.", 18f, FontStyles.Normal, new Color(0.7f, 0.78f, 0.88f), 28f);
 
         Transform namesRow = MakeHRow(setup.transform, "NamesRow", 54f, 12f);
         TMP_InputField p1In = MakeInput(namesRow, "Player 1", "Player 1");
         TMP_InputField p2In = MakeInput(namesRow, "Player 2", "Player 2");
 
+        if (vr)
+        {
+            // Nobody types in a headset: the family's names, by the button.
+            namesRow.gameObject.SetActive(false);
+            Transform who = MakeHRow(setup.transform, "Who", 54f, 12f);
+            MakeIntBtn(who, "Bats first", AccentBlue, headset.OnCycleName, 0, 52f, 17f, out TextMeshProUGUI batsLbl);
+            MakeIntBtn(who, "Bowls first", AccentBlue, headset.OnCycleName, 1, 52f, 17f, out TextMeshProUGUI bowlsLbl);
+            var hso = new SerializedObject(headset);
+            hso.FindProperty("app").objectReferenceValue = app;
+            hso.FindProperty("canvas").objectReferenceValue = root.gameObject;
+            hso.FindProperty("batterLabel").objectReferenceValue = batsLbl;
+            hso.FindProperty("bowlerLabel").objectReferenceValue = bowlsLbl;
+            hso.ApplyModifiedProperties();
+        }
+
         Transform r1 = MakeHRow(setup.transform, "Row1", 52f, 10f);
         TextMeshProUGUI batFirstLbl = MakeActionBtn(r1, "Bats First: Player 1", BgBtn, app.OnToggleBatFirst);
+        batFirstLbl.transform.parent.gameObject.SetActive(!vr);
         TextMeshProUGUI oversLbl = MakeActionBtn(r1, "Overs: 5", BgBtn, app.OnCycleOvers);
         TextMeshProUGUI wktsLbl = MakeActionBtn(r1, "Wickets: 5", BgBtn, app.OnCycleWickets);
 
@@ -396,7 +519,10 @@ public static class LocalMatchSceneBuilder
 
         TMP_InputField relayIn = MakeInput(setup.transform, "Relay WebSocket URL (ws://... or wss://...)", LocalMatchSession.DefaultRelayUrl, 50f);
         TextMeshProUGUI setupStatus = MakeLabel(setup.transform, "Ready to create room.", 18f, FontStyles.Normal, new Color(0.75f, 0.85f, 0.95f), 28f, TextAlignmentOptions.Center);
+        relayIn.gameObject.SetActive(!vr);
         MakeActionBtn(setup.transform, "CREATE ROOM", AccentGreen, app.OnCreateRoom, 64f, 24f);
+        if (vr)
+            MakeActionBtn(setup.transform, "Back to the menu", BgBtn, headset.OnLeave, 50f, 18f);
 
         // 2. Lobby Panel
         GameObject lobby = MakePanel(root, "LobbyPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(680f, 440f), Vector2.zero, BgCard);
@@ -422,13 +548,15 @@ public static class LocalMatchSceneBuilder
         TextMeshProUGUI roomPill = MakeLabel(topBar.transform, "ROOM ----", 20f, FontStyles.Bold, new Color(0.22f, 0.74f, 0.97f), 50f, TextAlignmentOptions.Center, 165f);
         Button aiBowlBtn = MakeActionBtnObj(topBar.transform, "AI Bowl: OFF", BgBtn, app.OnToggleAiBowling, 48f, 18f, out TextMeshProUGUI aiBowlLbl, 175f);
         MakeActionBtn(topBar.transform, "Field Radar", AccentBlue, app.OnToggleFieldRadar, 48f, 18f, 175f);
+        if (vr)
+            MakeActionBtn(topBar.transform, "Leave", BgBtn, headset.OnLeave, 48f, 18f, 110f);
 
         // 4. Right Tactical Controls Sidebar (minimized automatically during live ball!)
         GameObject sidebar = MakePanel(root, "ControlSidebar", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(460f, -84f), new Vector2(-240f, -34f), BgCard);
         AddVLayout(sidebar, 8f, 14);
 
         // Bowler header + Over/Round toggle
-        Transform bowlerHdr = MakeHRow(sidebar.transform, "BowlerHeader", 36f, 8f);
+        Transform bowlerHdr = MakeHRow(sidebar.transform, "BowlerHeader", 46f, 8f);
         TextMeshProUGUI activeBowlerLbl = MakeLabel(bowlerHdr, "Bumrah · Fast", 20f, FontStyles.Bold, Color.white, 34f, TextAlignmentOptions.MidlineLeft);
         TextMeshProUGUI roundLbl = MakeActionBtn(bowlerHdr, "Over the Wicket", BgBtn, app.OnToggleRoundTheWicket, 34f, 14f, 150f);
 
@@ -471,12 +599,14 @@ public static class LocalMatchSceneBuilder
         WebTimingMeter timingMeter = BuildTimingMeter(sidebar.transform);
 
         // Bowl Button + Ready Hint
-        Button bowlBtn = MakeActionBtnObj(sidebar.transform, "BOWL (Space)", AccentGreen, app.OnBowlButtonClicked, 54f, 22f, out TextMeshProUGUI bowlBtnLbl);
+        Button bowlBtn = MakeActionBtnObj(sidebar.transform, vr ? "BOWL (A)" : "BOWL (Space)", AccentGreen, app.OnBowlButtonClicked, 54f, 22f, out TextMeshProUGUI bowlBtnLbl);
         TextMeshProUGUI readyHint = MakeLabel(sidebar.transform, "Set field, pick spot, press Bowl.", 15f, FontStyles.Normal, new Color(0.8f, 0.88f, 0.96f), 32f, TextAlignmentOptions.Center);
 
         // 5. Collapsible Field Radar Panel (left side of screen)
-        GameObject radarPanel = MakePanel(root, "FieldRadarPanel", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(460f, 560f), new Vector2(250f, -20f), BgCard);
-        WebFieldRadar fieldRadar = BuildFieldRadar(radarPanel.transform, app);
+        GameObject radarPanel = MakePanel(root, "FieldRadarPanel", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(460f, 636f), new Vector2(250f, -20f), BgCard);
+        WebFieldRadar fieldRadar = BuildFieldRadar(radarPanel.transform, app, so);
+        WebBallReport report = BuildBallReport(root);
+        so.FindProperty("ballReport").objectReferenceValue = report;
 
         // 6. Post-Ball Result Banner (bottom-left over broadcast feed)
         GameObject resBanner = MakePanel(root, "BallResultBanner", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(560f, 76f), new Vector2(300f, 56f), BgDark);
@@ -512,16 +642,21 @@ public static class LocalMatchSceneBuilder
         GameObject appealBar = MakePanel(root, "AppealBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(640f, 130f), new Vector2(-230f, -150f), BgCard);
         AddVLayout(appealBar, 8f, 12);
         TextMeshProUGUI appealText = MakeLabel(appealBar.transform, "", 22f, FontStyles.Bold, Color.white, 44f, TextAlignmentOptions.Center);
-        Button reviewBtn = MakeActionBtnObj(appealBar.transform, "REVIEW IT (R)", AccentAmber, app.OnReviewClicked, 48f, 20f, out TextMeshProUGUI reviewLbl);
+        Button reviewBtn = MakeActionBtnObj(appealBar.transform, vr ? "REVIEW IT (B)" : "REVIEW IT (R)", AccentAmber, app.OnReviewClicked, 48f, 20f, out TextMeshProUGUI reviewLbl);
         GameObject throwBar = MakePanel(root, "ThrowBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(640f, 72f), new Vector2(-230f, 60f), BgCard);
         AddVLayout(throwBar, 0f, 10);
         Transform throwRow = MakeHRow(throwBar.transform, "Ends", 52f, 10f);
         MakeLabel(throwRow, "Throw to", 18f, FontStyles.Bold, Color.white, 50f, TextAlignmentOptions.Center, 100f);
         var throwBtns = new[]
         {
-            MakeIntBtn(throwRow, "Keeper's end (K)", AccentBlue, app.OnThrowTo, 0, 50f, 18f, out _),
-            MakeIntBtn(throwRow, "Bowler's end (B)", AccentBlue, app.OnThrowTo, 1, 50f, 18f, out _),
+            MakeIntBtn(throwRow, vr ? "Keeper's end (X)" : "Keeper's end (K)", AccentBlue, app.OnThrowTo, 0, 50f, 18f, out _),
+            MakeIntBtn(throwRow, vr ? "Bowler's end (Y)" : "Bowler's end (B)", AccentBlue, app.OnThrowTo, 1, 50f, 18f, out _),
         };
+        GameObject howzatBar = MakePanel(root, "HowzatBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(360f, 84f), new Vector2(-230f, 66f), BgCard);
+        AddVLayout(howzatBar, 0f, 10);
+        MakeActionBtn(howzatBar.transform, vr ? "HOWZAT!  (B)" : "HOWZAT!  (H)", AccentAmber, app.OnHowzat, 64f, 26f);
+        howzatBar.SetActive(false);
+        so.FindProperty("howzatBar").objectReferenceValue = howzatBar;
         appealBar.SetActive(false);
         throwBar.SetActive(false);
         so.FindProperty("appealBar").objectReferenceValue = appealBar;
@@ -768,7 +903,68 @@ public static class LocalMatchSceneBuilder
 
     private const float RadarSize = 400f, RadarLine = 2f;
 
-    private static WebFieldRadar BuildFieldRadar(Transform parent, WebMatchApp app)
+    private const float ReportPicture = 176f;
+
+    /// The last ball: the stumps from the bowler's end, to scale, with the ball on them; the words beside.
+    private static WebBallReport BuildBallReport(Transform root)
+    {
+        GameObject panel = MakePanel(root, "BallReport", new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(560f, 208f), new Vector2(300f, 206f), BgDark);
+        HorizontalLayoutGroup h = panel.AddComponent<HorizontalLayoutGroup>();
+        h.padding = new RectOffset(16, 16, 16, 16);
+        h.spacing = 16f;
+        h.childControlWidth = h.childControlHeight = true;
+        h.childForceExpandWidth = h.childForceExpandHeight = false;
+
+        var picGo = new GameObject("Stumps From The Bowler's End");
+        picGo.transform.SetParent(panel.transform, false);
+        RectTransform pic = picGo.AddComponent<RectTransform>();
+        picGo.AddComponent<Image>().color = GrassGreen;
+        LayoutElement ple = picGo.AddComponent<LayoutElement>();
+        ple.preferredWidth = ple.minWidth = ReportPicture;
+        ple.preferredHeight = ReportPicture;
+        float perMetre = ReportPicture / WebBallReport.Across;
+        void Bar(string name, float x, float y, float w, float tall, Color c)
+        {
+            RectTransform r = MakeDot(pic, name, 1f, c);
+            r.anchorMin = r.anchorMax = new Vector2(0.5f, 0f);
+            r.pivot = new Vector2(0.5f, 0f);
+            r.sizeDelta = new Vector2(w * perMetre, tall * perMetre);
+            r.anchoredPosition = new Vector2(x, y) * perMetre;
+        }
+        var wood = new Color(0.93f, 0.82f, 0.58f);
+        Bar("Crease", 0f, 0f, WebBallReport.Across, 0.02f, Color.white);
+        for (int i = -1; i <= 1; i++)
+            Bar("Stump", i * 0.095f, 0f, 0.038f, 0.69f, wood);
+        Bar("Bails", 0f, 0.69f, 0.23f, 0.022f, wood);
+        TextMeshProUGUI off = MakeCornerLabel(pic, "OFF", new Vector2(0f, 1f), new Vector2(24f, -14f));
+        TextMeshProUGUI leg = MakeCornerLabel(pic, "LEG", new Vector2(1f, 1f), new Vector2(-24f, -14f));
+        RectTransform ball = MakeDot(pic, "Ball", 0.072f * perMetre * 1.5f, Color.red);
+        ball.anchorMin = ball.anchorMax = new Vector2(0.5f, 0f);
+        ball.GetComponent<Image>().sprite = UIStyle.Disc;
+
+        var colGo = new GameObject("Words");
+        colGo.transform.SetParent(panel.transform, false);
+        colGo.AddComponent<RectTransform>();
+        colGo.AddComponent<LayoutElement>().flexibleWidth = 1f;
+        AddVLayout(colGo, 4f, 0);
+        TextMeshProUGUI title = MakeLabel(colGo.transform, "GOOD BALL", 24f, FontStyles.Bold, Color.white, 32f);
+        TextMeshProUGUI words = MakeLabel(colGo.transform, "", 17f, FontStyles.Normal, Color.white, 138f, TextAlignmentOptions.TopLeft);
+
+        WebBallReport report = panel.AddComponent<WebBallReport>();
+        var rso = new SerializedObject(report);
+        rso.FindProperty("title").objectReferenceValue = title;
+        rso.FindProperty("words").objectReferenceValue = words;
+        rso.FindProperty("offSide").objectReferenceValue = off;
+        rso.FindProperty("legSide").objectReferenceValue = leg;
+        rso.FindProperty("picture").objectReferenceValue = pic;
+        rso.FindProperty("ball").objectReferenceValue = ball;
+        rso.FindProperty("ballImage").objectReferenceValue = ball.GetComponent<Image>();
+        rso.ApplyModifiedProperties();
+        panel.SetActive(false);
+        return report;
+    }
+
+    private static WebFieldRadar BuildFieldRadar(Transform parent, WebMatchApp app, SerializedObject appSo)
     {
         AddVLayout(parent.gameObject, 8f, 14);
         MakeLabel(parent, "Field Placement (Drag 9 Fielders)", 20f, FontStyles.Bold, Color.white, 28f, TextAlignmentOptions.Center);
@@ -777,6 +973,17 @@ public static class LocalMatchSceneBuilder
         string[] names = { "Std", "Attack", "Defend", "Slips", "Death" };
         for (int i = 0; i < names.Length; i++)
             MakeIntBtn(presetRow, names[i], BgBtn, app.OnFieldPreset, i, 34f, 13f, out _);
+
+        // His own fields (SavedFields), and the button that keeps the one set now.
+        Transform mineRow = MakeHRow(parent, "SavedRow", 44f, 4f);
+        var mine = new Button[SavedFields.Slots];
+        var mineLbls = new TextMeshProUGUI[SavedFields.Slots];
+        for (int i = 0; i < mine.Length; i++)
+            mine[i] = MakeIntBtn(mineRow, $"Mine {i + 1}", BgBtn, app.OnSavedField, i, 42f, 13f, out mineLbls[i]);
+        TextMeshProUGUI saveLbl = MakeActionBtn(mineRow, "Save", AccentGreen, app.OnSaveField, 42f, 14f);
+        SetArrayProp(appSo, "savedFieldButtons", mine);
+        SetArrayProp(appSo, "savedFieldLabels", mineLbls);
+        appSo.FindProperty("saveFieldLabel").objectReferenceValue = saveLbl;
 
         // A fixed square inside its row (the layout stretches the row, never the ground), drawn to
         // scale from above: the rope, the 30-yard circle (27.43 m from the line between the

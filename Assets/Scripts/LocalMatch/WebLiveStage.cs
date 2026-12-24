@@ -46,6 +46,11 @@ namespace CricketVR.LocalMatch
         [SerializeField] private ReviewTrack track;
         [SerializeField] private TrackingPanel trackingPanel;
 
+        [Tooltip("The fielders' own, for how they stand before the match is on.")]
+        [SerializeField] private RuntimeAnimatorController idle;
+        [Tooltip("The bowler is in a headset: the ground is round him, and there is no camera to aim.")]
+        [SerializeField] private bool inHeadset;
+
         private Vector3 camPosition;
         private Vector3 camHomeForward;
         private Vector3 camAim;
@@ -82,12 +87,15 @@ namespace CricketVR.LocalMatch
         /// The ball has been hit (or got past the keeper) and is in the field.
         public bool InTheField => recordingReplay && lastState == (byte)eGameState.InGame_BallHitLoop;
 
+        /// The ball is on its way to the batter, or with him: when an LBW is appealed for.
+        public bool AtTheBatter => recordingReplay && !playingReplay && lastState == (byte)eGameState.InGame_DeliverBallLoop;
+
         public bool IsPlayingReplay => playingReplay;
         public bool HasReplay => replayBuffer.Count > 4;
 
         private void Awake()
         {
-            if (broadcastLens == null)
+            if (broadcastLens == null && !inHeadset)
                 broadcastLens = Camera.main;
             if (broadcastLens != null)
             {
@@ -131,7 +139,7 @@ namespace CricketVR.LocalMatch
             }
         }
 
-        private static Transform[] ExtractAndFreezeHumanoid(Transform actorRoot)
+        private Transform[] ExtractAndFreezeHumanoid(Transform actorRoot)
         {
             if (actorRoot == null) return null;
             foreach (SkinnedMeshRenderer smr in actorRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true))
@@ -148,6 +156,15 @@ namespace CricketVR.LocalMatch
             var bones = new Transform[LocalTelemetryBones.Count];
             for (int b = 0; b < LocalTelemetryBones.Count; b++)
                 bones[b] = anim.GetBoneTransform(LocalTelemetryBones.Tracked[b]);
+            // Standing easy until the first picture comes, not with his arms out.
+            if (idle != null)
+            {
+                anim.enabled = true;   // the fielders' come switched off, and then do not move
+                anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                anim.runtimeAnimatorController = idle;
+                anim.Play("0 Idle", 0, 0f);
+                anim.Update(0f);
+            }
             anim.enabled = false;
             return bones;
         }

@@ -83,6 +83,9 @@ public class XRRigSetup : MonoBehaviour
     [Tooltip("Where the player's head is put: at the batting crease, on the middle-stump line.")]
     [SerializeField] private Vector2 creaseHeadXZ = new Vector2(BallDelivery.BatsmanStumpsX - 0.95f, 0f);
 
+    [Tooltip("Somewhere else to stand, facing its way, in a scene with no batter's crease (the bowler in a headset). Its height is the rig's own.")]
+    [SerializeField] private Transform standAt;
+
     /// Metres the view is lifted above his own eyes while the batters run (RunView).
     public float ViewLift { get; set; }
     /// Goes up each time he is put at an end, so RunView knows it was not the one to move him.
@@ -132,6 +135,12 @@ public class XRRigSetup : MonoBehaviour
             RoomSpot.Capture(transform, cameraTransform);
             _recentre.Captured();
             _placed = false;
+        }
+        if (standAt != null)
+        {
+            if (!_placed && cameraTransform != null && _placeDelayFrames-- <= 0)
+                PlaceAtStand();
+            return;
         }
         // Splash has no crease, just the menu: the room's down-the-pitch is turned to face it once.
         if (!_placed && cameraTransform != null && Main.Instance == null)
@@ -187,6 +196,21 @@ public class XRRigSetup : MonoBehaviour
             RoomSpot.Save(roomSpot);
         RoomFacing.Place(transform, cameraTransform, saved, toMenu.normalized, new Vector2(head.x, head.z));
         RoomSpot.Slide(transform, roomSpot, Vector2.zero);
+    }
+
+    /// On `standAt`, the room's down-the-pitch turned to the way it faces; as Splash, his room spot on it.
+    private void PlaceAtStand()
+    {
+        _placed = true;
+        Vector2 spot = new Vector2(standAt.position.x, standAt.position.z);
+        if (!RoomFacing.TryLoad(out float saved) && !RoomFacing.TryHeadTrackingYaw(transform, cameraTransform, out saved))
+        {
+            RoomFacing.Slide(transform, cameraTransform, spot);
+            return;
+        }
+        Vector2 headSpot = RoomSpot.OfHead(transform, cameraTransform);
+        RoomFacing.Place(transform, cameraTransform, saved, standAt.forward, spot);
+        RoomSpot.Slide(transform, RoomSpot.Choose(RoomSpot.TryLoad(out Vector2 savedSpot), savedSpot, headSpot, out _), spot);
     }
 
     /// The player at this end (career, watching his partner: NonStrikerView), placed now.

@@ -63,6 +63,12 @@ namespace CricketVR.LocalMatch
         private bool vrInningsReady;
         private bool webInningsReady;
         private bool leaving;
+        /// Waiting for the other headset to take over the batting, since when (HandOver).
+        private float handingSince = -1f;
+        private const float HandOverWithin = 8f;
+        /// What the bowler asked for, for his report, once the ball is scored and PendingDelivery is gone.
+        private LocalDeliveryCommand bowled;
+        private eBowlerKind bowledKind;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void HookSceneLoad()
@@ -122,6 +128,7 @@ namespace CricketVR.LocalMatch
                 Main.Instance.onGameStateChanged += OnGameState;
             HUD.BallScored += OnBallScored;
             HUD.Retired += OnRetired;
+            BallFeed.Faced += OnFaced;
             Bat.ShotStruck += OnShotStruck;
             Appeal.Shown += OnAppeal;
             CameraReplay.ReviewStarted += OnReviewStarted;
@@ -147,6 +154,8 @@ namespace CricketVR.LocalMatch
             LocalMatchSession.BatterReadyForBall = false;
             LocalMatchSession.BowlerLockedBall = LocalMatchSession.PendingDelivery != null;
 
+            // Taking over from the other headset, the bowler may have come in while this scene was loading.
+            client.Send(new LocalWireMessage { type = "hello", build = LocalVersion.Current });
             PushMatchState();
         }
 
@@ -167,6 +176,7 @@ namespace CricketVR.LocalMatch
                 Main.Instance.onGameStateChanged -= OnGameState;
             HUD.BallScored -= OnBallScored;
             HUD.Retired -= OnRetired;
+            BallFeed.Faced -= OnFaced;
             Bat.ShotStruck -= OnShotStruck;
             Appeal.Shown -= OnAppeal;
             CameraReplay.ReviewStarted -= OnReviewStarted;
@@ -289,6 +299,7 @@ namespace CricketVR.LocalMatch
                 ballHasContact = false;
                 ballReleased = false;
                 NoBalls.ForceNext = false;
+                bowled = null;
 
                 int bowlerIdx = HUD.Instance != null ? HUD.Instance.NextBowlerIndex : 0;
                 bool rtw = AnimatedBowler.Instance != null && AnimatedBowler.Instance.RoundTheWicket;
@@ -329,6 +340,8 @@ namespace CricketVR.LocalMatch
             LocalDeliveryCommand cmd = LocalMatchSession.PendingDelivery;
             if (HUD.Instance != null)
                 HUD.Instance.SelectBowlerByIndex(cmd.bowlerIndex);
+            bowled = cmd;
+            bowledKind = HUD.Instance != null && HUD.Instance.CurrentBowler != null ? HUD.Instance.CurrentBowler.Kind : eBowlerKind.Fast;
             if (AnimatedBowler.Instance != null)
                 AnimatedBowler.Instance.RoundTheWicket = cmd.roundTheWicket;
             NoBalls.ForceNext = cmd.isNoBall;
@@ -365,7 +378,11 @@ namespace CricketVR.LocalMatch
             eDelivery delivery = (eDelivery)cmd.delivery;
             float pitchX = cmd.pitchX + cmd.scatterPitch;
             float lineZ = cmd.lineZ + cmd.scatterLine;
-            return BowlingAttack.MakeLocalDelivery(kind, delivery, pitchX, lineZ, cmd.speedNorm, profiles);
+            BowlingParams p = BowlingAttack.MakeLocalDelivery(kind, delivery, pitchX, lineZ, cmd.speedNorm, profiles);
+            // A tired man is slower (BowlerSpell). An older page would not know why, so not for one.
+            if (LocalMatchSession.BowlerCanAppeal && LocalMatchSession.Machine != null)
+                p.speedX *= BowlerSpell.Pace(LocalMatchSession.Machine.State.energy, cmd.bowlerIndex);
+            return p;
         }
 
         // ---- Network Messages from WebGL Bowler ----------------------------------------------------
@@ -436,6 +453,26 @@ namespace CricketVR.LocalMatch
                 case "review_request":
                     if (!LocalMatchSession.AiBowling)
                         Appeal.Ask(eReviewSide.Fielding);
+                    break;
+
+                case "howzat":
+                    if (!LocalMatchSession.AiBowling)
+                    {
+                        string no = BodyContact.BowlerAppeals();
+                        if (no.Length > 0)
+                            client.Send(new LocalWireMessage { type = "appeal", review = new LocalReview { title = "NO APPEAL", caption = no } });
+                    }
+                    break;
+
+                case "swap_roles_ok":
+                    // The other headset has the batting; this one goes to its place, with its claim on it.
+                    if (handingSince >= 0f)
+                    {
+                        handingSince = -1f;
+                        LocalMatchSession.BecomeBowler(msg.reason);
+                        client.Disconnect();
+                        SceneFader.Load(HeadsetBowler.SceneName);
+                    }
                     break;
 
                 case "throw_end":
@@ -614,6 +651,7 @@ namespace CricketVR.LocalMatch
             LocalMatchSession.PendingDelivery = null;
 
             int runsDiff = Mathf.Max(0, hud.Runs - lastRuns);
+            Ball ball = Main.Instance != null ? Main.Instance.theBallScript : null;
             bool wicket = hud.Wickets > lastWickets;
             int legalNow = hud.Overs * 6 + hud.Balls;
             bool legalBall = legalNow != lastLegal;
@@ -624,6 +662,13 @@ namespace CricketVR.LocalMatch
                 legalBall)
             {
                 st.specialBallsUsedThisOver = Mathf.Min(SpecialBallTracker.MaxPerOver, st.specialBallsUsedThisOver + 1);
+            }
+
+            if (cmd != null)
+            {
+                bool runOut = Dismissals.Pending == eHowOut.RunOut;
+                BowlerSpell.Bowled(st.energy, cmd.bowlerIndex, bowledKind, cmd.speedNorm);
+                BowlerSpell.Went(st.form, cmd.bowlerIndex, wicket && !runOut, cmd.isNoBall || (ball != null && ball.wide), runsDiff);
             }
 
             if (overComplete)
@@ -646,13 +691,12 @@ namespace CricketVR.LocalMatch
 
             RememberScore(hud);
 
-            Ball ball = Main.Instance != null ? Main.Instance.theBallScript : null;
             float speedKph = Main.Instance != null ? Main.Instance.lastDelivery.SpeedKph : 0f;
             float actualPitchX = ball != null && !float.IsNaN(ball.lastPitchPoint.x)
                 ? ball.lastPitchPoint.x
                 : (cmd != null ? cmd.pitchX + cmd.scatterPitch : 5f);
             float actualLineZ = ball != null && !float.IsNaN(ball.lastLineAtStumps)
-                ? ball.lastLineAtStumps
+                ? BallLedgerMath.LineInBatterFrame(ball.lastLineAtStumps, LeftHandedNow)   // the bowler's map is the batter's way round
                 : (cmd != null ? cmd.lineZ + cmd.scatterLine : 0f);
 
             var result = new LocalBallResult
@@ -686,6 +730,24 @@ namespace CricketVR.LocalMatch
                 webInningsReady = false;
                 ShowSwapOrEndCard();
             }
+        }
+
+        private static bool LeftHandedNow =>
+            (Main.Instance != null ? Main.Instance.BattingStyle : GameSettings.BattingStyle) == eBattingStyle.LeftHanded;
+
+        /// The ball, measured (BallLedger): what the bowler is told about it. Its own message, as the
+        /// measuring may finish before the scoring or after it.
+        private void OnFaced(BallRecord r)
+        {
+            if (r.end == eBallEnd.Dead || Main.Instance == null)
+                return;
+            Ball ball = Main.Instance.theBallScript;
+            Vector3 pitch = ball != null ? ball.lastPitchPoint : new Vector3(float.NaN, 0f, 0f);
+            client?.Send(new LocalWireMessage
+            {
+                type = "ball_report",
+                report = BallReports.Make(r, bowled, pitch.x, BallLedgerMath.LineInBatterFrame(pitch.z, LeftHandedNow)),
+            });
         }
 
         private void RememberScore(HUD hud)
@@ -724,6 +786,12 @@ namespace CricketVR.LocalMatch
         private void Update()
         {
             HandleSwapCardInput();
+            // The other headset is gone or never answered: carry on in this one, as with a laptop.
+            if (handingSince >= 0f && Time.unscaledTime - handingSince > HandOverWithin && client != null && client.IsConnected)
+            {
+                handingSince = -1f;
+                LoadNextInnings();
+            }
         }
 
         private void LateUpdate()
@@ -878,7 +946,7 @@ namespace CricketVR.LocalMatch
                 return;
             cardShownAt = Time.unscaledTime;
             // The headset changes hands: the next batter's own grip, height, bat and pace.
-            if ((eLocalPhase)LocalMatchSession.Machine.State.phase == eLocalPhase.InningsBreak)
+            if ((eLocalPhase)LocalMatchSession.Machine.State.phase == eLocalPhase.InningsBreak && !TwoHeadsets)
                 PickBatter(swapped: true);
             RefreshSwapCard();
             PlaceCard();
@@ -905,18 +973,21 @@ namespace CricketVR.LocalMatch
                 CardText.Set(cardHeading, st.inningsNumber == 4 ? "Super Over — Swap!" : "Innings Break — Swap Roles");
                 string handText = GameSettings.BattingStyle == eBattingStyle.LeftHanded ? "Left-Handed" : "Right-Handed";
                 string vrStatus = vrInningsReady ? "<color=#22C55E>VR Ready</color>" : "Press (A) when ready";
-                string webStatus = webInningsReady ? "<color=#22C55E>Laptop Ready</color>" : "Waiting for laptop";
+                bool two = TwoHeadsets;
+                string bowler = two ? "bowler" : "laptop";
+                string webStatus = webInningsReady ? $"<color=#22C55E>{(two ? "Bowler" : "Laptop")} Ready</color>" : $"Waiting for {bowler}";
                 CardText.Set(cardBody,
                     $"{CardText.Title($"Target: {st.target}")}\n" +
                     $"{st.resultText}\n\n" +
-                    $"Hand the headset to <b>{st.battingPlayer}</b>!\n" +
-                    (FamilyProfiles.Count > 1
+                    (two ? $"<b>{st.battingPlayer}</b> bats next, in the other headset.\nKeep yours on: you bowl.\n"
+                     : $"Hand the headset to <b>{st.battingPlayer}</b>!\n") +
+                    (two ? "" : FamilyProfiles.Count > 1
                         ? $"Playing as <b>{FamilyProfiles.Current.name}</b>  <size=75%>(Press Y for the next person)</size>\n" +
                           $"<size=85%>{FamilyProfiles.Current.Summary}</size>\n"
                         : $"Batting hand: <b>{handText}</b>  <size=75%>(Press Y to switch)</size>\n") +
                     CardText.Caption($"{vrStatus}   ·   {webStatus}"));
                 if (cardButtonLabel != null)
-                    cardButtonLabel.text = vrInningsReady ? "Waiting for laptop..." : "Ready for 2nd Innings (A)";
+                    cardButtonLabel.text = handingSince >= 0f ? "Changing over..." : vrInningsReady ? $"Waiting for {bowler}..." : "Ready for 2nd Innings (A)";
             }
             else if (phase == eLocalPhase.SuperOverBreak)
             {
@@ -950,7 +1021,7 @@ namespace CricketVR.LocalMatch
                 return;
 
             eLocalPhase phase = (eLocalPhase)LocalMatchSession.Machine.State.phase;
-            if (phase == eLocalPhase.InningsBreak && main.GetButton(XRButton.Y))
+            if (phase == eLocalPhase.InningsBreak && !TwoHeadsets && main.GetButton(XRButton.Y))
             {
                 if (FamilyProfiles.Count > 1)
                 {
@@ -1022,6 +1093,28 @@ namespace CricketVR.LocalMatch
             LocalMatchSession.PendingDelivery = null;
             LocalMatchSession.BatterReadyForBall = false;
             LocalMatchSession.BowlerLockedBall = false;
+            if (TwoHeadsets && LocalMatchSession.Machine.State.battingPlayer != LocalMatchSession.PlayerHere)
+                HandOver();
+            else
+                LoadNextInnings();
+        }
+
+        /// The bowler has a headset of his own, so nobody takes one off: the headsets change jobs instead.
+        private static bool TwoHeadsets => LocalMatchSession.Config != null && LocalMatchSession.Config.headset;
+
+        /// The other headset is to bat now. It gets this one's claim on the batter's place in the room (the
+        /// relay lets whoever holds it in), answers with its own on the bowler's, and takes over; the match
+        /// goes with the state the relay keeps.
+        private void HandOver()
+        {
+            handingSince = Time.unscaledTime;
+            PushMatchState();
+            client?.Send(new LocalWireMessage { type = "swap_roles", reason = client.RoomToken });
+            RefreshSwapCard();
+        }
+
+        private void LoadNextInnings()
+        {
             PickBatter(swapped: false);   // a rematch may have changed who bats without a break
             LocalMatchSession.ApplyConfigToGame();
             PushMatchState();

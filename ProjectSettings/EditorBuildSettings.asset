@@ -14,6 +14,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Nets.unity
     guid: 2c544916521734b6789120e98e5dea6d
+  - enabled: 1
+    path: Assets/Scenes/LocalBowlerVR.unity
+    guid: ed4986d57b8da4a639c195741bd37ce3
   - enabled: 0
     path: Assets/Oculus/SampleFramework/Usage/StartScene.unity
     guid: 00000000000000000000000000000000

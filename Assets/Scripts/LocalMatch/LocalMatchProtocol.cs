@@ -47,6 +47,8 @@ namespace CricketVR.LocalMatch
         public int timingDifficulty = (int)eTimingDifficulty.Medium;
         /// The laptop page's version (LocalVersion); 0 from before there was one.
         public int build;
+        /// The bowler is in a headset too (HeadsetBowler): the two change jobs at the innings break.
+        public bool headset;
 
         public bool IsLastOver => lastOverTarget > 0;
         /// "5 overs", "1 over", "Last over: 12 to win".
@@ -120,6 +122,9 @@ namespace CricketVR.LocalMatch
         public bool webReadyForInnings;
         public bool aiBowling;
         public int[] bowlerOversUsed = new int[8];
+        /// How tired each bowler is (1 fresh) and how it is going for him, -1 to 1 (BowlerSpell).
+        public float[] energy = BowlerSpell.Fresh();
+        public float[] form = new float[BowlerSpell.Men];
         public LocalInningsSummary innings1 = new LocalInningsSummary();
         public LocalInningsSummary innings2 = new LocalInningsSummary();
         public LocalInningsSummary superOver1 = new LocalInningsSummary();
@@ -210,6 +215,7 @@ namespace CricketVR.LocalMatch
         public LocalDeliveryCommand delivery;
         public LocalBallResult ballResult;
         public LocalReview review;
+        public LocalBallReport report;  // ball_report
     }
 
     /// <summary>

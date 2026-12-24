@@ -25,6 +25,9 @@ namespace CricketVR.LocalMatch
         [SerializeField] private WebFieldRadar fieldRadar;
         [SerializeField] private TeamSheet teamSheet;
 
+        [Tooltip("This is the bowler's headset (LocalBowlerVR), not the laptop page.")]
+        [SerializeField] private bool inHeadset;
+
         [Header("Screen Panels")]
         [SerializeField] private GameObject setupPanel;
         [SerializeField] private GameObject lobbyPanel;
@@ -72,6 +75,11 @@ namespace CricketVR.LocalMatch
         [SerializeField] private TextMeshProUGUI reviewButtonLabel;
         [SerializeField] private GameObject throwBar;
         [SerializeField] private Button[] throwButtons = new Button[2];
+        [SerializeField] private GameObject howzatBar;
+        [SerializeField] private WebBallReport ballReport;
+        [SerializeField] private Button[] savedFieldButtons = new Button[SavedFields.Slots];
+        [SerializeField] private TextMeshProUGUI[] savedFieldLabels = new TextMeshProUGUI[SavedFields.Slots];
+        [SerializeField] private TextMeshProUGUI saveFieldLabel;
 
         [Header("Bowling Controls")]
         [SerializeField] private Button[] bowlerButtons = new Button[8];
@@ -97,7 +105,7 @@ namespace CricketVR.LocalMatch
         [SerializeField] private TextMeshProUGUI matchOverHeading;
         [SerializeField] private TextMeshProUGUI matchOverBody;
 
-        private readonly LocalMatchConfig config = new LocalMatchConfig();
+        private LocalMatchConfig config = new LocalMatchConfig();
         private readonly SpecialBallTracker specialTracker = new SpecialBallTracker();
         private LocalMatchClient client;
         private LocalMatchState matchState = new LocalMatchState();
@@ -120,6 +128,10 @@ namespace CricketVR.LocalMatch
         private float headsetSince;
         private const float HelloWithin = 2f;
         private float appealUntil, askUntil;
+        /// He has gone up for this ball; the next press on a field of his own saves it there.
+        private bool shouted, savingField;
+        /// Coming into a match that is on, from batting in it (LocalMatchSession.BecomeBowler).
+        private bool resuming;
 
         private void Awake()
         {
@@ -149,6 +161,32 @@ namespace CricketVR.LocalMatch
             RefreshSetupLabels();
             RefreshBowlerButtons();
             RefreshDeliveryButtons();
+            RefreshSavedFields();
+            if (inHeadset && LocalMatchSession.IsWebClient && !string.IsNullOrEmpty(LocalMatchSession.BowlerToken))
+                Resume();
+        }
+
+        /// This headset batted; now it bowls, in the same room.
+        private void Resume()
+        {
+            resuming = true;
+            config = LocalMatchSession.Config;
+            roomCode = LocalMatchSession.RoomCode;
+            matchState = LocalMatchSession.Machine.State;
+            peerConnected = true;
+            ShowOnlyScreen(null);
+            AttachClient();
+            client.Connect(LocalMatchSession.RelayUrl);
+        }
+
+        public void SetNames(string bats, string bowls)
+        {
+            if (resuming) return;
+            config.player1BatsFirst = true;
+            config.player1 = bats;
+            config.player2 = bowls;
+            if (player1Input != null) player1Input.text = bats;
+            if (player2Input != null) player2Input.text = bowls;
         }
 
         private void OnDestroy()
@@ -162,13 +200,10 @@ namespace CricketVR.LocalMatch
 
         private void Update()
         {
-            // Spacebar shortcut for starting/locking the timing bar on laptop (manual bowling only).
-            if (!aiBowling && controlSidebar != null && controlSidebar.activeInHierarchy && !ballInProgress && !ballLocked)
-            {
-                if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-                    OnBowlButtonClicked();
-            }
+            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                OnBowlPressed();
             UpdateAppeal();
+            UpdateHowzat();
             UpdateThrow();
             // An older headset never says hello: look again once it has had the time to.
             if (peerConnected && headsetBuild == 0 && headsetSince > 0f && Time.unscaledTime - headsetSince > HelloWithin)
@@ -181,6 +216,44 @@ namespace CricketVR.LocalMatch
 
         // ---- Appeals, reviews and throws ---------------------------------------------------------------
 
+        /// Space, or A in the headset: start the timing marker, and stop it (a person bowling only).
+        public void OnBowlPressed()
+        {
+            if (!aiBowling && controlSidebar != null && controlSidebar.activeInHierarchy && !ballInProgress && !ballLocked)
+                OnBowlButtonClicked();
+        }
+
+        /// B in the headset: ask for a review if one is offered, or else go up for it.
+        public void OnShout()
+        {
+            if (Time.unscaledTime < askUntil) OnReviewClicked();
+            else if (howzatBar != null && howzatBar.activeSelf) OnHowzat();
+        }
+
+        public void OnThrowPressed(int end)
+        {
+            if (throwBar != null && throwBar.activeSelf) OnThrowTo(end);
+        }
+
+        /// While the ball is with the batter: he may go up for an LBW the others let pass (once a ball).
+        private void UpdateHowzat()
+        {
+            if (howzatBar == null) return;
+            bool show = !aiBowling && ballInProgress && !shouted && headsetBuild >= LocalVersion.Spells &&
+                        liveStage != null && liveStage.AtTheBatter && !appealBar.activeSelf;
+            if (howzatBar.activeSelf != show)
+                howzatBar.SetActive(show);
+            if (show && Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
+                OnHowzat();
+        }
+
+        public void OnHowzat()
+        {
+            if (shouted) return;
+            shouted = true;
+            client?.Send(new LocalWireMessage { type = "howzat" });
+        }
+
         private void ShowAppeal(LocalReview r)
         {
             if (appealBar == null || r == null) return;
@@ -190,7 +263,7 @@ namespace CricketVR.LocalMatch
             appealUntil = Time.unscaledTime + Mathf.Max(4f, r.seconds);
             reviewButton.gameObject.SetActive(r.mayAsk);
             if (r.mayAsk)
-                reviewButtonLabel.text = $"REVIEW IT (R) · {r.bowlerLeft} left";
+                reviewButtonLabel.text = $"REVIEW IT ({(inHeadset ? "B" : "R")}) · {r.bowlerLeft} left";
         }
 
         private void UpdateAppeal()
@@ -339,9 +412,7 @@ namespace CricketVR.LocalMatch
                 fieldRadar.SetGroundContext(matchState.overs, matchState.totalOvers,
                     (eBattingStyle)matchState.battingHand, BowlerRepertoire.BaseType(kind));
             }
-            RefreshBowlerButtons();
-            RefreshDeliveryButtons();
-            RefreshPaceLabel();
+            RefreshAllLiveUI();
         }
 
         public void OnToggleRoundTheWicket()
@@ -375,6 +446,8 @@ namespace CricketVR.LocalMatch
         {
             if (fieldRadarPanel != null)
                 fieldRadarPanel.SetActive(!fieldRadarPanel.activeSelf);
+            // They share the left of the screen.
+            if (fieldRadarPanel != null && fieldRadarPanel.activeSelf) ballReport?.Hide();
         }
 
         public void OnToggleAiBowling()
@@ -416,6 +489,39 @@ namespace CricketVR.LocalMatch
                 fieldRadar.ApplyPresetIndex(presetIndex);
         }
 
+        /// "Save": the next of his own fields he presses takes the one that is set.
+        public void OnSaveField()
+        {
+            savingField = !savingField;
+            RefreshSavedFields();
+        }
+
+        public void OnSavedField(int slot)
+        {
+            if (fieldRadar == null) return;
+            if (savingField)
+            {
+                fieldRadar.SaveTo(slot);
+                savingField = false;
+            }
+            else if (fieldRadar.Interactable)
+                fieldRadar.ApplySaved(slot);
+            RefreshSavedFields();
+        }
+
+        private void RefreshSavedFields()
+        {
+            for (int i = 0; i < savedFieldButtons.Length; i++)
+            {
+                if (savedFieldButtons[i] == null) continue;
+                savedFieldButtons[i].interactable = savingField || SavedFields.Has(i);
+                savedFieldButtons[i].GetComponent<Image>().color = savingField ? new Color(0.85f, 0.50f, 0.08f) : new Color(0.16f, 0.21f, 0.30f);
+                savedFieldLabels[i].text = $"Mine {i + 1}\n<size=75%>{(savingField ? "Save here" : SavedFields.Name(i))}</size>";
+            }
+            if (saveFieldLabel != null)
+                saveFieldLabel.text = savingField ? "Cancel" : "Save";
+        }
+
         public void OnBowlButtonClicked()
         {
             if (ballInProgress || ballLocked)
@@ -440,7 +546,7 @@ namespace CricketVR.LocalMatch
                     liveStage?.StopReplay();
                     timingMeter.Begin();
                     if (bowlButtonLabel != null)
-                        bowlButtonLabel.text = "LOCK TIMING! (Space)";
+                        bowlButtonLabel.text = inHeadset ? "LOCK TIMING! (A)" : "LOCK TIMING! (Space)";
                 }
                 else
                 {
@@ -563,11 +669,18 @@ namespace CricketVR.LocalMatch
             if (string.IsNullOrEmpty(roomCode))
             {
                 config.build = LocalVersion.Current;
+                config.headset = inHeadset;
                 client.Send(new LocalWireMessage { type = "create_room", config = config });
             }
             else
             {
-                client.Send(new LocalWireMessage { type = "join_room", code = roomCode, role = "web" });
+                if (!string.IsNullOrEmpty(LocalMatchSession.BowlerToken))
+                {
+                    client.Take(roomCode, "web", LocalMatchSession.BowlerToken);
+                    LocalMatchSession.BowlerToken = null;
+                }
+                else
+                    client.Send(new LocalWireMessage { type = "join_room", code = roomCode, role = "web" });
             }
         }
 
@@ -592,6 +705,34 @@ namespace CricketVR.LocalMatch
                     LocalMatchSession.StartWebSession(roomCode, config);
                     matchState = LocalMatchSession.Machine.State;
                     ShowLobby();
+                    break;
+
+                case "room_joined":
+                    if (msg.role == "vr")
+                        BecomeBatter(msg);
+                    else if (resuming)
+                    {
+                        resuming = false;
+                        peerConnected = msg.peerConnected;
+                        headsetSince = Time.unscaledTime;
+                        EnterLiveDashboard();
+                        // This page's own state is the match as this headset left it: the innings has begun.
+                        ApplyMatchState(msg.matchState != null && msg.matchState.phase != (int)eLocalPhase.Lobby ? msg.matchState : matchState);
+                    }
+                    break;
+
+                case "swap_roles":
+                    // Two headsets, and this one bats next: give up the bowler's place for the batter's.
+                    if (inHeadset)
+                    {
+                        client.Send(new LocalWireMessage { type = "swap_roles_ok", reason = client.RoomToken });
+                        client.Take(roomCode, "vr", msg.reason);
+                    }
+                    break;
+
+                case "ball_report":
+                    if (fieldRadarPanel == null || !fieldRadarPanel.activeSelf)
+                        ballReport?.Show(msg.report, matchState != null && matchState.battingHand == (int)eBattingStyle.LeftHanded);
                     break;
 
                 case "peer_status":
@@ -645,6 +786,8 @@ namespace CricketVR.LocalMatch
                     if (ballResultBanner != null) ballResultBanner.SetActive(false);
                     if (appealBar != null) appealBar.SetActive(false);
                     ShowThrowChoice(-1);
+                    shouted = false;
+                    ballReport?.Hide();
                     // Minimize tactical UI so the live BroadcastCamera fills the screen!
                     SetControlsVisible(false);
                     liveStage?.BeginLiveBall();
@@ -687,6 +830,17 @@ namespace CricketVR.LocalMatch
                     }
                     break;
             }
+        }
+
+        /// The batter's place in the room is this headset's now, with the match as the relay has it.
+        private void BecomeBatter(LocalWireMessage msg)
+        {
+            DetachClient();
+            LocalMatchSession.StartVRSession(msg.code, msg.config, msg.matchState, msg.lastField);
+            LocalBatters.Pick(LocalMatchSession.Machine.State.battingPlayer, swapped: false);
+            LocalMatchSession.Machine.State.battingHand = (int)GameSettings.BattingStyle;
+            LocalMatchClient.Instance.Send(new LocalWireMessage { type = "hello", build = LocalVersion.Current });
+            SceneFader.Load(MainMenuScreen.CricketScene);
         }
 
         private void ApplyMatchState(LocalMatchState incoming)
@@ -738,6 +892,8 @@ namespace CricketVR.LocalMatch
             if (matchOverOverlay != null) matchOverOverlay.SetActive(false);
             if (appealBar != null) appealBar.SetActive(false);
             if (throwBar != null) throwBar.SetActive(false);
+            if (howzatBar != null) howzatBar.SetActive(false);
+            ballReport?.Hide();
         }
 
         private void ShowLobby()
@@ -752,6 +908,7 @@ namespace CricketVR.LocalMatch
             if (lobbyPeerLabel != null)
                 lobbyPeerLabel.text = peerConnected
                     ? "<color=#22C55E>Meta Quest VR Connected!</color>"
+                    : inHeadset ? "<color=#F59E0B>Waiting for the batter to enter this code in Local Match...</color>"
                     : "<color=#F59E0B>Waiting for Quest VR to enter this code...</color>";
             if (lobbySummaryLabel != null)
             {
@@ -802,6 +959,7 @@ namespace CricketVR.LocalMatch
         private void ShowSwapOverlay(bool isSuperOverPrompt)
         {
             SetControlsVisible(false);
+            ballReport?.Hide();
             if (ballResultBanner != null) ballResultBanner.SetActive(false);
             if (swapOverlay != null) swapOverlay.SetActive(true);
 
@@ -821,14 +979,16 @@ namespace CricketVR.LocalMatch
                 if (swapBody != null)
                     swapBody.text =
                         $"<b>Target: {matchState.target}</b>\n{matchState.resultText}\n\n" +
-                        $"<b>{matchState.battingPlayer}</b> puts on the Quest VR headset.\n" +
-                        $"<b>{matchState.bowlingPlayer}</b> takes the laptop to bowl!";
+                        (inHeadset
+                            ? $"<b>{matchState.battingPlayer}</b>, you bat next. Keep the headset on, and pick up the bat."
+                            : $"<b>{matchState.battingPlayer}</b> puts on the Quest VR headset.\n" +
+                              $"<b>{matchState.bowlingPlayer}</b> takes the laptop to bowl!");
                 if (swapReadyButton != null)
                 {
                     swapReadyButton.gameObject.SetActive(true);
                     swapReadyButton.interactable = true;
                 }
-                if (swapReadyLabel != null) swapReadyLabel.text = "Ready to Bowl 2nd Innings";
+                if (swapReadyLabel != null) swapReadyLabel.text = inHeadset ? "Ready to Bat" : "Ready to Bowl 2nd Innings";
                 if (superOverAcceptButton != null) superOverAcceptButton.gameObject.SetActive(false);
                 if (superOverDeclineButton != null) superOverDeclineButton.gameObject.SetActive(false);
                 needBowlerPickForNewOver = false;
@@ -881,7 +1041,9 @@ namespace CricketVR.LocalMatch
             RefreshPaceLabel();
             RefreshReadyHint();
             if (bowlButton != null) bowlButton.interactable = !ballLocked && !ballInProgress;
-            if (bowlButtonLabel != null && !ballLocked) bowlButtonLabel.text = "BOWL (Space)";
+            if (bowlButtonLabel != null && !ballLocked) bowlButtonLabel.text = inHeadset ? "BOWL (A)" : "BOWL (Space)";
+            if (timingMeter != null && matchState != null)
+                timingMeter.GreenScale = headsetBuild >= LocalVersion.Spells ? BowlerSpell.Green(matchState.energy, matchState.form, selectedBowlerIdx) : 1f;
         }
 
         private void RefreshScorebar()
@@ -947,7 +1109,7 @@ namespace CricketVR.LocalMatch
                         : canPick ? new Color(0.16f, 0.20f, 0.27f) : new Color(0.10f, 0.12f, 0.16f, 0.6f);
 
                 if (i < bowlerButtonLabels.Length && bowlerButtonLabels[i] != null)
-                    bowlerButtonLabels[i].text = $"{entry.name}\n<size=72%>{BowlerRepertoire.KindName(entry.kind)} ({used}/{quota})</size>";
+                    bowlerButtonLabels[i].text = $"{entry.name}\n<size=72%>{BowlerRepertoire.KindName(entry.kind)} ({used}/{quota}){(headsetBuild >= LocalVersion.Spells ? "  " + BowlerSpell.Bar(matchState.energy, i) : "")}</size>";
             }
 
             if (activeBowlerLabel != null && count > 0)
@@ -955,7 +1117,8 @@ namespace CricketVR.LocalMatch
                 TeamSheet.BowlerEntry active = teamSheet.bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)];
                 activeBowlerLabel.text = needBowlerPickForNewOver
                     ? "<color=#F59E0B>Select Bowler for Next Over</color>"
-                    : $"{active.name} · {BowlerRepertoire.KindName(active.kind)}";
+                    : $"{active.name} · {BowlerRepertoire.KindName(active.kind)}" + (headsetBuild >= LocalVersion.Spells
+                        ? $"\n<size=75%>{BowlerSpell.Words(matchState.energy, matchState.form, selectedBowlerIdx)}</size>" : "");
             }
             if (roundWicketLabel != null)
                 roundWicketLabel.text = roundTheWicket ? "Round the Wicket" : "Over the Wicket";
@@ -1006,6 +1169,8 @@ namespace CricketVR.LocalMatch
             Vector2 range = BowlingAttack.SpeedRange(ActiveBowlerKind());
             float norm = paceSlider != null ? paceSlider.value : 0.65f;
             float speedX = Mathf.Lerp(range.x, range.y, norm);
+            if (headsetBuild >= LocalVersion.Spells && matchState != null)
+                speedX *= BowlerSpell.Pace(matchState.energy, selectedBowlerIdx);
             float kph = (speedX / Constants.ConfigImpulseMass) * 3.6f;
             paceLabel.text = $"Pace: {kph:0} km/h";
         }

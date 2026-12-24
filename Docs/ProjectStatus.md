@@ -28,15 +28,16 @@ Run on 2026-12-21 in Unity 6000.3.24f1 with Android as the active platform, on R
 | Prefabs under `Assets/Resources` (29) | None with missing scripts |
 | Android setup: OpenXR loader, Meta Quest feature, Touch / Pro / Plus controllers, foveation | On |
 | Android SDK levels, backend | Min 32, target 34, IL2CPP, ARM64 |
-| EditMode tests (1,070 on 2026-12-23) | 1,067 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
+| EditMode tests (1,123 on 2026-12-23) | 1,120 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
 | LBW, stumping and leg byes (`DismissalPlayTest`, 9 balls) | Pass |
 | Appeals, close run outs and overthrows (`AppealPlayTest`, 4 balls) | Pass |
 | Running and run outs (`RunningPlayTest`, 7 balls; and a career match from both ends) | Pass |
 | Full Local Match, Editor as the headset, scripted bowler, local relay | Pass: two innings and a Super Over |
+| Two headsets changing jobs, both ways, Editor and a scripted player, local relay (2026-12-23) | Pass |
 | Play test: 4 balls in CricketVR (`GameLoopTest`) | Pass, none stuck |
 | Splash and Nets start in Play mode | Pass, no errors |
 | Local Match relay server tests (`server/test.js`) | Pass (run with `ws` 8.13; the lockfile has 8.23) |
-| Quest APK build | Pass, 158 MB (2026-12-22) |
+| Quest APK build | Pass, 188 MB (2026-12-23, with the headset bowler scene) |
 | Laptop client build | Pass (2026-12-22, `server/public`) |
 | Live Cloudflare relay | Pass: rooms, messages, 400 of 400 live frames; median delay 0.25 s, 95% within 0.75 s |
 | **Headset test and frame rate** | Quest 3S, 2026-12-22: career loads and saves, a steady 90 fps over 48 s. LBW, stumping and Local Match not yet tried in the headset |
@@ -141,6 +142,11 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [~] Played end to end on 2026-12-22 with the Editor as the headset; a real headset and laptop still to do
 - [~] Added 2026-12-23: the bowler can review an LBW (R), choose the end to throw to (K or B), and sees the fielding
   limits; each device says so when the other runs a different version
+- [~] Added 2026-12-23, more for the bowler: a report on each ball, Howzat (H) for an LBW, four saved fields, and
+  bowlers who tire and gain or lose form
+- [~] **A second headset can bowl** (2026-12-23): "Bowl from this headset instead" on the join screen
+  (`LocalBowlerVR.unity`, `HeadsetBowler.cs`). It needs no laptop page. The two headsets change jobs at the innings
+  break. Checked with the Editor and a scripted player only; bowling with your own arm and fielding by hand are not done
 - [~] The Cloudflare address serves an older laptop page; the new build has not been deployed
 
 ### Presentation
@@ -166,7 +172,7 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 
 | Priority | Item | Why it matters |
 |---|---|---|
-| High | No headset confirmation of the current game | The new APK is `Builds/Android/CricketVR.apk`, installed on the Quest 3S on 2026-12-22; only career has been tried |
+| High | No headset confirmation of the current game | The new APK is `Builds/Android/CricketVR.apk`, installed on the Quest 3S on 2026-12-23; the bowler features (G1, G2, G3, G5, G6) have not been tried in a headset |
 | Medium | Docs describe the September game | Technical and design documents no longer match the code |
 | Medium | Repo size: 1.3 GB of history, 714 MB in `Assets/Resources` | Slow clones. Everything in `Resources` ships in the APK, used or not |
 | Medium | No automatic checks on GitHub | Both failures reached `master` through a merge |
