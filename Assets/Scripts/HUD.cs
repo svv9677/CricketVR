@@ -90,8 +90,13 @@ public partial class HUD : MonoBehaviour
         BowledBalls = new List<string>();
 
         Batsmen = new List<Batsman>();
-        foreach (string name in teams.batters)
-            Batsmen.Add(new Batsman(name));
+        bool real = MatchSides.Now(out SquadTeam batting, out SquadTeam bowling);
+        if (real)
+            foreach (SidePlayer p in batting.Eleven())
+                Batsmen.Add(new Batsman(p.name));
+        else
+            foreach (string name in teams.batters)
+                Batsmen.Add(new Batsman(name));
         CurrentBatsman = Batsmen[0];
         CurrentRunner = Batsmen[1];
         NextBatsmanIndex = 2;
@@ -99,10 +104,14 @@ public partial class HUD : MonoBehaviour
         List<Bowler> before = Bowlers;
         Bowlers = new List<Bowler>();
         // Who bowls when is the captain's (BowlingAttack.PickNextBowler), not the order of the list.
-        foreach (TeamSheet.BowlerEntry entry in teams.bowlers)
+        if (real)
+            foreach (SidePlayer p in bowling.Attack())
+                Bowlers.Add(new Bowler(p.name, p.bowls.Value) { LeftArm = p.leftArm, PartTime = SquadTeam.PartTime(p) });
+        else
+            foreach (TeamSheet.BowlerEntry entry in teams.bowlers)
+                Bowlers.Add(new Bowler(entry.name, entry.kind));
+        foreach (Bowler bo in Bowlers)
         {
-            Bowler bo = new Bowler(entry.name, entry.kind);
-            Bowlers.Add(bo);
             AnimatedBowler.Instance.myBowlers.data.Add(AnimatedBowler.Instance.configs.data[((int)bo.Type) - 1]);
         }
         KeepActions(before, Bowlers);
@@ -271,7 +280,7 @@ public partial class HUD : MonoBehaviour
             ScoreNoBall(runs == 10 ? 0 : runs, false);
             return;
         }
-        NoBalls.Scored(runs == 10);
+        NoBalls.Scored(runs == 10, TotalOvers);
         Credit(runs);
         switch(runs)
         {

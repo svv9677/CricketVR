@@ -9,9 +9,10 @@ namespace CricketVR.LocalMatch
     /// <summary>
     /// Root controller for LocalBowlerWeb.unity (the laptop Unity WebGL companion app).
     /// Orchestrates room creation, match setup, live bowling/fielding dashboard, adaptive
-    /// full-screen BroadcastCamera transitions, innings role swaps, Super Over, and rematches.
+    /// full-screen BroadcastCamera transitions, innings role swaps, Super Over, and rematches. Somebody who
+    /// only watches: WebMatchWatch.cs.
     /// </summary>
-    public sealed class WebMatchApp : MonoBehaviour
+    public sealed partial class WebMatchApp : MonoBehaviour
     {
         private static readonly int[] OverOptions = { 1, 2, 5, 10, 20, 50 };
         /// After the overs on the same button: the last over of a chase, with this many needed.
@@ -52,6 +53,11 @@ namespace CricketVR.LocalMatch
         [SerializeField] private TextMeshProUGUI shieldLabel;
         [SerializeField] private TextMeshProUGUI timingDiffLabel;
         [SerializeField] private TextMeshProUGUI setupStatusLabel;
+
+        [Header("Teams")]
+        [SerializeField] private TeamCarousel team1Carousel;
+        [SerializeField] private TeamCarousel team2Carousel;
+        [SerializeField] private TextMeshProUGUI teamSetLabel;
 
         [Header("Lobby UI")]
         [SerializeField] private TextMeshProUGUI lobbyCodeLabel;
@@ -157,6 +163,10 @@ namespace CricketVR.LocalMatch
             if (fieldRadar != null)
                 fieldRadar.FieldChanged += OnRadarFieldChanged;
 
+            if (team1Carousel != null) team1Carousel.Changed += t => PickTeam(t, first: true);
+            if (team2Carousel != null) team2Carousel.Changed += t => PickTeam(t, first: false);
+            RememberedTeams();
+            ShowFor(watching: false);
             ShowOnlyScreen(setupPanel);
             RefreshSetupLabels();
             RefreshBowlerButtons();
@@ -335,6 +345,86 @@ namespace CricketVR.LocalMatch
             return LocalMatchSession.RelayUrl;
         }
 
+        // ---- Teams -------------------------------------------------------------------------------------
+
+        private const string KeyTeam1 = "local_team1", KeyTeam2 = "local_team2";
+
+        /// The last two played with here; at first two IPL teams.
+        private void RememberedTeams()
+        {
+            SquadTeam one = TeamBook.Find(PlayerPrefs.GetString(KeyTeam1, "")), two = TeamBook.Find(PlayerPrefs.GetString(KeyTeam2, ""));
+            bool good = one != null && two != null && one != two && one.set == two.set;
+            config.team1 = good ? one.id : TeamBook.DefaultYours;
+            config.team2 = good ? two.id : TeamBook.DefaultTheirs;
+            ShowTeams();
+        }
+
+        private void ShowTeams()
+        {
+            eTeamSet set = TeamBook.Find(config.team1).set;
+            if (team1Carousel != null) team1Carousel.Show(TeamBook.Of(set), config.team1);
+            if (team2Carousel != null) team2Carousel.Show(TeamBook.Of(set), config.team2);
+            if (teamSetLabel != null) teamSetLabel.text = set == eTeamSet.IPL ? "Teams: IPL" : "Teams: International";
+            PlayerPrefs.SetString(KeyTeam1, config.team1);
+            PlayerPrefs.SetString(KeyTeam2, config.team2);
+            DressStage();
+        }
+
+        public void OnCycleTeamSet()
+        {
+            bool ipl = TeamBook.Find(config.team1).set != eTeamSet.IPL;
+            System.Collections.Generic.List<SquadTeam> nations = TeamBook.Of(eTeamSet.International);
+            config.team1 = ipl ? TeamBook.DefaultYours : nations[0].id;
+            config.team2 = ipl ? TeamBook.DefaultTheirs : nations[1].id;
+            ShowTeams();
+        }
+
+        private void PickTeam(SquadTeam t, bool first)
+        {
+            string before = first ? config.team1 : config.team2;
+            if (first) config.team1 = t.id;
+            else config.team2 = t.id;
+            if (config.team1 == config.team2)
+            {
+                // The other player's already: they change over.
+                if (first) config.team2 = before;
+                else config.team1 = before;
+            }
+            ShowTeams();
+        }
+
+        /// The players on the ground in the colours of the two sides.
+        private void DressStage()
+        {
+            if (liveStage != null && MatchSides.Of(config, topBar != null && topBar.activeSelf ? matchState : null, out SquadTeam batting, out SquadTeam bowling))
+                liveStage.Dress(batting, bowling, matchState != null ? matchState.bowlerName : null);
+        }
+
+        /// Who can bowl, by the number the headset knows them by: his team's, or from before there were
+        /// teams (an older headset) the team sheet's.
+        private SidePlayer[] Bowlers()
+        {
+            if (headsetBuild >= LocalVersion.Teams && MatchSides.Of(config, matchState, out _, out SquadTeam bowling))
+                return bowling.Attack().ToArray();
+            if (teamSheet == null || teamSheet.bowlers == null)
+                return new SidePlayer[0];
+            return Array.ConvertAll(teamSheet.bowlers, b => new SidePlayer { name = b.name, bowls = b.kind });
+        }
+
+        private static string KindOf(SidePlayer p) => BowlerArm.KindName(p.bowls.Value, p.leftArm);
+
+        /// "Tarun  (CSK)".
+        private string WithTeam(string player)
+        {
+            SquadTeam t = TeamBook.Find(player == config.player1 ? config.team1 : config.team2);
+            return t == null || t.name == player ? player : $"{player}  ({t.code})";
+        }
+
+        private string Facing() => string.IsNullOrEmpty(matchState.batterName) ? "" : $"  ·  {matchState.batterName} facing {matchState.bowlerName}";
+
+        private string RelayInput() => relayUrlInput != null && !string.IsNullOrWhiteSpace(relayUrlInput.text)
+            ? relayUrlInput.text.Trim() : LocalMatchSession.DefaultRelayUrl;
+
         // ---- Setup Controls (wired by LocalMatchSceneBuilder) --------------------------------------
 
         public void OnToggleBatFirst() { config.player1BatsFirst = !config.player1BatsFirst; RefreshSetupLabels(); }
@@ -362,9 +452,9 @@ namespace CricketVR.LocalMatch
             if (player2Input != null && !string.IsNullOrWhiteSpace(player2Input.text))
                 config.player2 = player2Input.text.Trim();
 
-            string url = relayUrlInput != null && !string.IsNullOrWhiteSpace(relayUrlInput.text)
-                ? relayUrlInput.text.Trim()
-                : LocalMatchSession.DefaultRelayUrl;
+            watch = 0;
+            roomCode = "";
+            string url = RelayInput();
             LocalMatchSession.RelayUrl = url;
 
             if (setupStatusLabel != null)
@@ -666,6 +756,11 @@ namespace CricketVR.LocalMatch
 
         private void OnConnected()
         {
+            if (watch > 0)
+            {
+                AskToWatch();
+                return;
+            }
             if (string.IsNullOrEmpty(roomCode))
             {
                 config.build = LocalVersion.Current;
@@ -697,8 +792,18 @@ namespace CricketVR.LocalMatch
 
         private void OnMessage(LocalWireMessage msg)
         {
+            if (watch > 0)
+            {
+                OnWatched(msg);
+                return;
+            }
             switch (msg.type)
             {
+                case "error":
+                    if (setupPanel != null && setupPanel.activeSelf && setupStatusLabel != null)
+                        setupStatusLabel.text = $"<color=#EF4444>{msg.reason}</color>";
+                    break;
+
                 case "room_created":
                     roomCode = msg.code;
                     peerConnected = msg.vrConnected;
@@ -754,6 +859,7 @@ namespace CricketVR.LocalMatch
                 case "hello":
                     headsetBuild = msg.build;
                     RefreshLobby();
+                    RefreshBowlerButtons();
                     RefreshReadyHint();
                     break;
 
@@ -846,6 +952,7 @@ namespace CricketVR.LocalMatch
         private void ApplyMatchState(LocalMatchState incoming)
         {
             matchState = incoming;
+            DressStage();
             if (topBar == null || !topBar.activeSelf)
                 aiBowling = incoming.aiBowling;
             if (aiBowling && BowlerCount() > 0)
@@ -913,7 +1020,7 @@ namespace CricketVR.LocalMatch
             if (lobbySummaryLabel != null)
             {
                 string venue = (eVenue)config.venue == eVenue.ClubGround ? "Club Ground" : "Stadium";
-                lobbySummaryLabel.text = $"{config.FirstBatter} bats first vs {config.FirstBowler} · {config.LengthText} · {config.wickets} wkts · {venue}";
+                lobbySummaryLabel.text = $"{WithTeam(config.FirstBatter)} bats first vs {WithTeam(config.FirstBowler)} · {config.LengthText} · {config.wickets} wkts · {venue}";
             }
             string behind = VersionWarning();
             if (behind.Length > 0 && lobbySummaryLabel != null)
@@ -924,6 +1031,7 @@ namespace CricketVR.LocalMatch
         private void EnterLiveDashboard()
         {
             ShowOnlyScreen(topBar);
+            DressStage();
             SetControlsVisible(!aiBowling);
             timingMeter?.Configure((eTimingDifficulty)config.timingDifficulty);
             if (fieldRadar != null)
@@ -1050,7 +1158,7 @@ namespace CricketVR.LocalMatch
         {
             if (matchState == null) return;
             if (scoreLabel != null)
-                scoreLabel.text = $"<b>{matchState.battingPlayer}</b>  {matchState.runs}/{matchState.wickets}  ({matchState.overs}.{matchState.balls}/{matchState.totalOvers} ov)";
+                scoreLabel.text = $"<b>{WithTeam(matchState.battingPlayer)}</b>  {matchState.runs}/{matchState.wickets}  ({matchState.overs}.{matchState.balls}{(matchState.totalOvers > 0 ? "/" + matchState.totalOvers : "")} ov)";
 
             if (statusLineLabel != null)
             {
@@ -1063,7 +1171,7 @@ namespace CricketVR.LocalMatch
                 if (limit.Length > 0)
                     limit = matchState.overs < FormatRules.PowerplayOvers(matchState.totalOvers)
                         ? $"  ·  <color=#F59E0B>{limit}</color>" : $"  ·  {limit}";
-                statusLineLabel.text = chase + limit + fh + aiTag;
+                statusLineLabel.text = chase + Facing() + limit + fh + aiTag;
             }
             RefreshAiBowlingButton();
         }
@@ -1084,7 +1192,8 @@ namespace CricketVR.LocalMatch
 
         private void RefreshBowlerButtons()
         {
-            int count = BowlerCount();
+            SidePlayer[] bowlers = Bowlers();
+            int count = bowlers.Length;
             bool isSO = matchState != null && matchState.inningsNumber >= 3;
             bool midOver = matchState != null && matchState.balls > 0 && !needBowlerPickForNewOver;
             int quota = LocalBowlerRules.Quota(matchState != null ? matchState.totalOvers : config.overs, isSO);
@@ -1096,7 +1205,7 @@ namespace CricketVR.LocalMatch
                 bowlerButtons[i].gameObject.SetActive(exists);
                 if (!exists) continue;
 
-                TeamSheet.BowlerEntry entry = teamSheet.bowlers[i];
+                SidePlayer entry = bowlers[i];
                 int used = matchState != null && matchState.bowlerOversUsed != null && i < matchState.bowlerOversUsed.Length
                     ? matchState.bowlerOversUsed[i] : 0;
                 bool canPick = !midOver && LocalBowlerRules.CanSelect(i, matchState.lastOverBowlerIndex, matchState.bowlerOversUsed, count, matchState.totalOvers, isSO);
@@ -1109,15 +1218,15 @@ namespace CricketVR.LocalMatch
                         : canPick ? new Color(0.16f, 0.20f, 0.27f) : new Color(0.10f, 0.12f, 0.16f, 0.6f);
 
                 if (i < bowlerButtonLabels.Length && bowlerButtonLabels[i] != null)
-                    bowlerButtonLabels[i].text = $"{entry.name}\n<size=72%>{BowlerRepertoire.KindName(entry.kind)} ({used}/{quota}){(headsetBuild >= LocalVersion.Spells ? "  " + BowlerSpell.Bar(matchState.energy, i) : "")}</size>";
+                    bowlerButtonLabels[i].text = $"{entry.name}\n<size=72%>{KindOf(entry)} ({used}/{quota}){(headsetBuild >= LocalVersion.Spells ? "  " + BowlerSpell.Bar(matchState.energy, i) : "")}</size>";
             }
 
             if (activeBowlerLabel != null && count > 0)
             {
-                TeamSheet.BowlerEntry active = teamSheet.bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)];
+                SidePlayer active = bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)];
                 activeBowlerLabel.text = needBowlerPickForNewOver
                     ? "<color=#F59E0B>Select Bowler for Next Over</color>"
-                    : $"{active.name} · {BowlerRepertoire.KindName(active.kind)}" + (headsetBuild >= LocalVersion.Spells
+                    : $"{active.name} · {KindOf(active)}" + (headsetBuild >= LocalVersion.Spells
                         ? $"\n<size=75%>{BowlerSpell.Words(matchState.energy, matchState.form, selectedBowlerIdx)}</size>" : "");
             }
             if (roundWicketLabel != null)
@@ -1212,13 +1321,12 @@ namespace CricketVR.LocalMatch
             }
         }
 
-        private int BowlerCount() => teamSheet != null && teamSheet.bowlers != null ? teamSheet.bowlers.Length : 0;
+        private int BowlerCount() => Bowlers().Length;
 
         private eBowlerKind ActiveBowlerKind()
         {
-            int count = BowlerCount();
-            if (count == 0) return eBowlerKind.Fast;
-            return teamSheet.bowlers[Mathf.Clamp(selectedBowlerIdx, 0, count - 1)].kind;
+            SidePlayer[] bowlers = Bowlers();
+            return bowlers.Length == 0 ? eBowlerKind.Fast : bowlers[Mathf.Clamp(selectedBowlerIdx, 0, bowlers.Length - 1)].bowls.Value;
         }
     }
 }

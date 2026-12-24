@@ -83,7 +83,7 @@ public partial class HUD
                 BowlingAttack.OverDone(Bowlers[i]);
         NoBalls.NewInnings();
         Reviews.NewInnings(TotalOvers);
-        NoBalls.OweFreeHit(s.nextFreeHit);
+        NoBalls.OweFreeHit(s.nextFreeHit && !FormatRules.IsTest(TotalOvers));   // a Test saved before 2026-12-23 may owe one
         NextBowlerIndex = s.nextBowler;
         SetBowler(s.bowler);
         UpdateKeeperPosition();

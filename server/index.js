@@ -2,6 +2,7 @@
 
 const http = require('http');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { WebSocketServer } = require('ws');
 const { RoomManager } = require('./rooms');
@@ -98,6 +99,12 @@ if (require.main === module) {
   const { server } = createRelayServer();
   server.listen(port, '0.0.0.0', () => {
     console.log(`[CricketVR Relay] Listening on http://0.0.0.0:${port}`);
+    // What to type into a laptop on the same network, to bowl or to watch.
+    for (const list of Object.values(os.networkInterfaces())) {
+      for (const a of list) {
+        if (a.family === 'IPv4' && !a.internal) console.log(`  On this network: http://${a.address}:${port}`);
+      }
+    }
   });
 }
 

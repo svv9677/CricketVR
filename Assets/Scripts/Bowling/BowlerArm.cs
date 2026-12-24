@@ -13,7 +13,8 @@ using UnityEngine;
 /// the player's choice (Settings > Bowling > Arm: Both, Right, Left) in quick play and the free
 /// nets. With Both, a match bowler keeps his arm (every other bowler in the side, IsLeftArm), and
 /// in the nets each change of bowler swaps it, so Change bowler gives a
-/// left-armer every other time. A career is always Both: its sides are its own.
+/// left-armer every other time. A career is always Both: its sides are its own. The real sides of
+/// TeamBook bowl with the arm each man really does (Bowler.LeftArm), and so are not half and half.
 /// </summary>
 public static class BowlerArm
 {

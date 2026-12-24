@@ -270,6 +270,7 @@ public static class BowlingAttack
             if (OversBowled(b) >= quota) continue;
             bool spin = BowlerRepertoire.IsSpin(b.Kind);
             float w = seamPhase ? (spin ? 0.35f : 3f) : (spin ? 2.5f : 1f);
+            if (b.PartTime) w *= 0.25f;
             // Keep a bowler on for his spell, from his end (every other over), as long as the
             // format's spells run (FormatRules.MaxSpell: 2-3 overs in a T20, 6 for a Test quick).
             int spell = SpellLength(b);

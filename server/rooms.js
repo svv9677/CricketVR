@@ -12,6 +12,14 @@ const LIMITS = {
   badJoin: { max: 30, windowMs: 60 * 1000 },
 };
 
+// Somebody watching gets a copy of these and of the live pictures, and can send nothing. The rest stays
+// between the players: swap_roles carries their claims on the room.
+const MAX_WATCHERS = 8;
+const WATCHED = new Set([
+  'match_state', 'ball_started', 'ball_result', 'ball_report', 'batter_ready', 'bowler_selected', 'field_update',
+  'update_config', 'appeal', 'review_show', 'review_end', 'hello', 'ai_bowling',
+]);
+
 // Counts per client address, so one client cannot fill the code space or walk through it.
 function overLimit(counters, kind, ip) {
   const now = Date.now();
@@ -64,6 +72,12 @@ function safeSendBinary(ws, data) {
   }
 }
 
+// At home everyone's address is a private one: 192.168.x.x and the like.
+function isHome(ip) {
+  const a = String(ip || '').replace(/^::ffff:/, '');
+  return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a) || a === '::1' || /^f[cde]/i.test(a);
+}
+
 class RoomManager {
   constructor(options = {}) {
     this.graceMs = options.graceMs ?? DEFAULT_GRACE_MS;
@@ -83,7 +97,8 @@ class RoomManager {
     this.addresses.set(ws, ip);
   }
 
-  createRoom(ws, config) {
+  // `host`: a headset playing on its own, to be watched. It holds the batter's place, and nobody bowls.
+  createRoom(ws, config, host = false) {
     if (overLimit(this.counters, 'create', this.addresses.get(ws))) {
       safeSendJson(ws, { type: 'error', reason: 'Too many rooms. Try again in a few minutes.' });
       return null;
@@ -101,16 +116,20 @@ class RoomManager {
       matchState: null,
       lastField: null,
       lastBowler: null,
-      peers: { web: ws, vr: null },
-      tokens: { web: randomUUID(), vr: null },
+      peers: { web: host ? null : ws, vr: host ? ws : null },
+      tokens: { web: host ? null : randomUUID(), vr: host ? randomUUID() : null },
+      host,
+      home: isHome(this.addresses.get(ws)),
+      watchers: new Set(),
       cleanupTimer: null,
     };
     this.rooms.set(code, room);
-    this.socketMeta.set(ws, { code, role: 'web' });
+    this.lastSeen.set(ws, Date.now());
+    this.socketMeta.set(ws, { code, role: host ? 'vr' : 'web' });
     safeSendJson(ws, {
       type: 'room_created',
       code,
-      token: room.tokens.web,
+      token: host ? room.tokens.vr : room.tokens.web,
       config: room.config,
       vrConnected: false,
     });
@@ -124,7 +143,7 @@ class RoomManager {
     const room = this.rooms.get(normalized);
     const holder = room?.peers[targetRole];
     const owner = !!token && token === room?.tokens[targetRole];
-    const held = !!holder && holder !== ws && holder.readyState === 1 &&
+    const held = (!!room?.host && !owner) || !!holder && holder !== ws && holder.readyState === 1 &&
       Date.now() - (this.lastSeen.get(holder) ?? 0) < this.staleMs;
     if (!room || (held && !owner)) {
       const reason = overLimit(this.counters, 'badJoin', ip)
@@ -180,7 +199,67 @@ class RoomManager {
         connected: true,
       });
     }
+    this.tellWatchers(room, { type: 'peer_status', role: targetRole, connected: true });
     return room;
+  }
+
+  // Its own message, not a role in join_room: a relay from before this would take any role it does not
+  // know for the batter, and put the watcher in his place.
+  watchRoom(ws, code) {
+    const normalized = String(code || '').trim();
+    const ip = this.addresses.get(ws);
+    const room = this.rooms.get(normalized);
+    const blocked = this.counters.get(`badJoin:${ip}`);
+    const locked = !!blocked && blocked.count > LIMITS.badJoin.max && blocked.resetAt > Date.now();
+    if (!room || locked) {
+      const reason = locked || overLimit(this.counters, 'badJoin', ip)
+        ? 'Too many attempts. Try again in a minute.' : `Room ${normalized} not found.`;
+      safeSendJson(ws, { type: 'error', reason });
+      return null;
+    }
+    if (!room.watchers.has(ws) && room.watchers.size >= MAX_WATCHERS) {
+      safeSendJson(ws, { type: 'error', reason: 'That match has as many watching as it can take.' });
+      return null;
+    }
+    if (this.socketMeta.get(ws)?.code !== normalized || !room.watchers.has(ws)) this.detachSocket(ws, true);
+    room.watchers.add(ws);
+    this.socketMeta.set(ws, { code: normalized, role: 'watch' });
+    safeSendJson(ws, {
+      type: 'room_joined',
+      code: normalized,
+      role: 'watch',
+      config: room.config,
+      matchState: room.matchState,
+      lastField: room.lastField,
+      lastBowler: room.lastBowler,
+      peerConnected: room.peers.vr?.readyState === 1,
+    });
+    return room;
+  }
+
+  // The matches on now, for somebody on the same home network as the players: no code to type.
+  listMatches(ws) {
+    const matches = [];
+    if (isHome(this.addresses.get(ws)) && !process.env.RENDER) {
+      for (const room of this.rooms.values()) {
+        if (room.home && room.peers.vr) {
+          matches.push({ code: room.code, label: `${room.config.player1 || 'Player 1'} v ${room.config.player2 || 'Player 2'}`.slice(0, 60) });
+        }
+      }
+    }
+    safeSendJson(ws, { type: 'matches', matches: matches.slice(0, 4) });
+  }
+
+  tellWatchers(room, payload) {
+    for (const w of room.watchers) safeSendJson(w, payload);
+  }
+
+  closeRoom(room) {
+    if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+    this.tellWatchers(room, { type: 'room_closed' });
+    for (const w of room.watchers) this.socketMeta.delete(w);
+    room.watchers.clear();
+    this.rooms.delete(room.code);
   }
 
   handleMessage(ws, rawData, isBinary) {
@@ -191,9 +270,10 @@ class RoomManager {
     if (isBinary) {
       if (!meta) return;
       const room = this.rooms.get(meta.code);
-      if (!room) return;
+      if (!room || meta.role === 'watch') return;
       const other = room.peers[meta.role === 'web' ? 'vr' : 'web'];
       safeSendBinary(other, rawData);
+      if (meta.role === 'vr') for (const w of room.watchers) safeSendBinary(w, rawData);
       return;
     }
 
@@ -213,6 +293,15 @@ class RoomManager {
       case 'create_room':
         this.createRoom(ws, msg.config);
         return;
+      case 'host_room':
+        this.createRoom(ws, msg.config, true);
+        return;
+      case 'watch_room':
+        this.watchRoom(ws, msg.code);
+        return;
+      case 'list_matches':
+        this.listMatches(ws);
+        return;
       case 'join_room':
         this.joinRoom(ws, msg.code, msg.role || 'vr', msg.token);
         return;
@@ -228,7 +317,7 @@ class RoomManager {
       return;
     }
     const room = this.rooms.get(meta.code);
-    if (!room) return;
+    if (!room || meta.role === 'watch') return;
 
     // Cache key snapshots so a reconnecting headset or browser restores seamlessly.
     if (msg.type === 'update_config' && msg.config && cacheable(msg.config)) {
@@ -243,6 +332,7 @@ class RoomManager {
 
     const other = room.peers[meta.role === 'web' ? 'vr' : 'web'];
     safeSendJson(other, msg);
+    if (WATCHED.has(msg.type)) this.tellWatchers(room, msg);
   }
 
   handleClose(ws) {
@@ -256,6 +346,10 @@ class RoomManager {
 
     const room = this.rooms.get(meta.code);
     if (!room) return;
+    if (meta.role === 'watch') {
+      room.watchers.delete(ws);
+      return;
+    }
     if (room.peers[meta.role] === ws) {
       room.peers[meta.role] = null;
     }
@@ -271,16 +365,18 @@ class RoomManager {
       });
     }
 
+    this.tellWatchers(room, { type: 'peer_status', role: meta.role, connected: false, left: explicitLeave });
+
     const bothGone = !room.peers.web && !room.peers.vr;
     if (bothGone) {
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
       if (explicitLeave) {
-        this.rooms.delete(room.code);
+        this.closeRoom(room);
       } else {
         room.cleanupTimer = setTimeout(() => {
           const current = this.rooms.get(room.code);
-          if (current && !current.peers.web && !current.peers.vr) {
-            this.rooms.delete(room.code);
+          if (current === room && !current.peers.web && !current.peers.vr) {
+            this.closeRoom(room);
           }
         }, this.graceMs);
         if (room.cleanupTimer.unref) room.cleanupTimer.unref();

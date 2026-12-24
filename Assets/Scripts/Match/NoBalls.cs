@@ -6,7 +6,7 @@ using UnityEngine;
 ///     umpire calls it as the ball is bowled. It costs one run (to the bowler), plus whatever is
 ///     scored off it; it is not one of the over's six; and the batter cannot be out bowled or
 ///     caught off it (only run out, which the game does not have).
-///   * A free hit: the ball after a no-ball (in all limited-overs cricket now). The batter cannot
+///   * A free hit: the ball after a no-ball, in limited-overs cricket only: a Test has none. The batter cannot
 ///     be out bowled or caught off it either. If the free hit is itself a wide or a no-ball, the
 ///     next ball is still a free hit.
 ///
@@ -73,11 +73,13 @@ public static class NoBalls
         OnCalled?.Invoke();
     }
 
-    /// The ball is over and scored. wasWideOrNoBall: it does not count in the over.
-    public static void Scored(bool wasWideOrNoBall)
+    /// The ball is over and scored. wasWideOrNoBall: it does not count in the over. totalOvers: the
+    /// innings' length, for a Test's (FormatRules.IsTest); asked for here, not at NewInnings, because
+    /// MatchFlowTest sets it after the scoreboard has started.
+    public static void Scored(bool wasWideOrNoBall, int totalOvers = 0)
     {
         // A no-ball earns a free hit; a free hit that was a wide or no-ball passes it on.
-        NextIsFreeHit = Called || (FreeHit && wasWideOrNoBall);
+        NextIsFreeHit = !FormatRules.IsTest(totalOvers) && (Called || (FreeHit && wasWideOrNoBall));
         Overstep = false;
         Called = false;
     }

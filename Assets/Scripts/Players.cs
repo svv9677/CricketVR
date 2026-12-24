@@ -33,6 +33,10 @@ public class Bowler
     /// Muralitharan, a left-arm leg-spinner always Kuldeep, a right-arm one Kuldeep, Rashid or Chahal), otherwise Steyn's or a clip for a quick, Bumrah's or
     /// one for a medium-pacer, Lyon's for a spinner (MocapDelivery.TryChoose).
     public int ActionRoll;
+    /// The arm he really bowls with (a player of TeamBook's); null: by his place in the attack (BowlerArm).
+    public bool? LeftArm;
+    /// Not a regular bowler: the captain turns to him seldom.
+    public bool PartTime;
 
     public Bowler(string name, eSwingType typ = eSwingType.None)
     {

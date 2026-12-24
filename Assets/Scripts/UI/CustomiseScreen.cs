@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// The ground for the match - the stadium or the club ground (ClubGround), the crowd, the pitch and
 /// the time of day (StadiumConditions and StadiumLighting put them on the ground when it loads).
-/// Since 2026-11-09 it is step 2 of Quick Play's New Game ("those customize and setup menus won't
+/// Since 2026-11-09 it is the last step of Quick Play's New Game ("those customize and setup menus won't
 /// be separate menus anymore"): Start Match makes the two steps the slot's setup and plays it
 /// (QuickPlaySlots.StartNew). Built by Tools > CricketVR > Build Menu Prefabs.
 /// </summary>
@@ -17,6 +17,8 @@ public class CustomiseScreen : MenuScreen
     [SerializeField] private SegmentedControl timeOfDay;
     [SerializeField] private TextMeshProUGUI timeHint;
     [SerializeField] private TextMeshProUGUI stepTitle;
+    [Tooltip("Whether a laptop may watch (WatchCast): the headset's setting, not the match's.")]
+    [SerializeField] private SegmentedControl spectators;
 
     public override void OnShow() => Refresh();
 
@@ -28,6 +30,7 @@ public class CustomiseScreen : MenuScreen
         if (pitchHint != null) pitchHint.text = MatchSetup.Hint(MatchSetup.Pitch);
         if (timeOfDay != null) timeOfDay.SetValueWithoutNotify((int)MatchSetup.TimeOfDay);
         if (timeHint != null) timeHint.text = StadiumLighting.Hint(MatchSetup.TimeOfDay);
+        if (spectators != null) spectators.SetValueWithoutNotify(CricketVR.LocalMatch.WatchCast.Wanted ? 1 : 0);
         if (stepTitle != null) stepTitle.text = $"New {MatchFormat.MatchName(MatchFormat.Current)}";
     }
 
@@ -36,5 +39,6 @@ public class CustomiseScreen : MenuScreen
     public void OnVenue(int i) { MatchSetup.Venue = VenueRules.FromQuickIndex(i); Refresh(); }
     public void OnCrowd(int i) { MatchSetup.Crowd = (eCrowd)i; Refresh(); }
     public void OnPitch(int i) { MatchSetup.Pitch = (ePitch)i; Refresh(); }
+    public void OnSpectators(int i) { CricketVR.LocalMatch.WatchCast.Wanted = i == 1; Refresh(); }
     public void OnTimeOfDay(int i) { MatchSetup.TimeOfDay = (eTimeOfDay)i; Refresh(); }
 }

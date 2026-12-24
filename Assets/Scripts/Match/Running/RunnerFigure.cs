@@ -37,7 +37,24 @@ public class RunnerFigure : MonoBehaviour
         head = animator.GetBoneTransform(HumanBodyBones.Head);
     }
 
-    public void Dress(int kitIndex) => kit.Apply(kitIndex);
+    /// His team's colours, when it is a real one (TeamKits), or else one of the kits he has.
+    public void Dress(int kitIndex)
+    {
+        if (!TeamKits.DressBatter(kit))
+            kit.Apply(kitIndex);
+    }
+
+    /// Whoever he is just now, in his own skin tone: the career player's as chosen, anyone else's by name.
+    public void Be(Batsman who)
+    {
+        if (who == null)
+            return;
+        CareerProfile p = CareerMatchSession.Active && who.IsHuman ? CareerSaves.Current : null;
+        if (p != null && p.look != null)
+            SkinTones.Wear(transform, p.look.skin);
+        else
+            SkinTones.Wear(transform, who.Name);
+    }
 
     /// The game bat's size and grip, once it is there to measure.
     private void Fit()

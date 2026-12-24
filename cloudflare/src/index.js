@@ -11,6 +11,14 @@ const LIMITS = {
   badJoin: { max: 30, windowMs: 60 * 1000 },
 };
 
+// Somebody watching gets a copy of these and of the live pictures, and can send nothing. The rest stays
+// between the players: swap_roles carries their claims on the room.
+const MAX_WATCHERS = 8;
+const WATCHED = new Set([
+  'match_state', 'ball_started', 'ball_result', 'ball_report', 'batter_ready', 'bowler_selected', 'field_update',
+  'update_config', 'appeal', 'review_show', 'review_end', 'hello', 'ai_bowling',
+]);
+
 // Counts per client address, so one client cannot fill the code space or walk through it.
 function overLimit(counters, kind, ip) {
   const now = Date.now();
@@ -94,6 +102,11 @@ export class RelayHub extends DurableObject {
       } catch {
         // Already there.
       }
+      try {
+        this.ctx.storage.sql.exec('ALTER TABLE rooms ADD COLUMN host INTEGER');
+      } catch {
+        // Already there.
+      }
 
       const now = Date.now();
       const rows = this.ctx.storage.sql.exec('SELECT * FROM rooms').toArray();
@@ -112,6 +125,8 @@ export class RelayHub extends DurableObject {
           expiresAt: row.expires_at,
           peers: { web: null, vr: null },
           tokens: parseJsonOrNull(row.tokens) || { web: null, vr: null },
+          host: !!row.host,
+          watchers: new Set(),
         });
       }
 
@@ -122,6 +137,8 @@ export class RelayHub extends DurableObject {
         const room = this.rooms.get(meta.code);
         if (room && (meta.role === 'web' || meta.role === 'vr')) {
           room.peers[meta.role] = ws;
+        } else if (room && meta.role === 'watch') {
+          room.watchers.add(ws);
         }
       }
     });
@@ -145,8 +162,8 @@ export class RelayHub extends DurableObject {
 
   persistRoom(room) {
     this.ctx.storage.sql.exec(
-      `INSERT OR REPLACE INTO rooms (code, created_at, config, match_state, last_field, last_bowler, expires_at, tokens)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT OR REPLACE INTO rooms (code, created_at, config, match_state, last_field, last_bowler, expires_at, tokens, host)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       room.code,
       room.createdAt,
       JSON.stringify(room.config || {}),
@@ -154,11 +171,18 @@ export class RelayHub extends DurableObject {
       room.lastField ? JSON.stringify(room.lastField) : null,
       room.lastBowler ? JSON.stringify(room.lastBowler) : null,
       room.expiresAt ?? null,
-      JSON.stringify(room.tokens)
+      JSON.stringify(room.tokens),
+      room.host ? 1 : 0
     );
   }
 
   deleteRoom(code) {
+    const room = this.rooms.get(code);
+    if (room) {
+      this.tellWatchers(room, { type: 'room_closed' });
+      for (const w of room.watchers) this.setMeta(w, { ...this.getMeta(w), code: null, role: null });
+      room.watchers.clear();
+    }
     this.rooms.delete(code);
     this.ctx.storage.sql.exec('DELETE FROM rooms WHERE code = ?', code);
   }
@@ -215,7 +239,46 @@ export class RelayHub extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  createRoom(ws, config) {
+  tellWatchers(room, payload) {
+    for (const w of room.watchers) safeSendJson(w, payload);
+  }
+
+  // Its own message, not a role in join_room: a relay from before this would take any role it does not
+  // know for the batter, and put the watcher in his place.
+  watchRoom(ws, code) {
+    const normalized = String(code || '').trim();
+    const ip = this.getMeta(ws)?.ip;
+    const room = this.rooms.get(normalized);
+    const blocked = this.counters.get(`badJoin:${ip}`);
+    const locked = !!blocked && blocked.count > LIMITS.badJoin.max && blocked.resetAt > Date.now();
+    if (!room || locked) {
+      const reason = locked || overLimit(this.counters, 'badJoin', ip)
+        ? 'Too many attempts. Try again in a minute.' : `Room ${normalized} not found.`;
+      safeSendJson(ws, { type: 'error', reason });
+      return null;
+    }
+    if (!room.watchers.has(ws) && room.watchers.size >= MAX_WATCHERS) {
+      safeSendJson(ws, { type: 'error', reason: 'That match has as many watching as it can take.' });
+      return null;
+    }
+    if (this.getMeta(ws)?.code !== normalized || !room.watchers.has(ws)) this.detachSocket(ws, true);
+    room.watchers.add(ws);
+    this.setMeta(ws, { ...this.getMeta(ws), code: normalized, role: 'watch', seenAt: Date.now() });
+    safeSendJson(ws, {
+      type: 'room_joined',
+      code: normalized,
+      role: 'watch',
+      config: room.config,
+      matchState: room.matchState,
+      lastField: room.lastField,
+      lastBowler: room.lastBowler,
+      peerConnected: room.peers.vr?.readyState === 1,
+    });
+    return room;
+  }
+
+  // `host`: a headset playing on its own, to be watched. It holds the batter's place, and nobody bowls.
+  createRoom(ws, config, host = false) {
     if (overLimit(this.counters, 'create', this.getMeta(ws)?.ip)) {
       safeSendJson(ws, { type: 'error', reason: 'Too many rooms. Try again in a few minutes.' });
       return null;
@@ -235,17 +298,19 @@ export class RelayHub extends DurableObject {
       lastField: null,
       lastBowler: null,
       expiresAt: null,
-      peers: { web: ws, vr: null },
-      tokens: { web: crypto.randomUUID(), vr: null },
+      peers: { web: host ? null : ws, vr: host ? ws : null },
+      tokens: { web: host ? null : crypto.randomUUID(), vr: host ? crypto.randomUUID() : null },
+      host,
+      watchers: new Set(),
     };
     this.rooms.set(code, room);
-    this.setMeta(ws, { ...this.getMeta(ws), code, role: 'web' });
+    this.setMeta(ws, { ...this.getMeta(ws), code, role: host ? 'vr' : 'web' });
     this.persistRoom(room);
 
     safeSendJson(ws, {
       type: 'room_created',
       code,
-      token: room.tokens.web,
+      token: host ? room.tokens.vr : room.tokens.web,
       config: room.config,
       vrConnected: false,
     });
@@ -259,7 +324,7 @@ export class RelayHub extends DurableObject {
     const room = this.rooms.get(normalized);
     const holder = room?.peers[targetRole];
     const owner = !!token && token === room?.tokens[targetRole];
-    const held = !!holder && holder !== ws && holder.readyState === 1 &&
+    const held = (!!room?.host && !owner) || !!holder && holder !== ws && holder.readyState === 1 &&
       Date.now() - (this.getMeta(holder)?.seenAt ?? 0) < STALE_PEER_MS;
     const blocked = this.counters.get(`badJoin:${ip}`);
     const locked = !owner && blocked && blocked.count > LIMITS.badJoin.max && blocked.resetAt > Date.now();
@@ -310,6 +375,7 @@ export class RelayHub extends DurableObject {
         connected: true,
       });
     }
+    this.tellWatchers(room, { type: 'peer_status', role: targetRole, connected: true });
     return room;
   }
 
@@ -320,6 +386,10 @@ export class RelayHub extends DurableObject {
 
     const room = this.rooms.get(meta.code);
     if (!room) return;
+    if (meta.role === 'watch') {
+      room.watchers.delete(ws);
+      return;
+    }
     if (room.peers[meta.role] === ws) {
       room.peers[meta.role] = null;
     }
@@ -334,6 +404,8 @@ export class RelayHub extends DurableObject {
         left: explicitLeave,
       });
     }
+
+    this.tellWatchers(room, { type: 'peer_status', role: meta.role, connected: false, left: explicitLeave });
 
     const bothGone = !room.peers.web && !room.peers.vr;
     if (bothGone) {
@@ -360,9 +432,10 @@ export class RelayHub extends DurableObject {
     if (typeof message !== 'string') {
       if (!meta || !meta.code || !meta.role) return;
       const room = this.rooms.get(meta.code);
-      if (!room) return;
+      if (!room || meta.role === 'watch') return;
       const other = room.peers[meta.role === 'web' ? 'vr' : 'web'];
       safeSendBinary(other, message);
+      if (meta.role === 'vr') for (const w of room.watchers) safeSendBinary(w, message);
       return;
     }
 
@@ -382,6 +455,16 @@ export class RelayHub extends DurableObject {
       case 'create_room':
         this.createRoom(ws, msg.config);
         return;
+      case 'host_room':
+        this.createRoom(ws, msg.config, true);
+        return;
+      case 'watch_room':
+        this.watchRoom(ws, msg.code);
+        return;
+      case 'list_matches':
+        // Only a relay at home can tell who is on the same network (server/rooms.js): here it takes the code.
+        safeSendJson(ws, { type: 'matches', matches: [] });
+        return;
       case 'join_room':
         this.joinRoom(ws, msg.code, msg.role || 'vr', msg.token);
         return;
@@ -397,7 +480,7 @@ export class RelayHub extends DurableObject {
       return;
     }
     const room = this.rooms.get(meta.code);
-    if (!room) return;
+    if (!room || meta.role === 'watch') return;
 
     // Persist key snapshots so a reconnecting headset or browser restores seamlessly after sleep.
     let dirty = false;
@@ -420,6 +503,7 @@ export class RelayHub extends DurableObject {
 
     const other = room.peers[meta.role === 'web' ? 'vr' : 'web'];
     safeSendJson(other, msg);
+    if (WATCHED.has(msg.type)) this.tellWatchers(room, msg);
   }
 
   async webSocketClose(ws) {

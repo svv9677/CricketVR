@@ -29,7 +29,7 @@ public static class KeeperHandsBuilder
                     continue;
                 // From the model's own mesh each time, so running again never cuts a cut.
                 SkinnedMeshRenderer source = PrefabUtility.GetCorrespondingObjectFromOriginalSource(skin);
-                skin.sharedMesh = SceneObjectAssets.Save(WithoutHands(source), MeshPath);
+                skin.sharedMesh = Write(WithoutHands(source));
             }
             PrefabUtility.SaveAsPrefabAsset(root, Prefab);
         }
@@ -40,10 +40,26 @@ public static class KeeperHandsBuilder
         AssetDatabase.SaveAssets();
     }
 
+    /// The file is written new, under its old id: copied onto the mesh already there, it was saved without its vertices.
+    private static Mesh Write(Mesh mesh)
+    {
+        const string fresh = SceneObjectAssets.GeneratedFolder + "/Keeper/New.asset";
+        SceneObjectAssets.EnsureFolder(SceneObjectAssets.GeneratedFolder + "/Keeper");
+        AssetDatabase.CreateAsset(mesh, fresh);
+        AssetDatabase.SaveAssets();
+        System.IO.File.WriteAllText(MeshPath, System.IO.File.ReadAllText(fresh).Replace("m_Name: New", "m_Name: Ch28_Body_NoHands"));
+        AssetDatabase.DeleteAsset(fresh);
+        AssetDatabase.ImportAsset(MeshPath, ImportAssetOptions.ForceUpdate);
+        return AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath);
+    }
+
     private static Mesh WithoutHands(SkinnedMeshRenderer skin)
     {
-        Mesh mesh = Object.Instantiate(skin.sharedMesh);
-        mesh.name = "Ch28_Body_NoHands";
+        Mesh from = skin.sharedMesh;
+        var mesh = new Mesh { name = "Ch28_Body_NoHands", vertices = from.vertices, normals = from.normals, tangents = from.tangents, uv = from.uv };
+        mesh.subMeshCount = from.subMeshCount;
+        mesh.boneWeights = from.boneWeights;
+        mesh.bindposes = from.bindposes;
         Transform[] bones = skin.bones;
         var isHand = new bool[bones.Length];
         for (int i = 0; i < bones.Length; i++)
@@ -68,6 +84,7 @@ public static class KeeperHandsBuilder
             }
             mesh.SetTriangles(keep, s, false);
         }
+        mesh.bounds = from.bounds;
         Debug.Log($"[KeeperHandsBuilder] {cut} triangles of hand taken off.");
         return mesh;
     }

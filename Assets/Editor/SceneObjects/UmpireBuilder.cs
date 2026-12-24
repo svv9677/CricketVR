@@ -78,11 +78,11 @@ public static class UmpireBuilder
             Color? plain = n.Contains("Hoody") ? Coat : n.Contains("Pants") ? Trousers : n.Contains("Sneakers") ? Shoes : (Color?)null;
             if (plain == null)
                 continue;
-            skin.sharedMaterial = Plain(skin.sharedMaterial, plain.Value, "Umpire " + n);
+            skin.sharedMaterial = Plain(plain.Value, "Umpire " + n);
             if (n.Contains("Hoody"))
                 coats.Add(skin);
         }
-        Material shirt = coats.Count > 0 ? Plain(coats[0].sharedMaterial, TestLook.UmpireShirt, "Umpire Test Shirt") : null;
+        Material shirt = coats.Count > 0 ? Plain(TestLook.UmpireShirt, "Umpire Test Shirt") : null;
         var so = new SerializedObject(component);
         SerializedProperty list = so.FindProperty("coat");
         list.arraySize = coats.Count;
@@ -92,15 +92,14 @@ public static class UmpireBuilder
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 
-    /// One flat colour: the clothes' part of the atlas would show through.
-    private static Material Plain(Material source, Color colour, string name)
+    /// One plain colour on the cricketer's cloth.
+    private static Material Plain(Color colour, string name)
     {
-        var material = new Material(source) { name = name };
-        material.mainTexture = null;
-        if (material.HasProperty("_BaseColor")) material.SetColor("_BaseColor", colour);
-        if (material.HasProperty("_Color")) material.SetColor("_Color", colour);
-        return SceneObjectAssets.SaveMaterial(material, $"{Folder}/{name}.mat");
+        return SceneObjectAssets.SaveMaterial(CricketerArt.PlainCloth(name, colour), $"{Folder}/{name}.mat");
     }
+
+    /// The middle of his skull is a little in front of the head bone.
+    private const float HatForward = 0.025f;
 
     private static void PutOnHat(Animator animator)
     {
@@ -116,8 +115,8 @@ public static class UmpireBuilder
         hat = SceneObjectAssets.SaveMaterial(hat, $"{Folder}/Umpire Hat.mat");
         float top = TopOfHead(animator, head);
         // Worn, not perched: the brim at the brow, a low rounded crown over the top of the head.
-        Part(PrimitiveType.Cylinder, head, hat, new Vector3(0.36f, 0.005f, 0.36f), top - 0.085f);    // brim
-        Part(PrimitiveType.Sphere, head, hat, new Vector3(0.21f, 0.15f, 0.23f), top - 0.045f);       // crown
+        Part(PrimitiveType.Cylinder, head, hat, new Vector3(0.36f, 0.005f, 0.36f), top - 0.075f);   // brim
+        Part(PrimitiveType.Sphere, head, hat, new Vector3(0.215f, 0.14f, 0.255f), top - 0.05f);       // crown
     }
 
     /// Height of the top of the head (hair included) above the head bone, from the skinned mesh
@@ -149,7 +148,7 @@ public static class UmpireBuilder
         GameObject part = GameObject.CreatePrimitive(shape);
         Object.DestroyImmediate(part.GetComponent<Collider>());
         part.name = "Hat";
-        part.transform.SetPositionAndRotation(head.position + Vector3.up * up, Quaternion.identity);
+        part.transform.SetPositionAndRotation(head.position + Vector3.up * up + head.root.forward * HatForward, Quaternion.identity);
         part.transform.localScale = size;
         part.transform.SetParent(head, true);
         part.GetComponent<MeshRenderer>().sharedMaterial = material;

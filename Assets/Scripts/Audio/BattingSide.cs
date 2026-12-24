@@ -54,11 +54,14 @@ public class BattingSide : MonoBehaviour
         if (GameObject.Find(Dugout.ObjectName) != null)
             SitInDugout();
         int kit = KitIndex();
+        string side = MatchSides.Now(out SquadTeam batting, out _) ? batting.id : "";
         for (int i = 0; i < members.Length; i++)
         {
             // Not all breathing in step.
             animators[i].Update(Random.Range(0f, 2f));
-            kits[i].Apply(kit);
+            if (!TeamKits.DressBatter(kits[i]))
+                kits[i].Apply(kit);
+            SkinTones.Wear(members[i], side + "/team-mate " + i);
             reaches[i].look = true;
             reaches[i].lookTarget = new Vector3(BallDelivery.BatsmanStumpsX, 1.4f, 0f);
         }
@@ -73,7 +76,8 @@ public class BattingSide : MonoBehaviour
         }
     }
 
-    /// The side's kit: a career's own colours, whites for a quick-play Test, else royal blue.
+    /// The side's kit: a career's own colours, whites for a quick-play Test, else royal blue
+    /// (the team's own colours, when it is a real one, go on in its place: TeamKits).
     private static int KitIndex()
     {
         if (CareerMatchSession.Active)

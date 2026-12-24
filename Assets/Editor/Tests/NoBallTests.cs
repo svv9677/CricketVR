@@ -3,7 +3,7 @@ using NUnit.Framework;
 /// <summary>
 /// No-balls and free hits (NoBalls): a no-ball is called at the release and earns a free hit; the
 /// batter is protected on both; a free hit that is a wide or a no-ball passes the free hit on, a
-/// legal one uses it up; and overstepping is rarer the better the attack. Standalone.
+/// legal one uses it up; a Test has none; and overstepping is rarer the better the attack. Standalone.
 /// </summary>
 public class NoBallTests
 {
@@ -43,6 +43,23 @@ public class NoBallTests
         Assert.IsFalse(NoBalls.NextIsFreeHit);
         NoBalls.NewDelivery(Never);
         Assert.IsFalse(NoBalls.Protected);
+    }
+
+    [Test]
+    public void ATestHasNoFreeHits()
+    {
+        NoBalls.NewDelivery(Always);
+        NoBalls.Released();
+        Assert.IsTrue(NoBalls.Protected, "still no wicket off the no-ball itself");
+        NoBalls.Scored(true, MatchFormat.TestInningsOvers);
+        Assert.IsFalse(NoBalls.NextIsFreeHit);
+        NoBalls.NewDelivery(Never);
+        Assert.IsFalse(NoBalls.Protected, "the next ball can get him out");
+
+        NoBalls.NewDelivery(Always);
+        NoBalls.Released();
+        NoBalls.Scored(true, 50);
+        Assert.IsTrue(NoBalls.NextIsFreeHit, "a 50-over match still has them");
     }
 
     [Test]

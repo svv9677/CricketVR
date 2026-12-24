@@ -233,6 +233,36 @@ namespace CricketVR.LocalMatch
                 trackingPanel?.Show(review.Read, reviewHeld > CameraReplay.PitchingAt, reviewHeld > CameraReplay.ImpactAt, reviewHeld > CameraReplay.WicketsAt);
         }
 
+        /// Both sides in their teams' colours: the fielders, the bowler and the keeper, and the batter's helmet.
+        /// Their skin tones as the headset has them (SkinTones).
+        public void Dress(SquadTeam batting, SquadTeam fielding, string bowler)
+        {
+            foreach (Transform t in fielderVisuals)
+                if (t != null) SkinTones.Wear(t, SkinTones.Fielder(fielding.id, t));
+            if (keeperVisual != null) SkinTones.Wear(keeperVisual, SkinTones.Fielder(fielding.id, keeperVisual));
+            SkinTones.Wear(bowlerVisual, string.IsNullOrEmpty(bowler) ? fielding.id + "/bowler" : bowler);
+            TeamKits kits = TeamKits.Load();
+            if (kits == null || !kits.Fielding(batting, fielding, out Material shirt, out Material legs))
+                return;
+            foreach (Transform t in fielderVisuals) Wear(t, shirt, legs);
+            Wear(bowlerVisual, shirt, legs);
+            Wear(keeperVisual, shirt, legs);
+            Transform helmet = batterHeadVisual != null ? batterHeadVisual.Find("Helmet") : null;
+            if (helmet != null && helmet.TryGetComponent(out Renderer shell))
+            {
+                Material[] mats = shell.sharedMaterials;
+                mats[0] = kits.helmets[TeamBook.IndexOf(batting.id)];
+                shell.sharedMaterials = mats;
+            }
+        }
+
+        private static void Wear(Transform t, Material shirt, Material legs)
+        {
+            if (t == null) return;
+            foreach (SkinnedMeshRenderer skin in t.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                TeamKits.Wear(skin, shirt, legs);
+        }
+
         public void BeginLiveBall()
         {
             EndReview();

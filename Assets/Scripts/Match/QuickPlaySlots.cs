@@ -11,7 +11,7 @@ using UnityEngine;
 ///
 ///   Continue   the setup back on, the saved match put back once the ground has loaded;
 ///   Restart    the same setup, from the first ball;
-///   New Game   the two setup steps (MatchSetupScreen, CustomiseScreen), then Start, which makes
+///   New Game   the setup steps (TeamsScreen, MatchSetupScreen, CustomiseScreen), then Start, which makes
 ///              that the slot's setup and plays it from the first ball.
 ///
 /// One JSON file per slot under persistentDataPath/quickplay, written through a .tmp file so a
@@ -88,6 +88,9 @@ public static class QuickPlaySlots
     {
         QuickPlaySlot slot = Load(f);
         Use(f, slot);
+        MatchSetup.NeedTeams();
+        slot.setup.yours = MatchSetup.YourTeam;
+        slot.setup.theirs = MatchSetup.TheirTeam;
         slot.inProgress = false;
         slot.match = null;
         Save(slot);
@@ -95,8 +98,19 @@ public static class QuickPlaySlots
         SceneFader.Load(MainMenuScreen.CricketScene);
     }
 
-    /// New Game's first step: this length, its last setup (if it has one) to start from.
-    public static void BeginNew(eMatchFormat f) => Use(f, Load(f));
+    /// New Game's first step: this length, its last setup (if it has one) to start from. The first time,
+    /// two IPL teams.
+    public static void BeginNew(eMatchFormat f)
+    {
+        QuickPlaySlot slot = Load(f);
+        if (!slot.hasSetup)
+        {
+            MatchSetup.YourTeam = TeamBook.DefaultYours;
+            MatchSetup.TheirTeam = TeamBook.DefaultTheirs;
+        }
+        Use(f, slot);
+        MatchSetup.NeedTeams();
+    }
 
     /// New Game's Start: the setup as the two steps left it is this slot's, from the first ball.
     public static void StartNew()
@@ -165,7 +179,7 @@ public class QuickPlaySlot
     public string lastResult = "";
 }
 
-/// New Game's two steps, kept with the slot: who bats first, the bowling, the bat shield and the
+/// New Game's three steps, kept with the slot: the two teams; who bats first, the bowling, the bat shield and the
 /// batting hand; then the ground, the crowd, the pitch and the light.
 [Serializable]
 public class QuickPlaySetup
@@ -173,12 +187,15 @@ public class QuickPlaySetup
     public int bowling = (int)eBowlingLevel.Medium, type = (int)eMatchType.SetTotal;
     public int difficulty = (int)eDifficulty.Medium, hand = (int)eBattingStyle.RightHanded;
     public int venue = (int)eVenue.Stadium, crowd = (int)eCrowd.Packed, pitch = (int)ePitch.Flat, time = (int)eTimeOfDay.Afternoon;
+    /// TeamBook ids; empty in a slot from before there were teams.
+    public string yours = "", theirs = "";
 
     public static QuickPlaySetup FromCurrent() => new QuickPlaySetup
     {
         bowling = (int)MatchSetup.Bowling, type = (int)(MatchFormat.Chasing ? eMatchType.Chase : eMatchType.SetTotal),
         difficulty = (int)GameSettings.Difficulty, hand = (int)GameSettings.BattingStyle,
         venue = (int)MatchSetup.Venue, crowd = (int)MatchSetup.Crowd, pitch = (int)MatchSetup.Pitch, time = (int)MatchSetup.TimeOfDay,
+        yours = MatchSetup.YourTeam, theirs = MatchSetup.TheirTeam,
     };
 
     /// The match's own setup back on. The hand and the bat are kept for the record but stay those of
@@ -191,9 +208,20 @@ public class QuickPlaySetup
         MatchSetup.Crowd = (eCrowd)crowd;
         MatchSetup.Pitch = (ePitch)pitch;
         MatchSetup.TimeOfDay = (eTimeOfDay)time;
+        MatchSetup.YourTeam = yours;
+        MatchSetup.TheirTeam = theirs;
     }
 
-    /// "Medium bowling · Flat pitch · Stadium · you bat first".
-    public string Summary => $"{MatchSetup.Name((eBowlingLevel)bowling)} bowling  ·  {MatchSetup.Name((ePitch)pitch)} pitch  ·  " +
+    /// "CSK v MI  ·  Medium bowling · Flat pitch · Stadium · you bat first".
+    public string Summary => Sides + $"{MatchSetup.Name((eBowlingLevel)bowling)} bowling  ·  {MatchSetup.Name((ePitch)pitch)} pitch  ·  " +
                              $"{MatchSetup.Name((eVenue)venue)}  ·  {((eMatchType)type == eMatchType.Chase ? "you chase" : "you bat first")}";
+
+    private string Sides
+    {
+        get
+        {
+            SquadTeam a = TeamBook.Find(yours), b = TeamBook.Find(theirs);
+            return a != null && b != null ? $"{a.code} v {b.code}  ·  " : "";
+        }
+    }
 }

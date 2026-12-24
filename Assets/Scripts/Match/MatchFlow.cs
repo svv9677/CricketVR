@@ -53,8 +53,8 @@ public partial class MatchFlow : MonoBehaviour
     public static event System.Action<MatchHistory.Record, AIInnings.Result, string> Ended;
     /// An extra line at the end of the result card's body, when not empty.
     public static string CardNote;
-    /// What the other side and the player's side are called on the card and the status line ("AI"
-    /// and "You" in a Quick Match; the career's two sides by name).
+    /// What the other side and the player's side are called on the card and the status line (the two
+    /// teams' short names in a Quick Match, "AI" and "You" without teams; the career's two sides by name).
     public static string OpponentName = "AI", YourName = "You";
     /// A career chase's target when rain revised it (0: the AI's runs + 1). Cleared by ClearOverrides.
     public static int TargetOverride;
@@ -120,6 +120,12 @@ public partial class MatchFlow : MonoBehaviour
             Target = st != null ? st.target : 0;
             UpdateStatus();
             return;
+        }
+        if (!CareerMatchSession.Active)
+        {
+            bool real = MatchSides.Now(out SquadTeam yours, out SquadTeam theirs);
+            YourName = real ? yours.code : "You";
+            OpponentName = real ? theirs.code : "AI";
         }
         if (IsTestMatch())
             TestStart();   // two innings a side (MatchFlowTest)

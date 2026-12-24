@@ -197,7 +197,7 @@ public partial class HUD
         }
         else
         {
-            NoBalls.Scored(false);
+            NoBalls.Scored(false, TotalOvers);
             Credit(runs);
             IncrementRuns(runs);
         }
@@ -300,7 +300,7 @@ public partial class HUD
         }
         else
             BowledBalls.Add(runs == 0 ? "nb" : $"{1 + runs}nb");
-        NoBalls.Scored(true);
+        NoBalls.Scored(true, TotalOvers);
     }
 
     /// Every line on the board shrinks to stay inside its box rather than run past the board's edge

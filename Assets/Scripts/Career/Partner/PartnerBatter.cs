@@ -242,8 +242,22 @@ public class PartnerBatter : MonoBehaviour
         easing = true;
     }
 
+    /// Whichever of the two in the middle is not the player, in his own skin tone (SkinTones).
+    private void Skin()
+    {
+        HUD hud = HUD.Instance;
+        Batsman who = hud == null ? null : hud.CurrentBatsman != null && !hud.CurrentBatsman.IsHuman ? hud.CurrentBatsman : hud.CurrentRunner;
+        if (who == null || who == skinOf)
+            return;
+        skinOf = who;
+        SkinTones.Wear(transform, who.Name);
+    }
+
+    private Batsman skinOf;
+
     private void Update()
     {
+        Skin();
         if (!Ready)
             return;
         // Backing up between balls: across to the other side of the stumps if a bowler of the
@@ -334,6 +348,17 @@ public class PartnerKit
         Set(trousers, trouserMaterials, index);
         if (shell != null && index >= 0 && index < shellMaterials.Length && shellMaterials[index] != null)
             shell.sharedMaterial = shellMaterials[index];
+    }
+
+    /// A real side's colours (TeamKits), not one of the kits above.
+    public void Wear(Material shirt, Material legs, Material helmet)
+    {
+        foreach (Renderer r in shirts)
+            if (r != null && shirt != null) r.sharedMaterial = shirt;
+        foreach (Renderer r in trousers)
+            if (r != null && legs != null) r.sharedMaterial = legs;
+        if (shell != null && helmet != null)
+            shell.sharedMaterial = helmet;
     }
 
     private static void Set(Renderer[] renderers, Material[] materials, int index)

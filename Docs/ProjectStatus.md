@@ -70,6 +70,17 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [~] **Local Match**: one player bats in VR, the other bowls from a laptop browser, joined by a 4-digit code
   (section below)
 
+### Teams (2026-12-23, not yet tried in a headset)
+- [~] **Two sets of real sides**: the ten IPL teams and the twelve Test nations, sixteen players each with hand, role and
+  bowling style. New Game's first step picks both from sliding rows; two IPL teams unless changed. Local Match has the
+  same rows, one for each player. Edit them in `Assets/Scripts/Teams/`; sources in `Docs/TeamSources.md`
+- [~] **The players look like cricketers** (they were in hoodies): jersey with the team's second colour as trim, cricket
+  trousers, trainers. Same skeleton and animations. Non-commercial licence: `Docs/Cricketer.md`
+- [~] **Skin tones**: six, spread at random over both sides (by name, so each player keeps his). Umpires, and the career
+  player's own choice, are unchanged
+- [~] **Kit colours** on the batters and the fielding side, in the match and on the laptop. When both sides wear much the
+  same, the fielders change. Career keeps its own sides, and a Test match its whites
+
 ### Family (2026-12-23, not yet tried in a headset)
 - [~] **Profiles**: up to 8 people, each with a name, hand, height, bat, pace faced, running choice and bat grip;
   switched from the main menu, or with Y at a Local Match innings break
@@ -144,6 +155,10 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
   limits; each device says so when the other runs a different version
 - [~] Added 2026-12-23, more for the bowler: a report on each ball, Howzat (H) for an LBW, four saved fields, and
   bowlers who tire and gain or lose form
+- [~] **Watching on a laptop** (2026-12-23): "Watch a match" on the laptop page, with the match's code, or with none to list
+  what is being played on the home network. Works for a Local Match, and for a quick match when "Watch on a laptop" is
+  on (ground step, or the pause card, which shows the code). Up to eight can watch, and they cannot affect the match.
+  The public relay cannot do this until it is published again
 - [~] **A second headset can bowl** (2026-12-23): "Bowl from this headset instead" on the join screen
   (`LocalBowlerVR.unity`, `HeadsetBowler.cs`). It needs no laptop page. The two headsets change jobs at the innings
   break. Checked with the Editor and a scripted player only; bowling with your own arm and fielding by hand are not done
@@ -172,7 +187,7 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 
 | Priority | Item | Why it matters |
 |---|---|---|
-| High | No headset confirmation of the current game | The new APK is `Builds/Android/CricketVR.apk`, installed on the Quest 3S on 2026-12-23; the bowler features (G1, G2, G3, G5, G6) have not been tried in a headset |
+| High | No headset confirmation of the current game | The new APK is `Builds/Android/CricketVR.apk`, installed on the Quest 3S on 2026-12-23; the bowler features (G1, G2, G3, G5, G6), teams and watching (H7, H9) have not been tried in a headset |
 | Medium | Docs describe the September game | Technical and design documents no longer match the code |
 | Medium | Repo size: 1.3 GB of history, 714 MB in `Assets/Resources` | Slow clones. Everything in `Resources` ships in the APK, used or not |
 | Medium | No automatic checks on GitHub | Both failures reached `master` through a merge |

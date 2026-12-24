@@ -95,7 +95,7 @@ public partial class AnimatedBowler
         HUD hud = HUD.Instance;
         int index = hud != null && hud.Bowlers != null ? hud.Bowlers.IndexOf(b) : -1;
         string first = hud != null && hud.Bowlers != null && hud.Bowlers.Count > 0 ? hud.Bowlers[0].Name : "";
-        return BowlerArm.Force ?? BowlerArm.Decide(setting, nets, spellLeft, BowlerArm.IsLeftArm(index, first));
+        return BowlerArm.Force ?? BowlerArm.Decide(setting, nets, spellLeft, b.LeftArm ?? BowlerArm.IsLeftArm(index, first));
     }
 
     public void SetArm(bool left)

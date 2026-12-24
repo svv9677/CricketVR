@@ -15,12 +15,14 @@ public enum ePitch { Flat, Green, Dusty }
 ///   type      set a total in the overs, or chase a target set from the overs and the bowling;
 ///   stadium   the crowd (StadiumConditions); the light is always the scene's own;
 ///   pitch     flat, green (bounce and seam for the quicks) or dusty (low, slow, turning);
-///   venue     the stadium or the club ground (ClubGroundVenue).
+///   venue     the stadium or the club ground (ClubGroundVenue);
+///   teams     yours and theirs (TeamBook, TeamsScreen).
 /// </summary>
 public static class MatchSetup
 {
     private const string KeyBowling = "match_bowling", KeyType = "match_type", KeyCrowd = "match_crowd", KeyPitch = "match_pitch",
-                         KeyTime = "match_time", KeyVenue = "match_venue";
+                         KeyTime = "match_time", KeyVenue = "match_venue",
+                         KeyYours = "match_team_yours", KeyTheirs = "match_team_theirs";
 
     public static eBowlingLevel Bowling
     {
@@ -59,6 +61,28 @@ public static class MatchSetup
     {
         get => (eVenue)PlayerPrefs.GetInt(KeyVenue, (int)eVenue.Stadium);
         set { PlayerPrefs.SetInt(KeyVenue, (int)value); PlayerPrefs.Save(); }
+    }
+
+    /// The two sides (TeamBook ids): two IPL teams until others are picked. Empty in a match saved before
+    /// there were teams, which goes on with the names it had.
+    public static string YourTeam
+    {
+        get => PlayerPrefs.GetString(KeyYours, TeamBook.DefaultYours);
+        set { PlayerPrefs.SetString(KeyYours, value ?? ""); PlayerPrefs.Save(); }
+    }
+
+    public static string TheirTeam
+    {
+        get => PlayerPrefs.GetString(KeyTheirs, TeamBook.DefaultTheirs);
+        set { PlayerPrefs.SetString(KeyTheirs, value ?? ""); PlayerPrefs.Save(); }
+    }
+
+    /// A new match has two sides, and not the same one twice.
+    public static void NeedTeams()
+    {
+        if (TeamBook.Find(YourTeam) == null) YourTeam = TeamBook.DefaultYours;
+        if (TeamBook.Find(TheirTeam) == null || TheirTeam == YourTeam)
+            TheirTeam = YourTeam == TeamBook.DefaultTheirs ? TeamBook.DefaultYours : TeamBook.DefaultTheirs;
     }
 
     public static string Name(eBowlingLevel l) => l == eBowlingLevel.Easy ? "Easy" : l == eBowlingLevel.Medium ? "Medium"

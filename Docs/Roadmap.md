@@ -1,7 +1,7 @@
 # CricketVR: Full Backlog for Family Play
 
 **Drafted 2026-12-21, last updated 2026-12-23.** Steps 1 to 5 of the suggested order are built;
-step 5, the family extras, and batch 7, more fun for the bowler (both 2026-12-23), are still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
+step 5, the family extras, batch 7, more fun for the bowler, and the teams and watching (H7, H9), all 2026-12-23, are still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
 
 **Goal:** two family members play each other in Local Match (one bats in the headset, one bowls from the
 laptop), with most of the real rules of cricket working.
@@ -164,9 +164,9 @@ calibration is open, the game ignores every button except the ones that work the
 | H4 | Short first-time tutorial: grip, stance, first ball, running | M | D2 | |
 | H5 | Short formats: 1 over, 2 overs, last-over chase | S | | Done, needs a headset check. The laptop's own menu gets them once its page is published again |
 | H6 | Family tournament across several people | M | H3 | |
-| H7 | Teams with family names and chosen kit colors | M | | |
+| H7 | Two sets of real teams, with their squads and kit colors: the IPL's ten and the twelve Test nations | M | | Done 2026-12-23, needs a headset check. IPL teams are the default in every quick match. Where the squads come from: [TeamSources.md](TeamSources.md). Not done: teams of family names |
 | H8 | Team play: two or more people a side, passing the headset on each wicket | M | F7, H1 | |
-| H9 | Spectator view for a TV | M | A4 | |
+| H9 | Watch a match on a laptop: a Local Match, or a quick match on the headset, by code or found on the home network | M | A4 | Done 2026-12-23, needs a headset check. The public relay needs publishing again first; the home relay (`server/`) works now |
 
 ## I. Look, sound and atmosphere
 
@@ -205,6 +205,7 @@ calibration is open, the game ignores every button except the ones that work the
 5. **Family extras:** H1, H2, H5
 6. **Rules and fielding** (done 2026-12-23, not yet tried in a headset): F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10
 7. ~~**More for the bowler:** G1, G2, G3, G5, G6~~ Built 2026-12-23
+8. ~~**Teams and watching:** H7, H9~~ Built 2026-12-23
 
 Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4.
 

@@ -26,9 +26,15 @@ public class PauseScreen : MenuScreen
     [Tooltip("\"Swap batter\": only between balls of a match two people can share (RetireScreen).")]
     [SerializeField] private GameObject swapButton;
 
+    [Tooltip("\"Let others watch\": only in a quick match (WatchCast).")]
+    [SerializeField] private GameObject watchButton;
+    [Tooltip("The code to watch with, on a laptop.")]
+    [SerializeField] private TMPro.TextMeshProUGUI watchText;
+
     public override void OnShow()
     {
         Time.timeScale = 0f;
+        RefreshWatch();
         if (swapButton != null)
             swapButton.SetActive(RetireScreen.Offered);
         ShowConfirm(false);
@@ -53,6 +59,30 @@ public class PauseScreen : MenuScreen
     {
         if (Root != null)
             Root.Push("settings");
+    }
+
+    /// Others may watch this match on a laptop, or no longer.
+    public void OnWatch()
+    {
+        CricketVR.LocalMatch.WatchCast.Toggle();
+        RefreshWatch();
+    }
+
+    /// The code comes a moment after it is asked for.
+    private void Update() => RefreshWatch();
+
+    private void RefreshWatch()
+    {
+        if (watchButton == null || watchText == null)
+            return;
+        bool offered = CricketVR.LocalMatch.WatchCast.Offered;
+        if (watchButton.activeSelf != offered) watchButton.SetActive(offered);
+        string label = CricketVR.LocalMatch.WatchCast.Wanted ? "Stop letting others watch" : "Let others watch on a laptop";
+        var button = watchButton.GetComponentInChildren<TMPro.TextMeshProUGUI>(true);
+        if (button != null && button.text != label) button.text = label;
+        string words = CricketVR.LocalMatch.WatchCast.Words;
+        if (watchText.text != words) watchText.text = words;
+        if (watchText.gameObject.activeSelf != words.Length > 0) watchText.gameObject.SetActive(words.Length > 0);
     }
 
     public void OnSwapBatter()

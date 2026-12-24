@@ -72,11 +72,7 @@ public static class TestLookBuilder
             Debug.LogError("[TestLookBuilder] Resources/Models/David has no Hoody, Pants or Sneakers material: no whites made.");
             return null;
         }
-        var whites = new Material(kit) { name = "Test Whites" };
-        whites.mainTexture = null;       // one flat colour: the atlas would show through
-        if (whites.HasProperty("_BaseColor")) whites.SetColor("_BaseColor", TestLook.Whites);
-        if (whites.HasProperty("_Color")) whites.SetColor("_Color", TestLook.Whites);
-        return SceneObjectAssets.SaveMaterial(whites, Folder + "/Materials/Test Whites.mat");
+        return SceneObjectAssets.SaveMaterial(CricketerArt.PlainCloth("Test Whites", TestLook.Whites), Folder + "/Materials/Test Whites.mat");
     }
 
     private static Material SightScreen(Scene scene)

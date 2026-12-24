@@ -98,6 +98,11 @@ public class RunView : MonoBehaviour
     /// Between runs: a partner standing at the other end (a career has its own, PartnerBatter).
     private void Rest()
     {
+        if (HUD.Instance != null)
+        {
+            striker.Be(HUD.Instance.CurrentBatsman);
+            nonStriker.Be(HUD.Instance.CurrentRunner);
+        }
         striker.Show(false);
         nonStriker.Show(!CareerMatchSession.Active);
         nonStriker.Stand(new Vector3(PartnerStance.NonStrikerX, 0f, PartnerStance.NonStrikerZ), Vector3.right);

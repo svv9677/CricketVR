@@ -75,13 +75,10 @@ public static class TeamKitBuilder
         kit.trousers = trousers.ToArray();
     }
 
-    /// One flat colour (the atlas would show through) on a copy of the skin's own material.
+    /// One plain colour on the cricketer's cloth.
     private static Material Flat(SkinnedMeshRenderer skin, string asset, Color colour)
     {
-        var m = new Material(skin.sharedMaterial) { name = "Partner " + asset };
-        m.mainTexture = null;
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", colour);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", colour);
+        Material m = CricketerArt.PlainCloth("Partner " + asset, colour);
         return SceneObjectAssets.SaveMaterial(m, $"{Folder}/{asset}.mat");
     }
 

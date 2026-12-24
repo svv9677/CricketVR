@@ -475,7 +475,7 @@ public static class LocalMatchSceneBuilder
         so.FindProperty("teamSheet").objectReferenceValue = AssetDatabase.LoadAssetAtPath<TeamSheet>("Assets/Resources/Data/QuickPlayTeams.asset");
 
         // 1. Setup Panel (centred card)
-        GameObject setup = MakePanel(root, "SetupPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(780f, 840f), Vector2.zero, BgCard);
+        GameObject setup = MakePanel(root, "SetupPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(1060f, 1000f), Vector2.zero, BgCard);
         VerticalLayoutGroup setupCol = AddVLayout(setup, 12f, 28);
         MakeLabel(setup.transform, "CricketVR — Local Match Setup", 34f, FontStyles.Bold, Color.white, 48f);
         MakeLabel(setup.transform, vr ? "You bowl first, in this headset. The batter enters the 4-digit code in the other one." : "Create a room on your laptop, then enter the 4-digit code in Meta Quest VR.", 18f, FontStyles.Normal, new Color(0.7f, 0.78f, 0.88f), 28f);
@@ -499,7 +499,15 @@ public static class LocalMatchSceneBuilder
             hso.ApplyModifiedProperties();
         }
 
+        // Each player's team, under his name.
+        Transform teamsRow = MakeHRow(setup.transform, "Teams", 108f, 12f);
+        TeamCarousel team1 = TeamCarouselBuilder.Build(teamsRow, "Team 1", 3, 108f);
+        TeamCarousel team2 = TeamCarouselBuilder.Build(teamsRow, "Team 2", 3, 108f);
+        so.FindProperty("team1Carousel").objectReferenceValue = team1;
+        so.FindProperty("team2Carousel").objectReferenceValue = team2;
+
         Transform r1 = MakeHRow(setup.transform, "Row1", 52f, 10f);
+        so.FindProperty("teamSetLabel").objectReferenceValue = MakeActionBtn(r1, "Teams: IPL", BgBtn, app.OnCycleTeamSet);
         TextMeshProUGUI batFirstLbl = MakeActionBtn(r1, "Bats First: Player 1", BgBtn, app.OnToggleBatFirst);
         batFirstLbl.transform.parent.gameObject.SetActive(!vr);
         TextMeshProUGUI oversLbl = MakeActionBtn(r1, "Overs: 5", BgBtn, app.OnCycleOvers);
@@ -523,6 +531,23 @@ public static class LocalMatchSceneBuilder
         MakeActionBtn(setup.transform, "CREATE ROOM", AccentGreen, app.OnCreateRoom, 64f, 24f);
         if (vr)
             MakeActionBtn(setup.transform, "Back to the menu", BgBtn, headset.OnLeave, 50f, 18f);
+        else
+        {
+            // Or only watch (WebMatchWatch).
+            Transform watchRow = MakeHRow(setup.transform, "Watch", 52f, 10f);
+            so.FindProperty("watchInput").objectReferenceValue = MakeInput(watchRow, "Match code (or none, to look on this network)", "");
+            MakeActionBtn(watchRow, "WATCH A MATCH", AccentBlue, app.OnWatch, 50f, 20f, 260f);
+            Transform listRow = MakeHRow(setup.transform, "Matches", 48f, 10f);
+            var found = new GameObject[4];
+            var foundLabels = new TextMeshProUGUI[4];
+            for (int i = 0; i < found.Length; i++)
+            {
+                found[i] = MakeIntBtn(listRow, "Match", AccentAmber, app.OnWatchListed, i, 46f, 15f, out foundLabels[i]).gameObject;
+                found[i].SetActive(false);
+            }
+            SetArrayProp(so, "watchList", found);
+            SetArrayProp(so, "watchListLabels", foundLabels);
+        }
 
         // 2. Lobby Panel
         GameObject lobby = MakePanel(root, "LobbyPanel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(680f, 440f), Vector2.zero, BgCard);
@@ -547,7 +572,10 @@ public static class LocalMatchSceneBuilder
         TextMeshProUGUI statusLbl = MakeLabel(topBar.transform, "Innings 1", 20f, FontStyles.Normal, new Color(0.80f, 0.88f, 0.96f), 50f, TextAlignmentOptions.MidlineLeft, 500f);
         TextMeshProUGUI roomPill = MakeLabel(topBar.transform, "ROOM ----", 20f, FontStyles.Bold, new Color(0.22f, 0.74f, 0.97f), 50f, TextAlignmentOptions.Center, 165f);
         Button aiBowlBtn = MakeActionBtnObj(topBar.transform, "AI Bowl: OFF", BgBtn, app.OnToggleAiBowling, 48f, 18f, out TextMeshProUGUI aiBowlLbl, 175f);
-        MakeActionBtn(topBar.transform, "Field Radar", AccentBlue, app.OnToggleFieldRadar, 48f, 18f, 175f);
+        GameObject radarBtn = MakeActionBtn(topBar.transform, "Field Radar", AccentBlue, app.OnToggleFieldRadar, 48f, 18f, 175f).transform.parent.gameObject;
+        GameObject stopBtn = MakeActionBtn(topBar.transform, "Stop watching", BgBtn, app.OnStopWatching, 48f, 18f, 175f).transform.parent.gameObject;
+        stopBtn.SetActive(false);
+        so.FindProperty("stopWatchingButton").objectReferenceValue = stopBtn;
         if (vr)
             MakeActionBtn(topBar.transform, "Leave", BgBtn, headset.OnLeave, 48f, 18f, 110f);
 
@@ -637,6 +665,8 @@ public static class LocalMatchSceneBuilder
         Transform remRow = MakeHRow(overOverlay.transform, "RematchRow", 56f, 12f);
         MakeBoolBtn(remRow, "Play Again (Swap Sides)", AccentGreen, app.OnRematchClicked, true, 54f, 18f);
         MakeBoolBtn(remRow, "Play Again (Same Order)", AccentBlue, app.OnRematchClicked, false, 54f, 18f);
+
+        SetArrayProp(so, "playersOnly", new[] { aiBowlBtn.gameObject, radarBtn, remRow.gameObject });
 
         // Appeals and reviews, under the top bar; and where the next throw goes (WebMatchApp).
         GameObject appealBar = MakePanel(root, "AppealBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(640f, 130f), new Vector2(-230f, -150f), BgCard);

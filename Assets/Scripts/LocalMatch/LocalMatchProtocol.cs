@@ -49,6 +49,10 @@ namespace CricketVR.LocalMatch
         public int build;
         /// The bowler is in a headset too (HeadsetBowler): the two change jobs at the innings break.
         public bool headset;
+        /// Each player's side (TeamBook ids); empty from a page without teams.
+        public string team1 = "", team2 = "";
+        /// Nobody bowls from outside: a quick match on the headset, sent out to be watched (WatchCast).
+        public bool solo;
 
         public bool IsLastOver => lastOverTarget > 0;
         /// "5 overs", "1 over", "Last over: 12 to win".
@@ -107,6 +111,8 @@ namespace CricketVR.LocalMatch
         public int target;                      // 0 in innings 1 / SO1; runs+1 in chase
         public string battingPlayer = "Player 1";
         public string bowlingPlayer = "Player 2";
+        /// The man on strike and the bowler, of the teams playing.
+        public string batterName = "", bowlerName = "";
         public int battingHand = (int)eBattingStyle.RightHanded;
         public int runs;
         public int wickets;
@@ -181,6 +187,12 @@ namespace CricketVR.LocalMatch
         };
     }
 
+    [Serializable]
+    public class LocalMatchListing
+    {
+        public string code = "", label = "";
+    }
+
     /// <summary>
     /// Flat JSON envelope compatible with Unity's JsonUtility for all control-plane messages.
     /// </summary>
@@ -216,6 +228,7 @@ namespace CricketVR.LocalMatch
         public LocalBallResult ballResult;
         public LocalReview review;
         public LocalBallReport report;  // ball_report
+        public LocalMatchListing[] matches;   // matches: what is being played on this network
     }
 
     /// <summary>

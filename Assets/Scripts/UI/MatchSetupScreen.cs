@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>
 /// Match Setup: set a total or chase one, how good the bowling is, the bat shield (bat width -
 /// GameSettings.Difficulty, the same setting as Settings > Batting) and which hand you bat. Since
-/// 2026-11-09 it is step 1 of Quick Play's New Game for the length chosen there (QuickPlayScreen):
-/// Next goes to step 2, the ground (CustomiseScreen), whose Start Match plays it. Built by
+/// 2026-11-09 it is a step of Quick Play's New Game for the length chosen there (QuickPlayScreen),
+/// after the teams (TeamsScreen): Next goes to the last, the ground (CustomiseScreen), whose Start Match plays it. Built by
 /// Tools > CricketVR > Build Menu Prefabs; nothing made at runtime.
 /// </summary>
 public class MatchSetupScreen : MenuScreen
@@ -38,14 +38,23 @@ public class MatchSetupScreen : MenuScreen
                 ? (MatchSetup.Type == eMatchType.Chase ? "A Test: the AI bats first. Two innings each, five days." :
                                                          "A Test: you bat first. Two innings each, five days; declare when you like.")
                 : MatchSetup.Type == eMatchType.Chase
-                ? $"The AI bats first (it usually makes about {AIInnings.Typical(overs, MatchSetup.Bowling)}); you chase it."
-                : "Set a total in your overs, then the AI chases it.";
+                ? $"{Them} first (it usually makes about {AIInnings.Typical(overs, MatchSetup.Bowling)}); you chase it."
+                : $"Set a total in your overs, then {(TeamBook.Find(MatchSetup.TheirTeam)?.name ?? "the other side")} chase it.";
         if (bowling != null) bowling.SetValueWithoutNotify((int)MatchSetup.Bowling);
         if (bowlingHint != null) bowlingHint.text = MatchSetup.Hint(MatchSetup.Bowling);
         if (shield != null) shield.SetValueWithoutNotify(Mathf.Clamp((int)GameSettings.Difficulty - 1, 0, 2));
         if (shieldHint != null) shieldHint.text = ShieldHint(GameSettings.Difficulty);
         if (stepTitle != null) stepTitle.text = $"New {MatchFormat.MatchName(MatchFormat.Current)}";
         if (hand != null) hand.SetValueWithoutNotify(GameSettings.BattingStyle == eBattingStyle.LeftHanded ? 1 : 0);
+    }
+
+    private static string Them
+    {
+        get
+        {
+            SquadTeam t = TeamBook.Find(MatchSetup.TheirTeam);
+            return t != null ? $"{t.name} bat" : "The AI bats";
+        }
     }
 
     public static string LastOverHint(eBowlingLevel level)
@@ -75,7 +84,7 @@ public class MatchSetupScreen : MenuScreen
     public void OnStartMatch() => QuickPlaySlots.StartNew();
     public void OnHand(int i) { GameSettings.BattingStyle = i == 1 ? eBattingStyle.LeftHanded : eBattingStyle.RightHanded; Refresh(); }
 
-    /// Step 2: the ground.
+    /// The last step: the ground.
     public void OnNext()
     {
         if (Root != null)

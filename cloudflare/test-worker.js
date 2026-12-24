@@ -7,7 +7,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const WebSocket = require('ws');
-const { abuseCases } = require('../server/test');
+const { abuseCases, watchCases } = require('../server/test');
 
 const BASE_URL = process.env.TEST_BASE_URL || 'http://127.0.0.1:8787';
 const WS_URL = BASE_URL.replace(/^http/, 'ws');
@@ -147,6 +147,7 @@ async function run() {
   assert.deepStrictEqual(rejoined.lastField, field);
 
   // The worker's quiet limit is fixed at 35 s.
+  await watchCases(WS_URL, false);
   await abuseCases(WS_URL, created, 36000);
 
   web.send(JSON.stringify({ type: 'leave_room' }));

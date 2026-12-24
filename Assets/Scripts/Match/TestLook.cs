@@ -90,6 +90,12 @@ public class TestLook : MonoBehaviour
         string n = skin.name;
         if (!n.Contains("Hoody") && !n.Contains("Pants") && !n.Contains("Sneakers"))
             return false;
+        return IsFielders(skin);
+    }
+
+    /// One of the fielding side's meshes: not an umpire's, nor a batter's.
+    internal static bool IsFielders(SkinnedMeshRenderer skin)
+    {
         return skin.GetComponentInParent<Umpire>() == null && skin.GetComponentInParent<PartnerBatter>() == null &&
                skin.GetComponentInParent<RunnerFigure>() == null && skin.GetComponentInParent<BattingSide>() == null;
     }

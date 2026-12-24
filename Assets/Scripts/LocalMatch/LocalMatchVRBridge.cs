@@ -20,35 +20,14 @@ namespace CricketVR.LocalMatch
         private const string MatchScene = "CricketVR";
         private const string HomeScene = "Splash";
         private const string CardResource = "Prefabs/UI/ResultCard";
-        private const float LiveTelemetryInterval = 1f / 40f;   // 40 Hz while ball is live for smooth WebGL playback
-        // 30 Hz between balls. At 10 Hz the batter's bat and head reached the browser as ten straight-line
-        // segments a second, which looked choppy on the live view while the bowler was choosing a ball.
-        private const float IdleTelemetryInterval = 1f / 30f;
 
         public static LocalMatchVRBridge Instance { get; private set; }
         public static bool AllowStartBallNow { get; private set; }
 
-        private struct CachedActorRig
-        {
-            public Transform root;
-            public Transform visible;
-            public Transform[] bones;
-            public byte role;
-        }
-
         private LocalMatchClient client;
-        private readonly LocalTelemetryFrame frame = new LocalTelemetryFrame();
-        private readonly List<Transform> stumpPieces = new List<Transform>();
-        private readonly List<AnimatedFielder> fielders = new List<AnimatedFielder>();
-        private readonly List<CachedActorRig> cachedActors = new List<CachedActorRig>(LocalTelemetryFrame.MaxActors);
-        private readonly Dictionary<Transform, Transform[]> actorBonesCache = new Dictionary<Transform, Transform[]>();
+        private readonly LivePictures pictures = new LivePictures();
+        private List<AnimatedFielder> fielders => pictures.Fielders;
         private int aiDeliverySeq;
-        private float nextTelemetryAt;
-        private float ballStartedAt;
-        private bool ballHasContact;
-        private float ballContactTime;
-        private Vector3 ballContactPoint;
-        private bool ballReleased;
         private int lastRuns, lastWickets, lastLegal, lastOvers;
         private int foursThisInnings, sixesThisInnings;
         private bool scoredThisBall;
@@ -134,7 +113,7 @@ namespace CricketVR.LocalMatch
             CameraReplay.ReviewStarted += OnReviewStarted;
             CameraReplay.ReviewEnded += OnReviewEnded;
 
-            CacheSceneActors();
+            pictures.FindActors();
 
             // Sync match state & starting bowler/field.
             LocalMatchState st = LocalMatchSession.Machine.State;
@@ -184,52 +163,6 @@ namespace CricketVR.LocalMatch
 
             if (Instance == this)
                 Instance = null;
-        }
-
-        private void CacheSceneActors()
-        {
-            fielders.Clear();
-            foreach (AnimatedFielder f in AnimatedFielder.All)
-                if (f != null && !f.IsBowler && f.isActiveAndEnabled && f.gameObject.activeInHierarchy)
-                    fielders.Add(f);
-            fielders.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
-
-            stumpPieces.Clear();
-            // Batting end first, as the browser's scene lists them (LocalMatchSceneBuilder).
-            Stumps[] ends = FindObjectsByType<Stumps>(FindObjectsSortMode.None);
-            System.Array.Sort(ends, (a, b) => b.transform.position.x.CompareTo(a.transform.position.x));
-            foreach (Stumps stumps in ends)
-            {
-                foreach (Rigidbody rb in stumps.GetComponentsInChildren<Rigidbody>(true))
-                    if (stumpPieces.Count < LocalTelemetryFrame.MaxStumps)
-                        stumpPieces.Add(rb.transform);
-            }
-
-            RebuildCachedActors();
-        }
-
-        private void RebuildCachedActors()
-        {
-            cachedActors.Clear();
-            if (AnimatedBowler.Instance != null && cachedActors.Count < LocalTelemetryFrame.MaxActors)
-                AddCachedActor(AnimatedBowler.Instance.transform, 0);
-            if (Main.Instance != null && Main.Instance.theKeeper != null && cachedActors.Count < LocalTelemetryFrame.MaxActors)
-                AddCachedActor(Main.Instance.theKeeper.transform, 1);
-            for (int i = 0; i < fielders.Count && cachedActors.Count < LocalTelemetryFrame.MaxActors; i++)
-                if (fielders[i] != null)
-                    AddCachedActor(fielders[i].transform, 2);
-        }
-
-        private void AddCachedActor(Transform root, byte role)
-        {
-            Transform vis = ResolveVisibleRig(root);
-            cachedActors.Add(new CachedActorRig
-            {
-                root = root,
-                visible = vis,
-                bones = ResolveBones(vis, null),
-                role = role,
-            });
         }
 
         private void ApplyAiBowlingMode(bool enabled, bool pushState)
@@ -295,9 +228,7 @@ namespace CricketVR.LocalMatch
                 LocalMatchSession.PendingDelivery = null;
                 scoredThisBall = false;
                 awaitingNextBallScore = true;
-                ballStartedAt = Time.time;
-                ballHasContact = false;
-                ballReleased = false;
+                pictures.BallStarted();
                 NoBalls.ForceNext = false;
                 bowled = null;
 
@@ -333,9 +264,7 @@ namespace CricketVR.LocalMatch
             LocalMatchSession.BowlerLockedBall = false;
             scoredThisBall = false;
             awaitingNextBallScore = true;
-            ballStartedAt = Time.time;
-            ballHasContact = false;
-            ballReleased = false;
+            pictures.BallStarted();
 
             LocalDeliveryCommand cmd = LocalMatchSession.PendingDelivery;
             if (HUD.Instance != null)
@@ -521,7 +450,7 @@ namespace CricketVR.LocalMatch
             if (field == null || field.xs == null || field.zs == null)
                 return;
             if (fielders.Count == 0)
-                CacheSceneActors();
+                pictures.FindActors();
             if (fielders.Count == 0)
                 return;
 
@@ -561,15 +490,7 @@ namespace CricketVR.LocalMatch
 
         // ---- Game State, Scoring & Innings Progression ---------------------------------------------
 
-        private void OnShotStruck(ShotInfo info)
-        {
-            if (ballHasContact) return;
-            ballHasContact = true;
-            ballContactTime = Time.time - ballStartedAt;
-            ballContactPoint = Main.Instance != null && Main.Instance.theBall != null
-                ? Main.Instance.theBall.transform.position
-                : Vector3.zero;
-        }
+        private void OnShotStruck(ShotInfo info) => pictures.Struck();
 
         private void OnBallScored(BallOutcome outcome)
         {
@@ -583,40 +504,10 @@ namespace CricketVR.LocalMatch
 
         private void OnAppeal(Appeal.Notice n)
         {
-            bool bowlers = n.side == eReviewSide.Fielding;
-            // Words for him, not for the batter with the headset on.
-            string caption = !n.offered ? n.caption : bowlers ? n.caption.Replace(".  Bowler may review", "") : "LBW. The batter may ask for a review";
-            client?.Send(new LocalWireMessage
-            {
-                type = "appeal",
-                review = new LocalReview
-                {
-                    title = n.title, caption = caption, mayAsk = n.offered && bowlers, seconds = n.seconds,
-                    bowlerLeft = Reviews.Fielding, batterLeft = Reviews.Batting,
-                },
-            });
+            client?.Send(LivePictures.Appeal(n));
         }
 
-        private void OnReviewStarted(CameraReplay.ReviewView v)
-        {
-            var r = new LocalReview
-            {
-                from = v.shot.from - ballStartedAt, to = v.shot.to - ballStartedAt, speed = v.shot.speed, fov = v.shot.fov,
-                eye = v.shot.eye, at = v.shot.at, tracking = v.tracking, bowlerLeft = Reviews.Fielding, batterLeft = Reviews.Batting,
-            };
-            if (v.tracking)
-            {
-                r.path = v.path.ToArray();
-                r.ahead = v.ahead.ToArray();
-                r.pitching = (int)v.read.pitching;
-                r.impact = (int)v.read.impact;
-                r.wickets = (int)v.read.wickets;
-                r.pitchingText = v.read.pitchingText;
-                r.impactText = v.read.impactText;
-                r.wicketsText = v.read.wicketsText;
-            }
-            client?.Send(new LocalWireMessage { type = "review_show", review = r });
-        }
+        private void OnReviewStarted(CameraReplay.ReviewView v) => client?.Send(pictures.Review(v));
 
         private void OnReviewEnded() => client?.Send(new LocalWireMessage { type = "review_end" });
 
@@ -627,7 +518,7 @@ namespace CricketVR.LocalMatch
 
             if (main.gameState == eGameState.InGame_DeliverBall)
             {
-                ballReleased = true;
+                pictures.Released = true;
             }
             else if (main.gameState == eGameState.InGame_ResetToReady && awaitingNextBallScore)
             {
@@ -696,9 +587,10 @@ namespace CricketVR.LocalMatch
                 ? ball.lastPitchPoint.x
                 : (cmd != null ? cmd.pitchX + cmd.scatterPitch : 5f);
             float actualLineZ = ball != null && !float.IsNaN(ball.lastLineAtStumps)
-                ? BallLedgerMath.LineInBatterFrame(ball.lastLineAtStumps, LeftHandedNow)   // the bowler's map is the batter's way round
+                ? BallLedgerMath.LineInBatterFrame(ball.lastLineAtStumps, LivePictures.LeftHanded)   // the bowler's map is the batter's way round
                 : (cmd != null ? cmd.lineZ + cmd.scatterLine : 0f);
 
+            LivePictures.Names(st);
             var result = new LocalBallResult
             {
                 seq = cmd != null ? cmd.seq : 0,
@@ -732,22 +624,13 @@ namespace CricketVR.LocalMatch
             }
         }
 
-        private static bool LeftHandedNow =>
-            (Main.Instance != null ? Main.Instance.BattingStyle : GameSettings.BattingStyle) == eBattingStyle.LeftHanded;
-
         /// The ball, measured (BallLedger): what the bowler is told about it. Its own message, as the
         /// measuring may finish before the scoring or after it.
         private void OnFaced(BallRecord r)
         {
-            if (r.end == eBallEnd.Dead || Main.Instance == null)
-                return;
-            Ball ball = Main.Instance.theBallScript;
-            Vector3 pitch = ball != null ? ball.lastPitchPoint : new Vector3(float.NaN, 0f, 0f);
-            client?.Send(new LocalWireMessage
-            {
-                type = "ball_report",
-                report = BallReports.Make(r, bowled, pitch.x, BallLedgerMath.LineInBatterFrame(pitch.z, LeftHandedNow)),
-            });
+            LocalBallReport report = LivePictures.Report(r, bowled);
+            if (report != null)
+                client?.Send(new LocalWireMessage { type = "ball_report", report = report });
         }
 
         private void RememberScore(HUD hud)
@@ -774,6 +657,7 @@ namespace CricketVR.LocalMatch
         {
             if (LocalMatchSession.Machine == null || client == null || !client.IsConnected)
                 return;
+            LivePictures.Names(LocalMatchSession.Machine.State);
             client.Send(new LocalWireMessage
             {
                 type = "match_state",
@@ -794,149 +678,7 @@ namespace CricketVR.LocalMatch
             }
         }
 
-        private void LateUpdate()
-        {
-            if (client == null || !client.IsConnected || Main.Instance == null)
-                return;
-
-            eGameState gs = Main.Instance.gameState;
-            bool live = gs != eGameState.InGame_Ready && gs != eGameState.None && gs != eGameState.InMenu;
-            float interval = live ? LiveTelemetryInterval : IdleTelemetryInterval;
-            float now = Time.unscaledTime;
-            if (now < nextTelemetryAt)
-                return;
-            // Advance by fixed interval so packet cadence doesn't drift when frames vary slightly.
-            nextTelemetryAt = (now - nextTelemetryAt > interval * 2f) ? now + interval : nextTelemetryAt + interval;
-
-            PackAndSendTelemetry(Main.Instance);
-        }
-
-        private void PackAndSendTelemetry(Main main)
-        {
-            frame.flags = 0;
-            frame.Released = ballReleased;
-            frame.HasContact = ballHasContact;
-            frame.BallVisible = main.theBall != null && main.theBall.activeInHierarchy;
-            frame.LeftArm = AnimatedBowler.Instance != null && AnimatedBowler.Instance.LeftArm;
-            frame.gameState = (byte)main.gameState;
-            frame.time = Time.time - ballStartedAt;
-
-            if (main.theBall != null)
-            {
-                frame.ballPos = main.theBall.transform.position;
-                frame.ballVel = main.theBallRigidBody != null ? main.theBallRigidBody.linearVelocity : Vector3.zero;
-            }
-            if (main.theBat != null)
-            {
-                Transform bat = RunView.BatPose(main.theBat.transform);   // the runner's, while they run
-                frame.batPos = bat.position;
-                frame.batRot = bat.rotation;
-            }
-            Camera eye = Camera.main;
-            if (eye != null)
-            {
-                RunView.Head(eye.transform, out frame.headPos, out frame.headRot);
-            }
-            frame.contactPoint = ballContactPoint;
-            frame.contactTime = ballContactTime;
-
-            if (cachedActors.Count == 0)
-                RebuildCachedActors();
-
-            int idx = 0;
-            for (int i = 0; i < cachedActors.Count && idx < LocalTelemetryFrame.MaxActors; i++)
-            {
-                CachedActorRig rig = cachedActors[i];
-                if (rig.root == null) continue;
-                Transform vis = rig.visible;
-                Transform[] bones = rig.bones;
-                if (vis == null || !vis.gameObject.activeInHierarchy)
-                {
-                    vis = ResolveVisibleRig(rig.root);
-                    bones = ResolveBones(vis, null);
-                    rig.visible = vis;
-                    rig.bones = bones;
-                    cachedActors[i] = rig;
-                }
-                if (vis == null) continue;
-                CaptureCachedActorIntoFrame(idx++, vis, bones, rig.role);
-            }
-            frame.actorCount = idx;
-
-            bool disturbed = main.gameState == eGameState.InGame_Bowled || main.gameState == eGameState.InGame_BowledLoop ||
-                             RunPlay.Out != eRunOut.NotOut;
-            frame.StumpsDisturbed = disturbed;
-            if (disturbed)
-            {
-                int sc = Mathf.Min(stumpPieces.Count, LocalTelemetryFrame.MaxStumps);
-                frame.stumpCount = sc;
-                for (int i = 0; i < sc; i++)
-                {
-                    Transform t = stumpPieces[i];
-                    frame.stumps[i] = new LocalTelemetryStump { position = t.position, rotation = t.rotation };
-                }
-            }
-            else
-            {
-                frame.stumpCount = 0;
-            }
-
-            client.SendBinary(frame.Encode());
-        }
-
-        /// <summary>
-        /// Returns the FielderLook visible copy if one is active (Bowler and Keeper render as their
-        /// Ch28 sibling copies posed by FielderLook every LateUpdate), otherwise the actor itself.
-        /// </summary>
-        private static Transform ResolveVisibleRig(Transform actorRoot)
-        {
-            if (actorRoot == null) return null;
-            FielderLook fl = actorRoot.GetComponentInChildren<FielderLook>();
-            if (fl != null && fl.Look != null && fl.Look.gameObject.activeInHierarchy)
-                return fl.Look;
-            return actorRoot;
-        }
-
-        private void CaptureCachedActorIntoFrame(int actorSlot, Transform t, Transform[] bones, byte role)
-        {
-            var a = new LocalTelemetryActor
-            {
-                position = t.position,
-                rotation = t.rotation,
-                role = role,
-                hasBones = (byte)(bones != null ? 1 : 0),
-                hipsLocalPos = bones != null && bones[0] != null ? bones[0].localPosition : Vector3.zero,
-            };
-            frame.actors[actorSlot] = a;
-
-            if (bones != null)
-            {
-                int baseIdx = actorSlot * LocalTelemetryBones.Count;
-                for (int b = 0; b < LocalTelemetryBones.Count; b++)
-                    frame.boneLocalRots[baseIdx + b] = bones[b] != null ? bones[b].localRotation : Quaternion.identity;
-            }
-        }
-
-        private Transform[] ResolveBones(Transform root, Animator anim)
-        {
-            if (root == null) return null;
-            if (actorBonesCache.TryGetValue(root, out Transform[] cached))
-                return cached;
-            if (anim == null) anim = root.GetComponentInChildren<Animator>();
-            if (anim == null || !anim.isHuman)
-            {
-                actorBonesCache[root] = null;
-                return null;
-            }
-            // The bowler's laptop sees the whole field: one out of the batter's sight must still move, or
-            // his bones stay in the T-pose and that is what gets sent (fielders: AnimatedFielder.KeepAnimating).
-            anim.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            var bones = new Transform[LocalTelemetryBones.Count];
-            for (int b = 0; b < LocalTelemetryBones.Count; b++)
-                bones[b] = anim.GetBoneTransform(LocalTelemetryBones.Tracked[b]);
-            actorBonesCache[root] = bones;
-            return bones;
-        }
+        private void LateUpdate() => pictures.Tick(client);
 
         // ---- Innings Swap / Super Over / Match Over VR Card ----------------------------------------
 

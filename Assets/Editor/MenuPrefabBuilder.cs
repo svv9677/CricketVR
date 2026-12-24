@@ -82,7 +82,7 @@ public static class MenuPrefabBuilder
             LocalMatchMenuBuilder.Build(panel.transform),
             FamilyMenuBuilder.BuildList(panel.transform), FamilyMenuBuilder.BuildEdit(panel.transform),
             FamilyMenuBuilder.BuildName(panel.transform),
-            BuildMatchSetup(panel.transform), BuildCustomise(panel.transform),
+            TeamsMenuBuilder.Build(panel.transform), BuildMatchSetup(panel.transform), BuildCustomise(panel.transform),
             CareerMenuBuilder.BuildSlots(panel.transform), CareerMenuBuilder.BuildCreatePlayer(panel.transform),
             CareerMenuBuilder.BuildCreateLook(panel.transform), CareerMenuBuilder2.BuildHub(panel.transform),
             CareerDeckPrematch.Build(panel.transform),
@@ -200,9 +200,9 @@ public static class MenuPrefabBuilder
         Transform column = ScreenColumn(parent, "MatchSetupScreen", out GameObject go);
         MatchSetupScreen screen = go.AddComponent<MatchSetupScreen>();
         SetScreenName(screen, "setup");
-        // Step 1 of Quick Play's New Game: its length is the slot's (QuickPlayScreen), so no overs here.
+        // A step of Quick Play's New Game, after the teams (TeamsMenuBuilder): its length is the slot's (QuickPlayScreen), so no overs here.
         TextMeshProUGUI stepTitle = WorldPanelBuilder.Text(column, "New match", UIStyle.TitleSize, FontStyles.Bold, UIStyle.Text, 58f);
-        WorldPanelBuilder.Text(column, "Step 1 of 2: the match and how you bat", UIStyle.HintSize, FontStyles.Normal, UIStyle.TextMuted, 30f);
+        WorldPanelBuilder.Text(column, "Step 2 of 3: the match and how you bat", UIStyle.HintSize, FontStyles.Normal, UIStyle.TextMuted, 30f);
         UIControls.Divider(column);
 
         WorldPanelBuilder.Section(column, "Match");
@@ -242,7 +242,7 @@ public static class MenuPrefabBuilder
         CustomiseScreen screen = go.AddComponent<CustomiseScreen>();
         SetScreenName(screen, "customise");
         TextMeshProUGUI stepTitle = WorldPanelBuilder.Text(column, "New match", UIStyle.TitleSize, FontStyles.Bold, UIStyle.Text, 58f);
-        WorldPanelBuilder.Text(column, "Step 2 of 2: the ground", UIStyle.HintSize, FontStyles.Normal, UIStyle.TextMuted, 30f);
+        WorldPanelBuilder.Text(column, "Step 3 of 3: the ground", UIStyle.HintSize, FontStyles.Normal, UIStyle.TextMuted, 30f);
         UIControls.Divider(column);
 
         WorldPanelBuilder.Section(column, "Ground");
@@ -255,6 +255,8 @@ public static class MenuPrefabBuilder
         WorldPanelBuilder.Section(column, "Time of day");
         SegmentedControl time = UIControls.Segmented(column, new[] { "Afternoon", "Golden hour", "Night" }, screen.OnTimeOfDay);
         TextMeshProUGUI timeHint = Hint(column);
+        WorldPanelBuilder.Section(column, "Watch on a laptop");
+        SegmentedControl spectators = UIControls.Segmented(column, new[] { "Off", "On: code on the pause card" }, screen.OnSpectators);
 
         UIControls.Divider(column);
         Transform actions = WorldPanelBuilder.Column(column, false, UIStyle.Gap);
@@ -270,6 +272,7 @@ public static class MenuPrefabBuilder
         so.FindProperty("pitchHint").objectReferenceValue = pitchHint;
         so.FindProperty("timeOfDay").objectReferenceValue = time;
         so.FindProperty("timeHint").objectReferenceValue = timeHint;
+        so.FindProperty("spectators").objectReferenceValue = spectators;
         so.ApplyModifiedProperties();
         return screen;
     }
@@ -327,7 +330,9 @@ public static class MenuPrefabBuilder
         Button resume = UIControls.ActionButton(actions, "Resume", screen.OnResume, true);
         resume.colors = UIStyle.MenuColors(true);
         UIControls.ActionButton(actions, "Settings", screen.OnSettings, false);
+        Button watch = UIControls.ActionButton(actions, "Let others watch on a laptop", screen.OnWatch, false);
         UIControls.ActionButton(actions, "Main Menu", screen.OnMainMenu, false);
+        TextMeshProUGUI watchText = WorldPanelBuilder.Text(actions, "", UIStyle.HintSize, FontStyles.Normal, UIStyle.Text, 30f);
 
         // The confirm row, hidden until Main Menu is pressed.
         Transform confirm = WorldPanelBuilder.Column(column, true, UIStyle.Gap);
@@ -343,6 +348,8 @@ public static class MenuPrefabBuilder
         so.FindProperty("confirmOnLeave").boolValue = true;
         so.FindProperty("confirmRow").objectReferenceValue = confirm.gameObject;
         so.FindProperty("actionRow").objectReferenceValue = actions.gameObject;
+        so.FindProperty("watchButton").objectReferenceValue = watch.gameObject;
+        so.FindProperty("watchText").objectReferenceValue = watchText;
         so.ApplyModifiedProperties();
         RetireMenuBuilder.AddButton(screen);
         return screen;

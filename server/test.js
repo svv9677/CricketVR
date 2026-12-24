@@ -26,13 +26,97 @@ function connect(url) {
   });
 }
 
-async function ask(url, payload) {
+async function askOnce(url, payload) {
   const ws = await connect(url);
   ws.send(JSON.stringify(payload));
   return { ws, reply: (await ws.nextMessage()).json };
 }
 
+const ask = askOnce;
 const pause = (ms) => new Promise((res) => setTimeout(res, ms));
+
+// Watching: a copy of the match, no say in it, and no place taken. Used by the worker's test too.
+async function watchCases(url, atHome) {
+  const opened = [];
+  const ask = async (...a) => { const r = await askOnce(...a); opened.push(r.ws); return r; };
+  const create = { type: 'create_room', config: { player1: 'Tarun', player2: 'Alex' } };
+  const { ws: web, reply: made } = await ask(url, create);
+  const code = made.code;
+  const early = await ask(url, { type: 'watch_room', code });
+  assert.strictEqual(early.reply.type, 'room_joined');
+  assert.strictEqual(early.reply.role, 'watch');
+  assert.strictEqual(early.reply.token, undefined, 'no claim on a place');
+  assert.strictEqual(early.reply.config.player1, 'Tarun');
+  assert.strictEqual(early.reply.peerConnected, false);
+
+  // The batter's place is still free, and the watcher hears him come in.
+  const { ws: vr, reply: joined } = await ask(url, { type: 'join_room', code, role: 'vr' });
+  assert.strictEqual(joined.type, 'room_joined');
+  assert.strictEqual((await web.nextMessage()).json.type, 'peer_status');
+  assert.strictEqual((await early.ws.nextMessage()).json.connected, true);
+
+  // Pictures and the score reach both; the players' claims on the room do not.
+  const picture = Buffer.from([1, 2, 3, 4]);
+  vr.send(picture, { binary: true });
+  assert.deepStrictEqual((await web.nextMessage()).data, picture);
+  assert.deepStrictEqual((await early.ws.nextMessage()).data, picture);
+  vr.send(JSON.stringify({ type: 'swap_roles', reason: joined.token }));
+  assert.strictEqual((await web.nextMessage()).json.type, 'swap_roles');
+  const state = { runs: 12 };
+  vr.send(JSON.stringify({ type: 'match_state', state }));
+  assert.deepStrictEqual((await web.nextMessage()).json.state, state);
+  assert.deepStrictEqual((await early.ws.nextMessage()).json, { type: 'match_state', state }, 'swap_roles was not passed on');
+
+  // Nothing a watcher sends gets to a player, or changes the match for the next to look in.
+  early.ws.send(JSON.stringify({ type: 'match_state', state: { runs: 999 } }));
+  early.ws.send(picture, { binary: true });
+  early.ws.send(JSON.stringify({ type: 'ping', t: 5 }));
+  assert.strictEqual((await early.ws.nextMessage()).json.type, 'pong');
+  const late = await ask(url, { type: 'watch_room', code });
+  assert.deepStrictEqual(late.reply.matchState, state);
+  web.send(JSON.stringify({ type: 'field_update', field: { xs: [1], zs: [2] } }));
+  assert.strictEqual((await vr.nextMessage()).json.type, 'field_update', 'the first thing the batter has had');
+  assert.strictEqual((await late.ws.nextMessage()).json.type, 'field_update');
+
+  // Going to look at another match, and a code that is none.
+  assert.strictEqual((await ask(url, { type: 'watch_room', code: '0000' })).reply.type, 'error');
+
+  // The players leave: the watchers are told, and the room does not live on for them.
+  late.ws.close();
+  web.send(JSON.stringify({ type: 'leave_room' }));
+  vr.send(JSON.stringify({ type: 'leave_room' }));
+  let last;
+  do last = (await early.ws.nextMessage()).json; while (last.type !== 'room_closed');
+  assert.strictEqual((await ask(url, { type: 'watch_room', code })).reply.type, 'error');
+
+  // A headset playing on its own: watched the same way, and nobody can come in to bowl or to bat.
+  const host = await ask(url, { type: 'host_room', config: { player1: 'CSK', player2: 'MI', solo: true } });
+  assert.strictEqual(host.reply.type, 'room_created');
+  for (const role of ['web', 'vr']) {
+    assert.strictEqual((await ask(url, { type: 'join_room', code: host.reply.code, role })).reply.type, 'error');
+  }
+  const fan = await ask(url, { type: 'watch_room', code: host.reply.code });
+  assert.strictEqual(fan.reply.peerConnected, true);
+  host.ws.send(picture, { binary: true });
+  assert.deepStrictEqual((await fan.ws.nextMessage()).data, picture);
+  const { reply: list } = await ask(url, { type: 'list_matches' });
+  assert.strictEqual(list.type, 'matches');
+  assert.deepStrictEqual(list.matches.filter((m) => m.code === host.reply.code),
+    atHome ? [{ code: host.reply.code, label: 'CSK v MI' }] : []);
+  // Its Wi-Fi drops and it comes back with its claim.
+  host.ws.close();
+  assert.strictEqual((await fan.ws.nextMessage()).json.connected, false);
+  const back = await ask(url, { type: 'join_room', code: host.reply.code, role: 'vr', token: host.reply.token });
+  assert.strictEqual(back.reply.type, 'room_joined');
+  assert.strictEqual((await fan.ws.nextMessage()).json.connected, true);
+
+  // So many and no more.
+  for (let i = 0; i < 7; i++) assert.strictEqual((await ask(url, { type: 'watch_room', code: host.reply.code })).reply.type, 'room_joined');
+  assert.match((await ask(url, { type: 'watch_room', code: host.reply.code })).reply.reason, /as many watching/);
+  back.ws.send(JSON.stringify({ type: 'leave_room' }));
+  await pause(100);
+  for (const ws of opened) ws.close();
+}
 
 // vr2 holds the headset slot and `created` the laptop's when this runs.
 async function abuseCases(url, created, quietMs = 400) {
@@ -143,6 +227,7 @@ async function run() {
     assert.deepStrictEqual(rejoined.matchState, state);
     assert.deepStrictEqual(rejoined.lastField, field);
 
+    await watchCases(url, true);
     await abuseCases(url, created);
 
     web.close();
@@ -153,7 +238,7 @@ async function run() {
   }
 }
 
-module.exports = { abuseCases, connect };
+module.exports = { abuseCases, watchCases, connect };
 
 if (require.main === module) {
   run().catch((err) => {
