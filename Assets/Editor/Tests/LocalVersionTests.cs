@@ -8,8 +8,8 @@ public class LocalVersionTests
 {
     /// Everything sent, as it is at LocalVersion.Current. When this test fails, what is sent has changed:
     /// add one to LocalVersion.Current, and put the new number and text here.
-    private const int At = 4;
-    private const string Shape = "LocalBallReport=14/f81a657a LocalBallResult=13/180a2960 LocalDeliveryCommand=12/9141848d LocalFieldUpdate=3/aeab26aa LocalInningsSummary=8/32d34b5a LocalMatchConfig=17/fb5b118b LocalMatchListing=2/141a4b40 LocalMatchState=31/d52a43b8 LocalReview=21/e84bcfe5 LocalWireMessage=29/7413a239";
+    private const int At = 5;
+    private const string Shape = "LocalBallReport=14/f81a657a LocalBallResult=15/b37e0ad2 LocalDeliveryCommand=12/9141848d LocalFieldUpdate=3/aeab26aa LocalInningsSummary=8/32d34b5a LocalMatchConfig=18/b3797d5d LocalMatchListing=2/141a4b40 LocalMatchState=31/d52a43b8 LocalReview=21/e84bcfe5 LocalWireMessage=29/7413a239";
 
     [Test]
     public void AChangeInWhatIsSentNeedsANewVersion()

@@ -202,9 +202,26 @@ public class MatchSounds : MonoBehaviour
     /// The stadium cheers a four, roars a six or a wicket; the club ground claps (VenueRules).
     private void OnScored(BallOutcome o)
     {
-        VenueRules.Reaction r = VenueRules.ForSignal(MatchVenue.Current, MatchSetup.Crowd, o.Signal);
-        if (r.group != null)
+        VenueRules.Reaction r = VenueRules.ForSignal(MatchVenue.Current, MatchSetup.Crowd, o.Cheered);
+        if (r.group == null)
+            return;
+        if (o.Signal != UmpireSignal.Out)
+        {
             GameSfx.Play2D(r.group, GameAudio.Channel.Crowd, r.volume);
+            return;
+        }
+        // A wicket: as loud as that way out deserves, after a gasp for a hit wicket (WicketParty).
+        WicketParty.Plan plan = WicketParty.For(WicketParty.HowNow());
+        float ooh = VenueRules.OohVolume(MatchVenue.Current, MatchSetup.Crowd);
+        if (plan.gasp && ooh > 0f)
+            GameSfx.Play2D("crowd_ooh", GameAudio.Channel.Crowd, ooh);
+        StartCoroutine(Roar(r.group, r.volume * plan.roar, plan.wait));
+    }
+
+    private static System.Collections.IEnumerator Roar(string group, float volume, float wait)
+    {
+        if (wait > 0f) yield return new WaitForSeconds(wait);
+        GameSfx.Play2D(group, GameAudio.Channel.Crowd, volume);
     }
 
     private void OnState()

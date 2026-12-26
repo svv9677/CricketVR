@@ -44,7 +44,8 @@ public static class StadiumConditions
         }
     }
 
-    /// The pitch in play: the match's in the match scene, the flat one anywhere else.
+    /// The pitch in play: the match's in the match scene, as worn as it is (BeforeBall); the flat one
+    /// anywhere else.
     public static Pitch Current { get; private set; } = For(ePitch.Flat);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -62,6 +63,10 @@ public static class StadiumConditions
         bool match = scene.name == MatchScene;
         Current = For(match ? MatchSetup.Pitch : ePitch.Flat);
         BallFlight.SetPitch(Current.restitution, Current.grip);
+        Swing = 1f;
+        Wear = 0f;
+        surfacesNow = null;
+        playing = match;
         if (!match)
         {
             MatchVenue.Set(eVenue.Stadium);
@@ -78,6 +83,41 @@ public static class StadiumConditions
         if (club == null) { MatchVenue.Set(eVenue.Stadium); ApplyCrowd(MatchSetup.Crowd); }
         StadiumLighting.Apply(MatchSetup.TimeOfDay, club != null);
         if (club != null) club.SetNight(MatchSetup.TimeOfDay == eTimeOfDay.Night);
+        WeatherLook look = Object.FindFirstObjectByType<WeatherLook>(FindObjectsInactive.Include);
+        if (look != null)
+            look.Apply(MatchSetup.Weather, MatchSetup.TimeOfDay);
+        else if (MatchSetup.Weather != eWeather.Sunny)
+            Debug.LogWarning("[StadiumConditions] No WeatherLook in the scene (run CricketVR > Scene Objects > Build Weather): the weather is only in the ball.");
+        BeforeBall();
+    }
+
+    /// How much more the ball swings in this weather.
+    public static float Swing { get; private set; } = 1f;
+    /// How worn the strip is (PitchWear: 0 new, 1 a Test's last day).
+    public static float Wear { get; private set; }
+
+    private static bool playing;
+    private static PitchSurfaces surfacesNow;
+
+    /// The strip for the next ball: as worn as the balls bowled on it have made it, in this weather, and a
+    /// little higher or lower than the last ball once it is worn. The bounce goes to PhysX and to
+    /// BallFlight's prediction of it together, before the delivery is aimed (Main.StartNextBall).
+    public static void BeforeBall()
+    {
+        if (!playing || ReplayTheatre.Active)
+            return;
+        eWeather weather = MatchSetup.Weather;
+        Pitch fresh = For(MatchSetup.Pitch);
+        Wear = PitchWear.Wear(MatchFlow.BallsOnPitch, MatchSetup.Pitch, weather);
+        Pitch now = PitchWear.Worn(fresh, Wear, weather);
+        now.restitution = Mathf.Max(PitchWear.LeastRestitution, now.restitution + PitchWear.Uneven(Wear, Random.Range(-1f, 1f)));
+        Current = now;
+        Swing = PitchWear.For(weather).swing;
+        BallFlight.SetPitch(now.restitution, now.grip);
+        if (surfacesNow == null)
+            surfacesNow = Object.FindFirstObjectByType<PitchSurfaces>();
+        if (surfacesNow != null)
+            surfacesNow.Wear(now.restitution, now.tint, fresh.tint);
     }
 
     /// The pitch's ready-made physics and surface for the match's kind of pitch (PitchSurfaces,

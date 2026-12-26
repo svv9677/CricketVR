@@ -15,7 +15,8 @@ using UnityEngine;
 ///   * Everything decays smoothly back to idle over a few seconds.
 ///
 /// It listens to Main.onGameStateChanged and reads Ball.bounced to tell a four (ball bounced
-/// before the rope) from a six (cleared it on the full).
+/// before the rope) from a six (cleared it on the full), and to HUD.BallScored for a wicket, whose
+/// cheer is WicketParty's for how he is out.
 /// </summary>
 public class CrowdController : MonoBehaviour
 {
@@ -78,6 +79,7 @@ public class CrowdController : MonoBehaviour
 
     private void OnEnable()
     {
+        HUD.BallScored += OnScored;
         // Start from a clean idle in case a previous run left the globals hot.
         Shader.SetGlobalFloat(IdExcitement, 0f);
         Shader.SetGlobalFloat(IdWaveEnabled, 0f);
@@ -87,6 +89,7 @@ public class CrowdController : MonoBehaviour
 
     private void OnDisable()
     {
+        HUD.BallScored -= OnScored;
         if (_subscribed && Main.Instance != null)
             Main.Instance.onGameStateChanged -= OnGameStateChanged;
         _subscribed = false;
@@ -103,8 +106,8 @@ public class CrowdController : MonoBehaviour
     }
 
     // Fired synchronously on every gameState assignment - so it catches the one-frame transient
-    // states (InGame_BallPastBoundary, InGame_Bowled) that Main immediately overwrites with their
-    // ...Loop variants. Act only on the transition edge.
+    // state (InGame_BallPastBoundary) that Main immediately overwrites with its
+    // ...Loop variant. Act only on the transition edge.
     private void OnGameStateChanged()
     {
         eGameState s = Main.Instance.gameState;
@@ -121,22 +124,23 @@ public class CrowdController : MonoBehaviour
                 else         Cheer(sixExcitement, wave: true);    // six on the full
                 break;
             }
-            case eGameState.InGame_Bowled:
-                // A stump was knocked over during play: bowled, or a fielder's throw hitting the
-                // stumps (a run-out). Both are wickets (the HUD scores this as "W").
-                Cheer(wicketExcitement, wave: false);             // wicket: roar, no wave
-                break;
-
-            case eGameState.InGame_BallFielded:
-            {
-                // A fielder collected the ball. Caught on the full = a wicket (same rule the HUD
-                // uses); if it bounced first it's just fielding, so the crowd stays idle.
-                bool bounced = Main.Instance.theBallScript != null &&
-                               Main.Instance.theBallScript.bounced;
-                if (!bounced) Cheer(wicketExcitement, wave: false);   // caught!
-                break;
-            }
         }
+    }
+
+    /// A wicket, however it fell (2026-12-25): from the scorebook, not from the ball's state, which had
+    /// an lbw, a stumping, a hit wicket and most run outs as an ordinary ball, and a catch off a no-ball
+    /// as a wicket.
+    private void OnScored(BallOutcome o)
+    {
+        if (o.Signal != UmpireSignal.Out) return;
+        WicketParty.Plan plan = WicketParty.For(WicketParty.HowNow());
+        StartCoroutine(CheerAfter(plan.wait, wicketExcitement * plan.crowd));
+    }
+
+    private IEnumerator CheerAfter(float wait, float level)
+    {
+        if (wait > 0f) yield return new WaitForSeconds(wait);
+        Cheer(level, wave: false);          // a roar, no wave
     }
 
     private void Cheer(float level, bool wave)

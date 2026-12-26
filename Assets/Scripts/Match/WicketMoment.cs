@@ -4,8 +4,8 @@ using UnityEngine.SceneManagement;
 
 /// <summary>
 /// A wicket, made a moment (2026-11-05: "improve wicket moments"): the next ball waits a few seconds
-/// (ExtraPause) while the bowling side celebrates - the bowler's arms go up, the fielders near him
-/// and the catcher run in to him and join in - with the crowd's roar (MatchSounds), the umpire's
+/// (ExtraPause) while the bowling side celebrates - whoever's wicket it is, his team-mates running in
+/// to him, each way of getting out in its own way (WicketParty) - with the crowd's roar (MatchSounds), the umpire's
 /// finger for a catch (UmpireSignals), the stumps and bails for bowled, the replay (CameraReplay),
 /// the controllers' rumble (Haptics) and the batter's scorecard line under the result
 /// (HUD.LastDismissal on BallResultText). Not on a no-ball or free hit (NoBalls): there is no wicket.
@@ -16,6 +16,8 @@ public class WicketMoment : MonoBehaviour
     public const float ExtraPause = 3.2f;
     /// Fielders this close to the bowler (or the catcher) run in to celebrate.
     private const float JoinRadius = 32f;
+    /// Nobody runs in closer to the player than this (m).
+    private const float ClearOfPlayer = 1.6f;
 
     /// This ball is a wicket (the next ball waits ExtraPause for the celebration).
     public static bool Active { get; private set; }
@@ -76,23 +78,42 @@ public class WicketMoment : MonoBehaviour
         Main inst = Main.Instance;
         AnimatedBowler bowler = AnimatedBowler.Instance;
         if (inst == null || bowler == null) yield break;
-        yield return new WaitForSeconds(0.25f);
+        // Read now: the ball's state moves on while this waits.
+        WicketParty.Plan plan = WicketParty.For(WicketParty.HowNow());
+        string star = inst.currentFielderName;
+        yield return new WaitForSeconds(0.25f + plan.wait);
+        bool byKeeper = inst.theKeeper != null &&
+                        (plan.star == WicketParty.Star.Keeper ||
+                         plan.star == WicketParty.Star.Catcher && star != null && star.Contains("Keeper"));
+        Celebration.On(bowler.gameObject, plan.bowler, 2.6f);
         Vector3 centre = bowler.transform.position;
-        Celebration.On(bowler.gameObject, Celebration.Pose.ArmsUp, 2.6f);
-        // The catcher, and those near the bowler, run in to him.
+        if (byKeeper)
+        {
+            // His: they gather on the far side of him from the stumps, out of the batter's way.
+            Celebration.On(inst.theKeeper, plan.starPose, 2.4f);
+            centre = inst.theKeeper.transform.position + Vector3.right * 2.4f;
+        }
+        Transform eye = Camera.main != null ? Camera.main.transform : null;
+        // Whoever took it or threw it, and those near, run in.
         int k = 0;
         foreach (AnimatedFielder f in AnimatedFielder.All)
         {
             if (f == null || f.IsBowler || !f.isActiveAndEnabled) continue;
-            bool catcher = f.name == inst.currentFielderName;
-            if (!catcher && (f.transform.position - centre).sqrMagnitude > JoinRadius * JoinRadius) continue;
+            bool his = !byKeeper && plan.star == WicketParty.Star.Catcher && f.name == star;
+            if (!his && (f.transform.position - centre).sqrMagnitude > JoinRadius * JoinRadius) continue;
             float a = (k++ * 67f + 20f) * Mathf.Deg2Rad;
-            f.SetTarget(centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.5f);
-            StartCoroutine(JoinIn(f, centre));
+            Vector3 to = centre + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 1.5f;
+            if (eye != null && WicketParty.PassesNear(f.transform.position, to, eye.position, ClearOfPlayer))
+            {
+                Celebration.On(f.gameObject, Celebration.Pose.Clap, 1.8f);
+                continue;
+            }
+            f.SetTarget(to);
+            if (his)
+                Celebration.On(f.gameObject, plan.starPose, 2.4f);     // his arms are up all the way in
+            else
+                StartCoroutine(JoinIn(f, centre));
         }
-        // The keeper too, if he took it.
-        if (inst.theKeeper != null && inst.currentFielderName != null && inst.currentFielderName.Contains("Keeper"))
-            Celebration.On(inst.theKeeper, Celebration.Pose.FistPump, 2f);
     }
 
     /// Arms up when he gets there (or after 2 s, if he has a long way to come).

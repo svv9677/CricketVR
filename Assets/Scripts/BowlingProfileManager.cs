@@ -260,7 +260,8 @@ public class BowlingProfile
         param.length = pick.pitchX;
         param.lengthBand = pick.band;
         param.speedZ = pick.line;
-        param.swing = Random.Range(minSwing, maxSwing) * level.movement;
+        // In the air: the level's movement, and the weather's (PitchWear).
+        param.swing = Random.Range(minSwing, maxSwing) * level.movement * StadiumConditions.Swing;
         // Off the pitch: the level's movement, and the pitch's (StadiumConditions) - a green one
         // seams, a dusty one turns.
         StadiumConditions.Pitch pitch = StadiumConditions.Current;

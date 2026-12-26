@@ -136,6 +136,14 @@ aims deliveries, and predicts for the fielders.
 **Physics step.** The project default is 0.01 s. On the headset `DisplayRate` sets it to one step a frame at 120 and
 90 Hz, and two at 72. Anything that integrates must read `Time.fixedDeltaTime`.
 
+### Weather and wear
+
+`PitchWear` holds the rules, with no scene: what each `eWeather` does to swing, seam, turn and bounce, and how worn the
+strip is after a number of balls. `StadiumConditions.BeforeBall` puts the result on the ground before each delivery is
+aimed (`Main.StartNextBall`): `StadiumConditions.Current`, `BallFlight.SetPitch` and the pitch collider change together,
+because the aim is worked out from the same bounce the physics will give. `MatchFlow.BallsOnPitch` counts both sides'
+innings. `WeatherLook` changes the light, the sky and the rain; `ProceduralClouds` thickens the clouds.
+
 ---
 
 ## 5. Batting, umpiring and scoring
@@ -307,7 +315,7 @@ has tiredness and form. `BallReports` writes the report. `SavedFields` keeps fou
 
 ### Versions
 
-The headset and the page are updated separately. Each sends `LocalVersion.Current` (now 3) when they meet. They can
+The headset and the page are updated separately. Each sends `LocalVersion.Current` (now 5) when they meet. They can
 still play when the numbers differ; the players are told which side to update, and newer features are held back.
 
 ### Relays
@@ -322,6 +330,16 @@ Both hold a room for 10 minutes after a drop, use a token to prove a rejoin, and
 guessed. **The room logic exists twice**, in `server/rooms.js` and `cloudflare/src/index.js`. Change both.
 
 The relay address can be overridden with a `relay_url.txt` file in the app's data folder or a saved preference.
+
+### Highlights and commentary on the laptop
+
+`MatchReel` picks the balls worth keeping from each `ball_result` and `WebLiveStage.TakeBall` hands over their telemetry
+packets, cut to the ball. `WebMatchHighlights` plays them through the ordinary replay and records the page's canvas as they
+play (`Plugins/WebGL/LocalMatchReel.jslib`). Nothing is uploaded. Sharing to another app needs https or localhost, a rule of
+browsers; otherwise only "Save video" is offered.
+
+`ball_result.say` is the commentator's line by its clip's name ("four_2"). The words are in
+`Resources/Commentary/lines.json`, read by `Commentary` and by the script that renders the voice, so they cannot differ.
 
 ### Second headset
 
@@ -399,7 +417,7 @@ scenes and prefabs can no longer resolve; four are known and expected.
 
 | Kind | How |
 |---|---|
-| EditMode | Window > General > Test Runner. State on 2026-12-23: 1,120 passed, 1 skipped, 2 failed (bowling animation, see [ProjectStatus.md](ProjectStatus.md)) |
+| EditMode | Window > General > Test Runner. State on 2026-12-25: 1,233 tests, 1 skipped, 2 failed (bowling animation, see [ProjectStatus.md](ProjectStatus.md)) |
 | Play tests | `GameLoopTest`, `DismissalPlayTest`, `AppealPlayTest`, `RunningPlayTest` bowl real balls in Play mode |
 | Relay | `npm test` in `server/`; `cloudflare/test-worker.js` against a running Worker |
 
@@ -467,4 +485,3 @@ Bodies are posed in a fixed order. Break it and hands miss the ball, or replays 
 | The vendored Oculus SDK remains, with OpenXR doing the work | Size, and a build step to undo its manifest change (`RestoreLauncherCategory`) |
 | 714 MB in `Assets/Resources`, 1.3 GB of git history | Large app, slow clones (J7) |
 | Old code: `Fielder.cs`, the disabled `Old Fielders`, unused `Main` fields, `BallDiagnostics` | Misleads readers |
-| App version is fixed at 0.20.4.1, build code 1 | Test builds cannot be told apart (J5) |

@@ -466,10 +466,11 @@ public class MocapDeliveryTests
         }
     }
 
-    /// Round the wicket no full action is bowled: every kind and arm falls back to the clips bowled off
-    /// the game's run that serve him (the old run clip serves quicks and medium-pacers; spinners none).
+    /// Round the wicket a full action not measured for it is not bowled: every kind and arm falls back to
+    /// the clips bowled off the game's run that serve him (the old run clip serves quicks and
+    /// medium-pacers; spinners none).
     [Test]
-    public void RoundTheWicketStillFallsBackToTheGamesRun()
+    public void RoundTheWicketAnUnmeasuredActionFallsBackToTheGamesRun()
     {
         MocapDelivery.Delivery[] clips = TableClips(false);
         foreach (var row in Table)
@@ -505,5 +506,76 @@ public class MocapDeliveryTests
                     MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(row.kind), row.kind, left, false, d => true)
                         .FindAll(d => d.full).ConvertAll(d => d.state),
                     $"{row.kind} {(left ? "left" : "right")}-arm: check each clip's \"kind\" and \"for_arm\"");
+    }
+
+    /// Round the wicket (2026-12-25) he draws from the full actions measured for it, and only those.
+    [Test]
+    public void RoundTheWicketDrawsTheActionsMeasuredForIt()
+    {
+        var round = Clip("Round", "Fast", "right");
+        round.full = true; round.roundOut = 0.5f; round.releaseAt = 0.6f;
+        var over = Clip("Over", "Fast", "right");
+        over.full = true;
+        var clips = new[] { over, round };
+        CollectionAssert.AreEqual(new[] { "Round" },
+            MocapDelivery.Usable(clips, MocapDelivery.PaceAction, eBowlerKind.Fast, false, true, d => true).ConvertAll(d => d.state));
+        Assert.AreEqual(2, MocapDelivery.Usable(clips, MocapDelivery.PaceAction, eBowlerKind.Fast, false, false, d => true).Count);
+    }
+
+    /// The turn he sets off with is held, then all gone at the release and after it.
+    [Test]
+    public void TheRoundTheWicketTurnIsGoneByTheRelease()
+    {
+        Assert.AreEqual(-20f, MocapDelivery.Bend(-20f, 0f, 0.6f), 1e-4f);
+        Assert.AreEqual(-20f, MocapDelivery.Bend(-20f, 0.6f * MocapDelivery.BendFrom, 0.6f), 1e-4f);
+        Assert.AreEqual(0f, MocapDelivery.Bend(-20f, 0.6f, 0.6f), 1e-4f);
+        Assert.AreEqual(0f, MocapDelivery.Bend(-20f, 1f, 0.6f), 1e-4f);
+        Assert.AreEqual(0f, MocapDelivery.Bend(-20f, 0.2f, 0f), 1e-4f);
+    }
+
+    /// Round the wicket his mark is on the other side, and his toe lands at round_out there, either arm.
+    [Test]
+    public void TheRoundMarkPutsHisToeOnTheOtherSide()
+    {
+        var d = new MocapDelivery.Delivery { full = true, startYaw = 12f, roundTurn = -15f, roundToeForward = 12f, roundToeRight = -1f, roundOut = 0.5f, releaseAt = 0.6f };
+        var mark = new AFInfo(new Vector3(-20f, 0f, 2f), new Vector3(0f, 90f, 0f), 2, 4.5f, 1, 3);
+        foreach (bool left in new[] { false, true })
+        {
+            AFInfo m = MocapDelivery.FullRoundMark(mark, left, d);
+            Quaternion captured = Quaternion.Euler(m.startRot) * Quaternion.Euler(0f, left ? d.roundTurn : -d.roundTurn, 0f);
+            Vector3 toe = m.startPos + captured * new Vector3(left ? -d.roundToeRight : d.roundToeRight, 0f, d.roundToeForward);
+            Assert.AreEqual(MocapDelivery.ToeAtReleaseX, toe.x, 1e-3f);
+            Assert.AreEqual(left ? 0.5f : -0.5f, toe.z, 1e-3f);
+        }
+    }
+
+    /// As the game plays them, the measured actions keep clear of the umpire and the stumps round the
+    /// wicket, and every kind of bowler has at least one but a left-arm leg-spinner (Kuldeep only).
+    [Test]
+    public void RoundTheWicketTheRunUpKeepsClearOfTheUmpire()
+    {
+        MocapDelivery.Reload();
+        int round = 0;
+        foreach (MocapDelivery.Delivery d in MocapDelivery.Captured)
+        {
+            if (!d.Round)
+                continue;
+            round++;
+            FullActionMarks.Result r = FullActionMarks.Measure(d.state, MocapBowlerImport.ReadSidecar(MocapBowlerImport.Folder + d.state + ".fbx"), false);
+            Assert.IsTrue(FullActionMarks.Bent(r, d.startYaw, d.releaseAt, d.roundTurn, out Vector3 toe, out float outBy, out float nearest, out bool clear), d.state);
+            Assert.IsTrue(clear, $"{d.state}: hips {nearest:F2} m from the line");
+            Assert.AreEqual(d.roundOut, outBy, 0.02f, d.state);
+            Assert.AreEqual(d.roundToeForward, toe.z, 0.02f, d.state);
+            Assert.AreEqual(d.roundToeRight, toe.x, 0.02f, d.state);
+        }
+        Assert.GreaterOrEqual(round, 18);
+        foreach (eBowlerKind kind in System.Enum.GetValues(typeof(eBowlerKind)))
+            foreach (bool left in new[] { false, true })
+                if (kind != eBowlerKind.LegSpin || !left)
+                {
+                    int over = MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(kind), kind, left, false, d => true).FindAll(d => d.full).Count;
+                    int about = MocapDelivery.Usable(MocapDelivery.Captured, OwnFor(kind), kind, left, true, d => true).FindAll(d => d.full).Count;
+                    Assert.IsTrue(over == 0 || about > 0, $"{kind} {(left ? "left" : "right")}: none round the wicket");
+                }
     }
 }

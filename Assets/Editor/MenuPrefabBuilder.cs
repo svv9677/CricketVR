@@ -184,11 +184,14 @@ public static class MenuPrefabBuilder
                                                       UIStyle.Text, 34f, TextAlignmentOptions.Center);
         TextMeshProUGUI lastDetail = WorldPanelBuilder.Line(column, "", UIStyle.HintSize, FontStyles.Normal,
                                                             UIStyle.Text, 28f, TextAlignmentOptions.Center);
+        TextMeshProUGUI version = WorldPanelBuilder.Line(column, "", UIStyle.HintSize, FontStyles.Normal,
+                                                         UIStyle.TextMuted, 24f, TextAlignmentOptions.Right);
 
         var eso = new SerializedObject(extras);
         eso.FindProperty("lastMatch").objectReferenceValue = last;
         eso.FindProperty("batting").objectReferenceValue = UIControls.LabelOf(batting);
         eso.FindProperty("lastDetail").objectReferenceValue = lastDetail;
+        eso.FindProperty("version").objectReferenceValue = version;
         eso.ApplyModifiedProperties();
         return screen;
     }
@@ -255,6 +258,9 @@ public static class MenuPrefabBuilder
         WorldPanelBuilder.Section(column, "Time of day");
         SegmentedControl time = UIControls.Segmented(column, new[] { "Afternoon", "Golden hour", "Night" }, screen.OnTimeOfDay);
         TextMeshProUGUI timeHint = Hint(column);
+        WorldPanelBuilder.Section(column, "Weather");
+        SegmentedControl weather = UIControls.Segmented(column, new[] { PitchWear.Name(eWeather.Sunny), PitchWear.Name(eWeather.Overcast), PitchWear.Name(eWeather.Drizzle) }, screen.OnWeather);
+        TextMeshProUGUI weatherHint = Hint(column);
         WorldPanelBuilder.Section(column, "Watch on a laptop");
         SegmentedControl spectators = UIControls.Segmented(column, new[] { "Off", "On: code on the pause card" }, screen.OnSpectators);
 
@@ -272,6 +278,8 @@ public static class MenuPrefabBuilder
         so.FindProperty("pitchHint").objectReferenceValue = pitchHint;
         so.FindProperty("timeOfDay").objectReferenceValue = time;
         so.FindProperty("timeHint").objectReferenceValue = timeHint;
+        so.FindProperty("weather").objectReferenceValue = weather;
+        so.FindProperty("weatherHint").objectReferenceValue = weatherHint;
         so.FindProperty("spectators").objectReferenceValue = spectators;
         so.ApplyModifiedProperties();
         return screen;

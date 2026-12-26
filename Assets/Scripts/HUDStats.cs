@@ -10,6 +10,12 @@ public struct BallOutcome
     public string Label;
     public UmpireSignal Signal;
     public Color Color;
+    /// 4 or 6 when the ball went over the rope off the bat, a no-ball too; else 0.
+    public int Boundary;
+
+    /// What the crowd and the players answer: the four or six even off a no-ball, whose signal is the
+    /// no-ball's (2026-12-25: "there is no crowd cheer when i hit a 4 or 6 off of a no-ball").
+    public UmpireSignal Cheered => Boundary == 6 ? UmpireSignal.Six : Boundary == 4 ? UmpireSignal.Four : Signal;
 }
 
 /// <summary>
@@ -78,6 +84,8 @@ public partial class HUD
             BallOutcome o = Describe(last, Main.Instance.gameState);
             if (IsWicket(last))
                 o.Label = Dismissals.Label(Dismissals.Pending) ?? o.Label;
+            if (Extras.InPlay)
+                o.Boundary = 0;      // four byes: nobody hit it
             BallScored?.Invoke(o);
         }
     }
@@ -106,6 +114,8 @@ public partial class HUD
             o.Label = n == 1 ? "NO BALL" : n == 5 ? "NO BALL + FOUR" : n == 7 ? "NO BALL + SIX" : $"NO BALL +{n - 1}";
             o.Signal = UmpireSignal.NoBall;
             o.Color = ExtraColor;
+            if (state == eGameState.InGame_BallPastBoundary)
+                o.Boundary = n == 7 ? 6 : n == 5 ? 4 : 0;
         }
         else if (entry.EndsWith("lb"))
         {
@@ -125,6 +135,7 @@ public partial class HUD
         {
             o.Label = entry == "6" ? "SIX" : "FOUR";
             o.Signal = entry == "6" ? UmpireSignal.Six : UmpireSignal.Four;
+            o.Boundary = entry == "6" ? 6 : 4;
             o.Color = BoundaryColor;
         }
         return o;

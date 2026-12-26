@@ -15,7 +15,7 @@ public static class CareerSettingsGuard
                          KeyBowling = "career_restore_bowling", KeyOvers = "career_restore_overs",
                          KeyType = "career_restore_type", KeyCrowd = "career_restore_crowd",
                          KeyPitch = "career_restore_pitch", KeyTime = "career_restore_time",
-                         KeyDifficulty = "career_restore_difficulty";
+                         KeyDifficulty = "career_restore_difficulty", KeyWeather = "career_restore_weather";
 
     /// The career's settings are in force (and the player's own are waiting to go back).
     public static bool Pending => PlayerPrefs.GetInt(KeyPending, 0) == 1;
@@ -40,6 +40,7 @@ public static class CareerSettingsGuard
         MatchSetup.Crowd = crowd;
         MatchSetup.Pitch = pitch;
         MatchSetup.TimeOfDay = time;
+        MatchSetup.Weather = eWeather.Sunny;     // a fixture has none; the player's own must not leak in
         GameSettings.Overs = overs;
         GameSettings.BattingStyle = hand;
     }
@@ -66,6 +67,7 @@ public static class CareerSettingsGuard
         PlayerPrefs.SetInt(KeyCrowd, (int)MatchSetup.Crowd);
         PlayerPrefs.SetInt(KeyPitch, (int)MatchSetup.Pitch);
         PlayerPrefs.SetInt(KeyTime, (int)MatchSetup.TimeOfDay);
+        PlayerPrefs.SetInt(KeyWeather, (int)MatchSetup.Weather);
         PlayerPrefs.SetInt(KeyDifficulty, (int)GameSettings.Difficulty);
         PlayerPrefs.SetInt(KeyPending, 1);
         PlayerPrefs.Save();
@@ -84,6 +86,7 @@ public static class CareerSettingsGuard
         MatchSetup.Crowd = (eCrowd)PlayerPrefs.GetInt(KeyCrowd, (int)MatchSetup.Crowd);
         MatchSetup.Pitch = (ePitch)PlayerPrefs.GetInt(KeyPitch, (int)MatchSetup.Pitch);
         MatchSetup.TimeOfDay = (eTimeOfDay)PlayerPrefs.GetInt(KeyTime, (int)MatchSetup.TimeOfDay);
+        MatchSetup.Weather = (eWeather)PlayerPrefs.GetInt(KeyWeather, (int)MatchSetup.Weather);
         GameSettings.Overs = PlayerPrefs.GetInt(KeyOvers, GameSettings.Overs);
         GameSettings.Difficulty = (eDifficulty)PlayerPrefs.GetInt(KeyDifficulty, (int)GameSettings.Difficulty);
         try

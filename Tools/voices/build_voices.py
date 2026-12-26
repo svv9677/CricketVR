@@ -39,6 +39,8 @@ LINES = {
                 "Stay with it, you'll get him."],
     "wicket": ["Yes! Got him!", "Well bowled, mate!", "Get in there!", "What a ball!", "Yes! Come on!"],
     "catch": ["Great catch!", "Brilliant hands!", "What a catch!", "Safe hands, well done!", "Yes! Great catch!"],
+    "stumped": ["Great work, keeper!", "Lightning hands!", "Brilliant stumping!", "Yes! He's gone!"],
+    "runout": ["What a throw!", "Direct hit, brilliant!", "Yes! Run him out!", "Great throw, mate!"],
     "stop": ["Good stop!", "Well fielded!", "Nice work!", "Great stop, mate!"],
     # Between balls, now and then: the keeper and the close fielders keeping it lively.
     "chatter": ["Come on, boys!", "Here we go, bowler!", "Let's go, let's go!", "Keep it tight now.",

@@ -35,4 +35,18 @@ public class BallOutcomeTests
         var bowler = new Bowler("Bumrah") { Balls = 15, Conceded = 12, Wickets = 1 };
         Assert.AreEqual("2.3-12-1", HUD.Figures(bowler));
     }
+
+    /// Off a no-ball the umpire signals the no-ball, and the crowd still cheers the four or six.
+    [TestCase("5nb", eGameState.InGame_BallPastBoundary, UmpireSignal.NoBall, UmpireSignal.Four)]
+    [TestCase("7nb", eGameState.InGame_BallPastBoundary, UmpireSignal.NoBall, UmpireSignal.Six)]
+    [TestCase("4", eGameState.InGame_BallPastBoundary, UmpireSignal.Four, UmpireSignal.Four)]
+    [TestCase("6", eGameState.InGame_BallPastBoundary, UmpireSignal.Six, UmpireSignal.Six)]
+    [TestCase("nb", eGameState.InGame_BallMissed, UmpireSignal.NoBall, UmpireSignal.NoBall)]
+    [TestCase("5nb", eGameState.InGame_BallFielded, UmpireSignal.NoBall, UmpireSignal.NoBall)]
+    public void ANoBallOverTheRopeIsStillCheered(string entry, eGameState state, UmpireSignal signal, UmpireSignal cheered)
+    {
+        BallOutcome o = HUD.Describe(entry, state);
+        Assert.AreEqual(signal, o.Signal);
+        Assert.AreEqual(cheered, o.Cheered);
+    }
 }

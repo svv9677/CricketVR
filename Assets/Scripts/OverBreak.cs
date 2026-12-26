@@ -121,7 +121,7 @@ public class OverBreak : MonoBehaviour
         string type = BowlerArm.KindName(hud.CurrentBowler.Kind, leftArm);
         CardText.Set(body, $"{CardText.Title(hud.CurrentBowler.Name)}\n{type}\n" +
                            CardText.Caption(leftArm ? "Over the wicket" : "Right-arm, over the wicket") + "\n\n" +
-                           CardText.Caption($"Over {hud.Overs} complete   {hud.Runs}/{hud.Wickets}"));
+                           CardText.Caption($"Over {hud.Overs} complete   {hud.Runs}/{hud.Wickets}{(StadiumConditions.Wear >= 0.12f ? $"   ·   Pitch {PitchWear.Describe(StadiumConditions.Wear)}" : "")}"));
         Place();
         card.SetActive(true);
         LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card.transform);

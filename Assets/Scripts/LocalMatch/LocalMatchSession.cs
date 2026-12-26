@@ -147,6 +147,7 @@ namespace CricketVR.LocalMatch
             MatchSetup.Pitch = (ePitch)Config.pitch;
             MatchSetup.Crowd = (eCrowd)Config.crowd;
             MatchSetup.TimeOfDay = (eTimeOfDay)Config.timeOfDay;
+            MatchSetup.Weather = (eWeather)Config.weather;
             MatchFormat.Current = eMatchFormat.Five; // Never Test in local pass-and-play
             MatchFlow.KeepHistory = false;
             MatchFlow.YourName = Machine != null ? Machine.State.battingPlayer : Config.FirstBatter;

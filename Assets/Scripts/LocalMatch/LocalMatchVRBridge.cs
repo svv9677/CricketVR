@@ -496,8 +496,8 @@ namespace CricketVR.LocalMatch
         {
             lastOutcome = outcome;
             scoredThisBall = true;
-            if (outcome.Signal == UmpireSignal.Four) foursThisInnings++;
-            else if (outcome.Signal == UmpireSignal.Six) sixesThisInnings++;
+            if (outcome.Cheered == UmpireSignal.Four) foursThisInnings++;
+            else if (outcome.Cheered == UmpireSignal.Six) sixesThisInnings++;
         }
 
         // ---- Appeals, for the bowler's screen ------------------------------------------------------
@@ -605,6 +605,8 @@ namespace CricketVR.LocalMatch
                 pitchX = actualPitchX,
                 lineZ = actualLineZ,
                 overComplete = overComplete,
+                boundary = scoredThisBall ? lastOutcome.Boundary : 0,
+                say = Commentator.Said,
                 state = st,
             };
 

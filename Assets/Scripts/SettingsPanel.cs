@@ -72,6 +72,8 @@ public partial class SettingsPanel : MonoBehaviour
     public SliderRow crowdVolume;
     public SliderRow stumpsVolume;
     public SliderRow fieldersVolume;
+    public SliderRow commentaryVolume;
+    public SegmentedControl captions;
 
     private const float Distance = 1.45f;
     private bool registered;
@@ -194,6 +196,9 @@ public partial class SettingsPanel : MonoBehaviour
         SetVolume(crowdVolume, GameAudio.Channel.Crowd);
         SetVolume(stumpsVolume, GameAudio.Channel.Stumps);
         SetVolume(fieldersVolume, GameAudio.Channel.Fielders);
+        SetVolume(commentaryVolume, GameAudio.Channel.Commentary);
+        if (captions != null)
+            captions.SetValueWithoutNotify(GameSettings.Captions ? 1 : 0);
 
         // Bowling ranges, grip calibration, Just Restart and the debug overlay are in-match
         // tuning: there is no bowling profile loaded in Splash, so they are hidden rather than
@@ -381,6 +386,8 @@ public partial class SettingsPanel : MonoBehaviour
     public void OnCrowdVolume(float v) => OnVolume(GameAudio.Channel.Crowd, v);
     public void OnStumpsVolume(float v) => OnVolume(GameAudio.Channel.Stumps, v);
     public void OnFieldersVolume(float v) => OnVolume(GameAudio.Channel.Fielders, v);
+    public void OnCommentaryVolume(float v) => OnVolume(GameAudio.Channel.Commentary, v);
+    public void OnCaptions(int index) => GameSettings.Captions = index == 1;
 
     /// Whole 5% steps, so a slider dragged back lands exactly on 100%.
     private void OnVolume(GameAudio.Channel c, float v)

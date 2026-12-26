@@ -166,6 +166,7 @@ namespace CricketVR.LocalMatch
 
                 case "ball_started":
                     ballInProgress = true;
+                    ReelBallStarted();
                     if (ballResultBanner != null) ballResultBanner.SetActive(false);
                     if (appealBar != null) appealBar.SetActive(false);
                     ballReport?.Hide();
@@ -175,6 +176,7 @@ namespace CricketVR.LocalMatch
                 case "ball_result":
                     ballInProgress = false;
                     liveStage?.EndLiveBall();
+                    ReelBallDone(msg.ballResult);
                     if (msg.ballResult != null)
                     {
                         ShowWatched(msg.ballResult.state);
@@ -213,7 +215,8 @@ namespace CricketVR.LocalMatch
             var phase = (eLocalPhase)now.phase;
             bool over = phase == eLocalPhase.MatchOver, pause = phase == eLocalPhase.InningsBreak || phase == eLocalPhase.SuperOverBreak;
             if (swapOverlay != null) swapOverlay.SetActive(pause);
-            if (matchOverOverlay != null) matchOverOverlay.SetActive(over);
+            if (!over) StopReel();
+            if (matchOverOverlay != null) matchOverOverlay.SetActive(over && !ReelPlaying);
             if (over || pause)
             {
                 ballReport?.Hide();

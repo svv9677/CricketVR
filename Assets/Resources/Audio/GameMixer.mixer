@@ -216,6 +216,8 @@ AudioMixerController:
   m_ExposedParameters:
   - guid: e962ad4658871434188abc3fd7f4186b
     name: BatVolume
+  - guid: 4ba8e5d9d85cf4c69b4567d2e2b6df8a
+    name: CommentaryVolume
   - guid: 4e34a394f00d74e08862e5e1580ee22c
     name: CrowdVolume
   - guid: c933f24cc6a764dd29de3ffc7b284df2
@@ -248,6 +250,7 @@ AudioMixerGroupController:
   - {fileID: -3128299669537728082}
   - {fileID: -5741766241745075344}
   - {fileID: -4939333344736471755}
+  - {fileID: 2095331906578206927}
   m_Volume: e83ad5347c52446408931b069deff983
   m_Pitch: 38e340ca4f3504f20bbb2d10eb7d4e64
   m_Send: 00000000000000000000000000000000
@@ -297,6 +300,25 @@ AudioMixerSnapshotController:
     67795d1d950224fc799411f80dbddcd0: -12
     a6c4ce1dc11a14bee90bf5959366c1e6: 0.3
   m_TransitionOverrides: {}
+--- !u!243 &2095331906578206927
+AudioMixerGroupController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Commentary
+  m_AudioMixer: {fileID: 24100000}
+  m_GroupID: b64b79d0368f04a6fa179a13ae9af4fb
+  m_Children: []
+  m_Volume: 4ba8e5d9d85cf4c69b4567d2e2b6df8a
+  m_Pitch: 5ba8db8e2f6bd4f7f958407b0a91694a
+  m_Send: 00000000000000000000000000000000
+  m_Effects:
+  - {fileID: 5950250373075007123}
+  m_UserColorIndex: 0
+  m_Mute: 0
+  m_Solo: 0
+  m_BypassEffects: 0
 --- !u!244 &3017356174321512026
 AudioMixerEffectController:
   m_ObjectHideFlags: 3
@@ -323,6 +345,20 @@ AudioMixerEffectController:
   m_MixLevel: 4adbb7f5e6d80416bb06419001367576
   m_Parameters: []
   m_SendTarget: {fileID: 3017356174321512026}
+  m_EnableWetMix: 0
+  m_Bypass: 0
+--- !u!244 &5950250373075007123
+AudioMixerEffectController:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: 
+  m_EffectID: 65d690464eb414cc99c5f5c75d809952
+  m_EffectName: Attenuation
+  m_MixLevel: a880ff72636b040348b361b40cc37e3f
+  m_Parameters: []
+  m_SendTarget: {fileID: 0}
   m_EnableWetMix: 0
   m_Bypass: 0
 --- !u!244 &6198581830689101957

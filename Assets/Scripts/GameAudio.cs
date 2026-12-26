@@ -15,7 +15,7 @@ using UnityEngine.Audio;
 /// </summary>
 public static class GameAudio
 {
-    public enum Channel { Master, Bat, Crowd, Stumps, Fielders }
+    public enum Channel { Master, Bat, Crowd, Stumps, Fielders, Commentary }
 
     public const float MaxVolume = 2f;
     private const string MixerResource = "Audio/GameMixer";

@@ -16,6 +16,8 @@ public class CustomiseScreen : MenuScreen
     [SerializeField] private TextMeshProUGUI pitchHint;
     [SerializeField] private SegmentedControl timeOfDay;
     [SerializeField] private TextMeshProUGUI timeHint;
+    [SerializeField] private SegmentedControl weather;
+    [SerializeField] private TextMeshProUGUI weatherHint;
     [SerializeField] private TextMeshProUGUI stepTitle;
     [Tooltip("Whether a laptop may watch (WatchCast): the headset's setting, not the match's.")]
     [SerializeField] private SegmentedControl spectators;
@@ -30,6 +32,8 @@ public class CustomiseScreen : MenuScreen
         if (pitchHint != null) pitchHint.text = MatchSetup.Hint(MatchSetup.Pitch);
         if (timeOfDay != null) timeOfDay.SetValueWithoutNotify((int)MatchSetup.TimeOfDay);
         if (timeHint != null) timeHint.text = StadiumLighting.Hint(MatchSetup.TimeOfDay);
+        if (weather != null) weather.SetValueWithoutNotify((int)MatchSetup.Weather);
+        if (weatherHint != null) weatherHint.text = PitchWear.Hint(MatchSetup.Weather);
         if (spectators != null) spectators.SetValueWithoutNotify(CricketVR.LocalMatch.WatchCast.Wanted ? 1 : 0);
         if (stepTitle != null) stepTitle.text = $"New {MatchFormat.MatchName(MatchFormat.Current)}";
     }
@@ -40,5 +44,6 @@ public class CustomiseScreen : MenuScreen
     public void OnCrowd(int i) { MatchSetup.Crowd = (eCrowd)i; Refresh(); }
     public void OnPitch(int i) { MatchSetup.Pitch = (ePitch)i; Refresh(); }
     public void OnSpectators(int i) { CricketVR.LocalMatch.WatchCast.Wanted = i == 1; Refresh(); }
+    public void OnWeather(int i) { MatchSetup.Weather = (eWeather)i; Refresh(); }
     public void OnTimeOfDay(int i) { MatchSetup.TimeOfDay = (eTimeOfDay)i; Refresh(); }
 }

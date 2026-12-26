@@ -181,6 +181,22 @@ public static class GameSettings
     }
     private static bool vignette = true;
 
+    /// What the commentator says, written over the far stumps (Commentator).
+    public static bool Captions
+    {
+        get { Load(); return captions; }
+        set
+        {
+            Load();
+            if (value == captions) return;
+            captions = value;
+            PlayerPrefs.SetInt(PP_Captions, value ? 1 : 0);
+            Save();
+        }
+    }
+    private static bool captions = true;
+    private const string PP_Captions = "commentary_captions";
+
     public static bool OverlayVisible
     {
         get { Load(); return overlayVisible; }
@@ -230,6 +246,7 @@ public static class GameSettings
         autoRun = PlayerPrefs.GetInt(PP_AutoRun, 0) == 1;
         runCamera = (eRunCamera)Mathf.Clamp(PlayerPrefs.GetInt(PP_RunCamera, 0), 0, 2);
         vignette = PlayerPrefs.GetInt(PP_Vignette, 1) == 1;
+        captions = PlayerPrefs.GetInt(PP_Captions, 1) == 1;
         batController = PlayerPrefs.GetInt(PP_BatController, FollowStance);
         cameraHeight = Mathf.Clamp(PlayerPrefs.GetFloat(PP_CameraHeight, 0f), MinCameraHeight, MaxCameraHeight);
     }

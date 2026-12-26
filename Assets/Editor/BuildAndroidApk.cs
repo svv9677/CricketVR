@@ -5,6 +5,10 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 // Headless entry point: Unity -batchmode -executeMethod BuildAndroidApk.Build -quit
+//
+// Every build gets its own version (2026-12-25): the last number of bundleVersion and Android's version
+// code go up by one before it is made (AppVersion.Next), and are saved in ProjectSettings. A build that
+// fails puts both back, so no number is used up on an APK nobody has.
 public static class BuildAndroidApk
 {
     const string OutputPath = "Builds/Android/CricketVR.apk";
@@ -42,8 +46,29 @@ public static class BuildAndroidApk
             options = BuildOptions.None,
         };
 
-        BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
-        Debug.Log($"[BuildAndroidApk] {summary.result} -> {summary.outputPath} ({summary.totalSize} bytes, {summary.totalErrors} errors)");
+        string version = PlayerSettings.bundleVersion;
+        int code = PlayerSettings.Android.bundleVersionCode;
+        SetVersion(AppVersion.Next(version), code + 1);
+        BuildSummary summary;
+        bool built = false;
+        try
+        {
+            summary = BuildPipeline.BuildPlayer(options).summary;
+            built = summary.result == BuildResult.Succeeded;
+        }
+        finally
+        {
+            if (!built)
+                SetVersion(version, code);
+        }
+        Debug.Log($"[BuildAndroidApk] {summary.result} {PlayerSettings.bundleVersion} ({PlayerSettings.Android.bundleVersionCode}) -> {summary.outputPath} ({summary.totalSize} bytes, {summary.totalErrors} errors)");
         return summary;
+    }
+
+    private static void SetVersion(string version, int code)
+    {
+        PlayerSettings.bundleVersion = version;
+        PlayerSettings.Android.bundleVersionCode = code;
+        AssetDatabase.SaveAssets();
     }
 }

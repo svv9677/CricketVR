@@ -27,5 +27,9 @@
   "crease_wide_why": "his bowling hand is 0.55 m to his right of his front toe at the release, just over the middle stump's line from 0.49 m out: 0.15 m wider keeps it on his side of the stumps (measured in Unity, 2026-12-18) CORRECTED 2026-12-20: that was the hand bone. With the grip's wrist turn as the game makes it (CreaseRule.Sides) his leg-break leaves -0.021 m, across the middle stump's line, at 0.15: each ball's shift now puts his mark +0.071 to +0.10 m further out (MocapDelivery.FullJitter), so it leaves at least +0.05 m his side.",
   "start_yaw_deg": 34.224,
   "release_hand_out": -0.021,
-  "stumps_hips_out": 0.496
+  "stumps_hips_out": 0.496,
+  "round_out": 0.605,
+  "round_turn_deg": -17.000,
+  "round_toe_forward": 5.207,
+  "round_toe_right": -3.804
 }

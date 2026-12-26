@@ -187,6 +187,7 @@ public class QuickPlaySetup
     public int bowling = (int)eBowlingLevel.Medium, type = (int)eMatchType.SetTotal;
     public int difficulty = (int)eDifficulty.Medium, hand = (int)eBattingStyle.RightHanded;
     public int venue = (int)eVenue.Stadium, crowd = (int)eCrowd.Packed, pitch = (int)ePitch.Flat, time = (int)eTimeOfDay.Afternoon;
+    public int weather = (int)eWeather.Sunny;
     /// TeamBook ids; empty in a slot from before there were teams.
     public string yours = "", theirs = "";
 
@@ -195,6 +196,7 @@ public class QuickPlaySetup
         bowling = (int)MatchSetup.Bowling, type = (int)(MatchFormat.Chasing ? eMatchType.Chase : eMatchType.SetTotal),
         difficulty = (int)GameSettings.Difficulty, hand = (int)GameSettings.BattingStyle,
         venue = (int)MatchSetup.Venue, crowd = (int)MatchSetup.Crowd, pitch = (int)MatchSetup.Pitch, time = (int)MatchSetup.TimeOfDay,
+        weather = (int)MatchSetup.Weather,
         yours = MatchSetup.YourTeam, theirs = MatchSetup.TheirTeam,
     };
 
@@ -208,6 +210,7 @@ public class QuickPlaySetup
         MatchSetup.Crowd = (eCrowd)crowd;
         MatchSetup.Pitch = (ePitch)pitch;
         MatchSetup.TimeOfDay = (eTimeOfDay)time;
+        MatchSetup.Weather = (eWeather)weather;
         MatchSetup.YourTeam = yours;
         MatchSetup.TheirTeam = theirs;
     }

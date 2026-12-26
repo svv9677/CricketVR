@@ -8,7 +8,7 @@ using UnityEngine;
 /// (2026-11-17: "randomize the bowler for each type of bowling"). Where full-length actions serve
 /// him he draws only from those (2026-12-18: "we want the full action for all the bowlers, not the
 /// standard running animation"); his own action and the clips bowled off the game's run are kept for
-/// a ball no full action can bowl (round the wicket).
+/// a ball no full action can bowl.
 /// Until 2026-11-17 a clip replaced every quick's and medium-pacer's action behind an editor
 /// switch ("Use Mocap Delivery For Pace"), while it was being tried out.
 ///
@@ -30,8 +30,14 @@ using UnityEngine;
 /// A full-length action (sidecar <c>full_action</c>: run-up, delivery and follow-through in one clip,
 /// 2026-12-11: "eventually steyn anderson and bumrah animations will all be replaced with full length
 /// animations") is entered straight from Idle, not after the game's Jog and Run, from a mark placed
-/// so the clip's own front toe lands where every bowler's does (<see cref="FullMark"/>). Over the
-/// wicket only: its run-up's angle is the bowler's own, and round the wicket it would cross the stumps.
+/// so the clip's own front toe lands where every bowler's does (<see cref="FullMark"/>).
+///
+/// Round the wicket too since 2026-12-25 (roadmap I8). A captured run-up comes in at the bowler's own
+/// angle, made for over the wicket: from the other side of the stumps it would cross behind them,
+/// through the umpire. So round the wicket he sets off turned by the clip's <c>round_turn_deg</c>
+/// and comes out of that turn over his last strides (<see cref="Bend"/>), so that he lets go exactly
+/// as captured. FullActionMarks finds the least turn that keeps him clear of the
+/// umpire and the stumps; a clip it finds none for (no <c>round_out</c>) is not bowled round the wicket.
 /// </summary>
 public static class MocapDelivery
 {
@@ -102,7 +108,27 @@ public static class MocapDelivery
         /// when the sidecar has none; a Delivery made in code has 0 unless it sets it, and FullJitter
         /// treats that as measured.
         public float handOut;
+        /// Round the wicket: how far to a right-armer's right he is turned as he sets off
+        /// (the sidecar's <c>round_turn_deg</c>; <see cref="Bend"/>), his front toe at the release from
+        /// that mark in startYaw's facing (<c>round_toe_forward</c>, <c>round_toe_right</c>), and how far
+        /// it lands from the middle stump's line on that side (<c>round_out</c>; 0: not bowled round).
+        public float roundTurn, roundToeForward, roundToeRight, roundOut;
+        /// The release, as a fraction of the clip.
+        public float releaseAt;
+        /// Bowled round the wicket as well as over.
+        public bool Round => full && roundOut > 0f && releaseAt > 0f;
     }
+
+    /// He holds his turn until this much of the way to his release, then runs out of it by the release. It
+    /// was out of him by 0.8 at first (2026-12-25): the captured run-ups keep their angle until the last
+    /// strides, and only 6 of 22 then passed the umpire; held this long, 20 do.
+    public const float BendFrom = 0.75f;
+
+    /// How far he is still turned off the captured run-up, `clip` of the way through the clip (its
+    /// normalized time), setting off turned by `turn` and letting go at `releaseAt`: all of it until
+    /// BendFrom of the way there, none at the release, eased at both ends.
+    public static float Bend(float turn, float clip, float releaseAt) =>
+        releaseAt <= 0f ? 0f : turn * (1f - Mathf.SmoothStep(0f, 1f, (clip / releaseAt - BendFrom) / (1f - BendFrom)));
 
     /// The least a full action's ball may leave his hand to his own side of the middle stump's line
     /// (m), with the nearest grip his kind bowls (CreaseRule). Two approved clips leave nearer at the
@@ -180,6 +206,8 @@ public static class MocapDelivery
         public string clip_arm = "";
         public float start_yaw_deg;
         public float release_hand_out = float.NaN;
+        public float round_turn_deg, round_toe_forward, round_toe_right, round_out;
+        public int frames, release_frame;
         // A medium-pacer bowling the clip (Delivery.medium); medium_run_pace 0 means none.
         public float medium_run_pace, medium_action_speed = 1f;
         public float medium_trim_forward, medium_trim_wide, medium_left_back;
@@ -206,6 +234,8 @@ public static class MocapDelivery
                 pace = s.pace ?? "", kind = s.kind ?? "", forArm = s.for_arm ?? "",
                 full = s.full_action, toeForward = s.toe_forward, toeRight = s.toe_right,
                 leftArmClip = s.clip_arm == "left", startYaw = s.start_yaw_deg, handOut = s.release_hand_out,
+                roundTurn = s.round_turn_deg, roundToeForward = s.round_toe_forward, roundToeRight = s.round_toe_right,
+                roundOut = s.round_out, releaseAt = s.release_frame / (float)Mathf.Max(1, s.frames - 1),
                 medium = s.medium_run_pace > 0f ? new Variant
                 {
                     markForward = s.mark_forward + s.medium_trim_forward, markWide = s.mark_wide + s.medium_trim_wide,
@@ -269,8 +299,8 @@ public static class MocapDelivery
 
     /// The clips a `kind` of bowler whose own action is `own` may draw this ball, bowling `leftArm`,
     /// in the order given: the full-length actions that serve him (<see cref="Serves(Delivery, int,
-    /// eBowlerKind, bool)"/>) when there are any (none round the wicket), otherwise the clips bowled
-    /// off the game's run. `inController`: the bowling controller has its state.
+    /// eBowlerKind, bool)"/>) when there are any (round the wicket, those measured for it), otherwise the
+    /// clips bowled off the game's run. `inController`: the bowling controller has its state.
     public static System.Collections.Generic.List<Delivery> Usable(Delivery[] clips, int own, eBowlerKind kind, bool leftArm,
                                                                   bool roundTheWicket, System.Func<Delivery, bool> inController)
     {
@@ -278,8 +308,13 @@ public static class MocapDelivery
         var run = new System.Collections.Generic.List<Delivery>();
         foreach (Delivery d in clips)
             if (Serves(d, own, kind, leftArm) && inController(d))
-                (d.full ? full : run).Add(d);
-        return full.Count > 0 && !roundTheWicket ? full : run;
+            {
+                if (!d.full)
+                    run.Add(d);
+                else if (!roundTheWicket || d.Round)
+                    full.Add(d);
+            }
+        return full.Count > 0 ? full : run;
     }
 
     /// The kind of bowler whose own action is `own`, for a draw with no Bowler (Force true): a quick
@@ -292,7 +327,7 @@ public static class MocapDelivery
         animator.TryGetComponent(out AnimatedBowler b) && b.LeftArm;
 
     /// The action the player picked in open nets (OpenNets.Action): his own (false), or the clip by
-    /// name whoever bowls it, unless it is a full-length action and this ball is round the wicket.
+    /// name whoever bowls it, unless this ball is round the wicket and it is a full-length action not measured for that.
     private static bool ChosenInTheNets(Animator animator, int own, string action, out Delivery chosen)
     {
         chosen = default;
@@ -300,7 +335,7 @@ public static class MocapDelivery
             return false;
         // A spinner's mark and Time suit only a full action (its own run-up) among the clips.
         foreach (Delivery d in Captured)
-            if (d.state == action && !(d.full && RoundTheWicket(animator)) && (d.full || own != SpinAction) &&
+            if (d.state == action && !(d.full && !d.Round && RoundTheWicket(animator)) && (d.full || own != SpinAction) &&
                 animator.HasState(0, Animator.StringToHash(d.state)))
             {
                 chosen = own == MediumAction ? AsMedium(d) : d;
@@ -334,6 +369,20 @@ public static class MocapDelivery
         Vector3 start = toe - facing * new Vector3(leftArm ? -d.toeRight : d.toeRight, 0f, d.toeForward);
         AFInfo m = mark.ShiftedCopy(start - mark.startPos);
         m.startRot = facing.eulerAngles;
+        return m;
+    }
+
+    /// A full-length action's mark round the wicket: like <see cref="FullMark"/>, from the other side of
+    /// the stumps, turned by the clip's roundTurn, which he runs out of (<see cref="Bend"/>).
+    public static AFInfo FullRoundMark(AFInfo mark, bool leftArm, Delivery d, float overstep = 0f)
+    {
+        if (mark == null)
+            return null;
+        Quaternion facing = Quaternion.Euler(mark.startRot) * Quaternion.Euler(0f, leftArm ? -d.startYaw : d.startYaw, 0f);
+        Vector3 toe = new Vector3(ToeAtReleaseX + overstep, mark.startPos.y, leftArm ? d.roundOut : -d.roundOut);
+        Vector3 start = toe - facing * new Vector3(leftArm ? -d.roundToeRight : d.roundToeRight, 0f, d.roundToeForward);
+        AFInfo m = mark.ShiftedCopy(start - mark.startPos);
+        m.startRot = (facing * Quaternion.Euler(0f, leftArm ? -d.roundTurn : d.roundTurn, 0f)).eulerAngles;
         return m;
     }
 

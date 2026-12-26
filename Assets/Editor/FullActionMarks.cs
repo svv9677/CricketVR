@@ -26,6 +26,9 @@ using UnityEngine.SceneManagement;
 ///   release_hand_out      how far to his side of the middle stump's line the ball leaves his hand,
 ///                         and how far out his hips pass his stumps, from his mark at crease_wide,
 ///   stumps_hips_out       the lesser of the two arms' (CreaseRule.Sides).
+///   round_turn_deg        round the wicket (2026-12-25): how far he sets off turned so that the run-up
+///   round_toe_forward/    bends round the umpire (FullRound), his front toe from that mark, and how far
+///   right, round_out      from the middle stump's line it lands. Taken out again when none will do.
 ///
 /// Until 2026-12-18 the toe was measured by hand (MocapMalinga) or taken from the capture's export,
 /// which measured in the bowler's own first facing while the game moved him in the capture's frame:
@@ -70,6 +73,17 @@ public static class FullActionMarks
         /// Action to the release, from his mark like frontToe (CreaseRule).
         public Vector3 index1, middle1, little1;
         public Vector3[] hipsPath;
+        /// Every step from the Action to the release, to run it again with a turn in it (FullRound).
+        public Stride[] strides;
+    }
+
+    /// One step of the clip as the game plays it: its root motion, how far through the clip he is, and
+    /// his hips and feet about his root, in his own facing.
+    public struct Stride
+    {
+        public Vector3 move, hips, frontToe, backToe;
+        public Quaternion turn;
+        public float clip;
     }
 
     /// How far above its height at the release the front toe may be and still count as down (m).
@@ -126,6 +140,7 @@ public static class FullActionMarks
         text = Set(text, "start_yaw_deg", y0);
         text = Set(text, "toe_forward", right.frontToe.z);
         text = Set(text, "toe_right", right.frontToe.x);
+        float release = side.release_frame / (float)Mathf.Max(1, side.frames - 1);
         var placed = new MocapDelivery.Delivery
         {
             full = true, toeForward = right.frontToe.z, toeRight = right.frontToe.x, startYaw = y0, creaseWide = side.crease_wide,
@@ -141,11 +156,106 @@ public static class FullActionMarks
         hipsOut = Mathf.Min(hipsOut, hipsLeft);
         text = Set(text, "release_hand_out", handOut);
         text = Set(text, "stumps_hips_out", hipsOut);
+        string round;
+        if (FullRound(right, y0, release, out float turn, out Vector3 toe, out float outBy, out float nearest))
+        {
+            text = Set(text, "round_turn_deg", turn);
+            text = Set(text, "round_toe_forward", toe.z);
+            text = Set(text, "round_toe_right", toe.x);
+            text = Set(text, "round_out", outBy);
+            round = $" | round the wicket: sets off turned {turn:F1}, toe {outBy:F2} out, hips no nearer than {nearest:F2} m";
+        }
+        else
+        {
+            text = Set(text, "round_out", 0f);
+            round = " | round the wicket: no turn keeps him clear, not bowled";
+        }
         File.WriteAllText(json, text);
         return $"{name}: mark faces {y0:F1} deg right (body {right.entryYaw:F1} off his mark as the blend in ends); toe {right.frontToe.z:F3} forward, {right.frontToe.x:F3} right, " +
                $"facing {right.releaseYaw:F1} at the release, {right.endYaw:F1} at its end (turn {right.endTurn:F1}, swings {right.exitSwing:F1} in the blend out); ball {handOut:+0.00;-0.00} m his side of the middle stump at the release, hips {hipsOut:F2} m out at the stumps; release {right.releaseAt:F2} s; " +
                $"front foot down {right.landedBefore:F2} s before it, slides {Flat(right.frontToe - right.landedToe) * 100f:F1} cm (touched {Flat(right.frontToe - right.touchedToe) * 100f:F1} cm back)" +
-               $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})";
+               $" | left-armer: toe {left.frontToe.z:F3}, {left.frontToe.x:F3}, facing {left.releaseYaw:F1} / {left.endYaw:F1} (turn {left.endTurn:F1}, swings {left.exitSwing:F1})" + round;
+    }
+
+    /// Round the wicket: his hips at the release this far from the middle stump's line (m), as the game's
+    /// own run has them (AnimatedBowler.RoundReleaseZ), nearer if his back foot would be over the return
+    /// crease; never nearer than HipsClear behind the stumps, nor UmpireClear passing the umpire.
+    public const float HipsOut = 0.76f, HipsLeast = 0.62f, HipsClear = 0.5f, UmpireClear = 0.75f, BackFootMost = 1.25f;
+    /// The furthest he may set off turned (degrees: more, and his planted feet would be seen to swivel as
+    /// he comes out of it; Lyon and Kuldeep would need 39 and 43), and the furthest from the line of the stumps he may
+    /// start (m).
+    public const float MostTurn = 30f, WidestStart = 6f;
+
+    /// The least turn (MocapDelivery.Bend) that takes a right-armer's run-up round the wicket clear of
+    /// the stumps and the umpire, his front toe from that mark in his own facing (startYaw), and how
+    /// far out that toe lands; `nearest` is how near his hips come to the line from the umpire on.
+    public static bool FullRound(Result r, float startYaw, float release, out float turn, out Vector3 toe, out float outBy, out float nearest)
+    {
+        for (float a = 0f; a <= MostTurn; a += 0.5f)
+            foreach (float b in new[] { a, -a })
+                if (Bent(r, startYaw, release, b, out toe, out outBy, out nearest, out bool clear) && clear)
+                {
+                    turn = b;
+                    return true;
+                }
+        turn = outBy = nearest = 0f;
+        toe = Vector3.zero;
+        return false;
+    }
+
+    /// The run-up setting off turned by `turn`, as AnimatedBowler plays it (OnAnimatorMove, Unbend).
+    public static bool Bent(Result r, float startYaw, float release, float turn, out Vector3 toe, out float outBy, out float nearest, out bool clear)
+    {
+        toe = Vector3.zero;
+        outBy = nearest = 0f;
+        clear = false;
+        if (r.strides == null || r.strides.Length == 0)
+            return false;
+        int n = r.strides.Length;
+        var hips = new Vector3[n];
+        var back = new Vector3[n];
+        // In the pitch's frame: x his side round the wicket (his right), z down the pitch.
+        Quaternion pitch = Quaternion.Euler(0f, startYaw, 0f), rot = pitch * Quaternion.Euler(0f, turn, 0f);
+        Vector3 root = Vector3.zero;
+        float bent = turn;
+        for (int i = 0; i < n; i++)
+        {
+            Stride s = r.strides[i];
+            root += rot * s.move;
+            float now = MocapDelivery.Bend(turn, s.clip, release);
+            rot = Quaternion.Euler(0f, now - bent, 0f) * s.turn * rot;
+            bent = now;
+            hips[i] = root + rot * s.hips;
+            back[i] = root + rot * s.backToe;
+        }
+        Vector3 front = root + rot * r.strides[n - 1].frontToe;
+        toe = Quaternion.Inverse(pitch) * front;
+        // The back foot, where it stood stillest in the last half second before the release.
+        int still = n - 1;
+        float slowest = float.MaxValue;
+        for (int i = Mathf.Max(1, n - (int)(0.5f / Step)); i < n; i++)
+        {
+            float v = Flat(back[i] - back[i - 1]);
+            if (v < slowest) { slowest = v; still = i; }
+        }
+        float shift = Mathf.Min(HipsOut - hips[n - 1].x, BackFootMost - back[still].x);
+        if (shift + hips[n - 1].x < HipsLeast)
+            return true;
+        outBy = front.x + shift;
+        nearest = float.MaxValue;
+        clear = true;
+        for (int i = 0; i < n; i++)
+        {
+            float x = MocapDelivery.ToeAtReleaseX + hips[i].z - front.z, side = hips[i].x + shift;
+            if (Mathf.Abs(side) > WidestStart)
+                clear = false;
+            // From behind the umpire, wherever he stands (2.4 to 4 m back), to the stumps and on.
+            bool umpire = x < BallDelivery.BowlerStumpsX - 2f;
+            nearest = Mathf.Min(nearest, side);
+            if (side < (umpire ? UmpireClear : HipsClear))
+                clear = false;
+        }
+        return true;
     }
 
     public static Result Measure(string clipName, MocapBowlerImport.Sidecar side, bool leftArm)
@@ -208,6 +318,8 @@ public static class FullActionMarks
         float settled = side.blend + 0.1f, limit = side.frames / Mathf.Max(1f, side.fps) / Mathf.Max(0.1f, side.state_speed) + 2f;
         bool faced = false, handing = false;
         float handYaw = 0f;
+        Transform backToe = anim.GetBoneTransform(leftArm ? HumanBodyBones.LeftToes : HumanBodyBones.RightToes);
+        var strides = new System.Collections.Generic.List<Stride>();
         var toes = new System.Collections.Generic.List<Vector3>();   // the front toe, every step to the release
         for (float t = 0f; t < limit; t += Step)
         {
@@ -225,6 +337,14 @@ public static class FullActionMarks
             }
             if (!r.reached)
             {
+                AnimatorStateInfo next = play.GetNextAnimatorStateInfo(0);
+                strides.Add(new Stride
+                {
+                    move = anim.deltaPosition, turn = anim.deltaRotation, hips = hipsBone.position - root0.position,
+                    frontToe = toe.position - root0.position, backToe = backToe.position - root0.position,
+                    clip = now.shortNameHash == hash ? now.normalizedTime
+                         : play.IsInTransition(0) && next.shortNameHash == hash ? next.normalizedTime : 0f,
+                });
                 toes.Add(root + rot * (toe.position - root0.position));
                 hips.Add(root + rot * (hipsBone.position - root0.position));
             }
@@ -250,6 +370,7 @@ public static class FullActionMarks
                 r.middle1 = root + rot * (middle1.position - root0.position);
                 r.little1 = root + rot * (little1.position - root0.position);
                 r.hipsPath = hips.ToArray();
+                r.strides = strides.ToArray();
                 r.releaseYaw = Yaw(rot * Facing(anim));
             }
             if (r.reached && !handing && (leaving || now.shortNameHash != hash))

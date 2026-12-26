@@ -34,7 +34,7 @@ public static class BowlingAttack
     }
 
     private static void OnBallScored(BallOutcome o) =>
-        lastWasBoundary = o.Signal == UmpireSignal.Four || o.Signal == UmpireSignal.Six;
+        lastWasBoundary = o.Boundary > 0;
 
     /// A new innings: nobody has bowled.
     public static void NewInnings()

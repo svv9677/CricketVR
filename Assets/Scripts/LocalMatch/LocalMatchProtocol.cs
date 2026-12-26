@@ -39,6 +39,8 @@ namespace CricketVR.LocalMatch
         public int pitch = (int)ePitch.Flat;
         public int crowd = (int)eCrowd.Packed;
         public int timeOfDay = (int)eTimeOfDay.Afternoon;
+        /// (int)eWeather; 0, sunny, from a page without it.
+        public int weather = (int)eWeather.Sunny;
         /// Not used since 2026-12-23: each batter plays with his own bat (FamilyProfiles, in the
         /// headset). Still sent, for a headset with an older build.
         public int batShield = (int)eDifficulty.Medium;
@@ -155,6 +157,10 @@ namespace CricketVR.LocalMatch
         public float pitchX;
         public float lineZ;
         public bool overComplete;
+        /// 4 or 6 over the rope off the bat (a no-ball too); 0 from an older headset, and for anything else.
+        public int boundary;
+        /// What the commentator said of it (Commentary's clip name, "four_2"); empty for nothing.
+        public string say = "";
         public LocalMatchState state;
     }
 

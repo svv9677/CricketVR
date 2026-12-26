@@ -44,6 +44,39 @@ public class PitchSurfaces : MonoBehaviour
             pitchRenderer.sharedMaterial = surfaces[i];
     }
 
+    private PhysicsMaterial worn;
+    private MaterialPropertyBlock block;
+
+    /// The strip as it is for this ball (StadiumConditions.BeforeBall): its bounce, on a copy of its
+    /// physics material so the asset stays as built, and how brown it has worn, against `fresh`.
+    public void Wear(float restitution, Color tint, Color fresh)
+    {
+        if (pitchCollider != null && pitchCollider.sharedMaterial != null)
+        {
+            if (worn == null || pitchCollider.sharedMaterial != worn)
+            {
+                if (worn != null) Destroy(worn);
+                worn = Instantiate(pitchCollider.sharedMaterial);
+                worn.name = "Worn Pitch";
+                pitchCollider.sharedMaterial = worn;
+            }
+            worn.bounciness = BouncinessFor(restitution);
+        }
+        Material m = pitchRenderer != null ? pitchRenderer.sharedMaterial : null;
+        if (m == null || !m.HasProperty("_BaseColor"))
+            return;
+        Color c = m.GetColor("_BaseColor");
+        block ??= new MaterialPropertyBlock();
+        pitchRenderer.GetPropertyBlock(block);
+        block.SetColor("_BaseColor", new Color(c.r * tint.r / fresh.r, c.g * tint.g / fresh.g, c.b * tint.b / fresh.b, c.a));
+        pitchRenderer.SetPropertyBlock(block);
+    }
+
+    private void OnDestroy()
+    {
+        if (worn != null) Destroy(worn);
+    }
+
     /// The club's prepared strip on the pitch, for a pitch of `pitch`. False, and nothing changed,
     /// if there is no such surface (its material has no edge settings: see the builder).
     public bool ShowClubStrip(ePitch pitch)

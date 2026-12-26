@@ -15,13 +15,14 @@ public enum ePitch { Flat, Green, Dusty }
 ///   type      set a total in the overs, or chase a target set from the overs and the bowling;
 ///   stadium   the crowd (StadiumConditions); the light is always the scene's own;
 ///   pitch     flat, green (bounce and seam for the quicks) or dusty (low, slow, turning);
+///   weather   sunny, overcast (it swings) or a drizzle; the pitch wears through the match (PitchWear);
 ///   venue     the stadium or the club ground (ClubGroundVenue);
 ///   teams     yours and theirs (TeamBook, TeamsScreen).
 /// </summary>
 public static class MatchSetup
 {
     private const string KeyBowling = "match_bowling", KeyType = "match_type", KeyCrowd = "match_crowd", KeyPitch = "match_pitch",
-                         KeyTime = "match_time", KeyVenue = "match_venue",
+                         KeyTime = "match_time", KeyWeather = "match_weather", KeyVenue = "match_venue",
                          KeyYours = "match_team_yours", KeyTheirs = "match_team_theirs";
 
     public static eBowlingLevel Bowling
@@ -47,6 +48,13 @@ public static class MatchSetup
     {
         get => (eTimeOfDay)PlayerPrefs.GetInt(KeyTime, (int)eTimeOfDay.Afternoon);
         set { PlayerPrefs.SetInt(KeyTime, (int)value); PlayerPrefs.Save(); }
+    }
+
+    /// The weather (PitchWear for the ball, WeatherLook for the ground). A career match is always sunny.
+    public static eWeather Weather
+    {
+        get => (eWeather)Mathf.Clamp(PlayerPrefs.GetInt(KeyWeather, (int)eWeather.Sunny), 0, (int)eWeather.Drizzle);
+        set { PlayerPrefs.SetInt(KeyWeather, (int)value); PlayerPrefs.Save(); }
     }
 
     public static ePitch Pitch

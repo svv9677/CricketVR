@@ -282,8 +282,15 @@ namespace CricketVR.LocalMatch
         public void StartReplay()
         {
             EndReview();
-            if (!DecodeReplay())
-                return;
+            if (DecodeReplay())
+                BeginReplay(0.75f);
+        }
+
+        private float replaySpeed = 0.75f;
+
+        private void BeginReplay(float speed)
+        {
+            replaySpeed = speed;
             playingReplay = true;
             replayCursor = 0;
             replayStartTime = replayDecoded[0].time;
@@ -293,16 +300,50 @@ namespace CricketVR.LocalMatch
             ResetCamera();
         }
 
-        private bool DecodeReplay()
+        /// The last ball's packets for the highlights, cut to the ball itself (MatchReel.Trim).
+        public List<byte[]> TakeBall()
         {
-            if (!HasReplay)
-                return false;
+            var times = new List<float>(replayBuffer.Count);
+            var states = new List<byte>(replayBuffer.Count);
+            var kept = new List<byte[]>(replayBuffer.Count);
+            LocalTelemetryFrame f = RentFrame();
+            foreach (byte[] packet in replayBuffer)
+            {
+                if (!LocalTelemetryFrame.TryDecode(packet, packet.Length, f)) continue;
+                if (times.Count > 0 && f.time < times[times.Count - 1] - 0.1f)
+                {
+                    times.Clear();      // from before the headset's clock started again, as in DecodeReplay
+                    states.Clear();
+                    kept.Clear();
+                }
+                times.Add(f.time);
+                states.Add(f.gameState);
+                kept.Add(packet);
+            }
+            ReturnFrame(f);
+            MatchReel.Trim(times, states, out int from, out int to);
+            return kept.GetRange(from, to - from);
+        }
 
+        /// Play a ball kept by TakeBall, at its own speed. False if its packets cannot be read.
+        public bool PlayClip(List<byte[]> packets)
+        {
+            EndReview();
+            if (packets == null || !Decode(packets))
+                return false;
+            BeginReplay(1f);
+            return true;
+        }
+
+        private bool DecodeReplay() => HasReplay && Decode(replayBuffer);
+
+        private bool Decode(List<byte[]> packets)
+        {
             replayDecoded.Clear();
-            for (int i = 0; i < replayBuffer.Count; i++)
+            for (int i = 0; i < packets.Count; i++)
             {
                 var f = new LocalTelemetryFrame();
-                byte[] buf = replayBuffer[i];
+                byte[] buf = packets[i];
                 if (LocalTelemetryFrame.TryDecode(buf, buf.Length, f))
                 {
                     // Skip out-of-order or stale pre-reset frames so replay time is monotonic.
@@ -442,7 +483,7 @@ namespace CricketVR.LocalMatch
                 return;
             }
 
-            replayTime += dt * 0.75f;
+            replayTime += dt * replaySpeed;
             if (replayTime >= replayEndTime)
             {
                 playingReplay = false;

@@ -65,6 +65,10 @@ public class ProceduralClouds : MonoBehaviour
     [SerializeField] private float nightShadeDrop = 0.15f;
     [SerializeField, Range(0f, 1f)] private float nightOpacity = 0.85f;
 
+    [Header("Overcast")]
+    [Tooltip("Multiplies the clouds' colour in overcast weather and drizzle.")]
+    [SerializeField] private Color greyClouds = new Color(0.62f, 0.65f, 0.70f, 1f);
+
     [Header("Haze")]
     [Tooltip("At or below this elevation a cloud is fully washed into the horizon haze.")]
     [SerializeField] private float hazeHorizonDeg = 10f;
@@ -87,7 +91,7 @@ public class ProceduralClouds : MonoBehaviour
 
     private Camera _camera;
     private Light _sun;
-    private bool _isNight;
+    private bool _isNight, cloudy;
     private float _nextModePoll;
 
     /// <summary>
@@ -119,11 +123,13 @@ public class ProceduralClouds : MonoBehaviour
 
         _props = new MaterialPropertyBlock();
 
+        // Under cloud (MatchSetup.Weather) there are more of them, bigger; in the nets the sky stays clear.
+        cloudy = gameObject.scene.name == "CricketVR" && MatchSetup.Weather != eWeather.Sunny;
         var settings = new CloudFieldSettings
         {
-            CountRange = cloudCountRange,
+            CountRange = cloudy ? cloudCountRange * 2 : cloudCountRange,
             ElevationRange = elevationRange,
-            WidthRange = widthRange,
+            WidthRange = cloudy ? widthRange * 1.5f : widthRange,
             Radius = skyRadius,
             DriftDegPerSecond = driftDegreesPerSecond,
             DriftVariance = driftVariance,
@@ -239,6 +245,12 @@ public class ProceduralClouds : MonoBehaviour
         Color haze = _isNight ? nightHaze : dayHaze;
         float boost = _isNight ? nightSunBoost : daySunBoost;
         float drop = _isNight ? nightShadeDrop : dayShadeDrop;
+        if (cloudy)
+        {
+            body *= greyClouds;
+            haze = Color.Lerp(haze, body, 0.5f);
+            boost = 0f;
+        }
         float opacity = _isNight ? nightOpacity : dayOpacity;
 
         // With no directional light to go on, light every cloud as if half-facing the sun, which

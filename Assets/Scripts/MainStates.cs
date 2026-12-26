@@ -203,6 +203,7 @@ public partial class Main
         BodyContact.Clear();
         HitWicket.Clear();
         Dismissals.Clear();
+        StadiumConditions.BeforeBall();   // the strip has worn a little more (PitchWear)
 
         // Reset stumps - both ends
         foreach (Stumps stumps in FindObjectsByType<Stumps>(FindObjectsSortMode.None))

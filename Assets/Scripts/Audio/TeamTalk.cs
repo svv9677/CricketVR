@@ -14,7 +14,8 @@ using UnityEngine.SceneManagement;
 ///                        and calls "Shot!" ("Out of here!" for a six), and the partner at the other
 ///                        end too
 ///   a wicket             two or three fielders: "Yes! Got him!", "Well bowled!" ("Great catch!" for
-///                        a catch, from the catcher's neighbours), and half the side claps
+///                        a catch, from the catcher's neighbours; WicketParty for the rest), and
+///                        half the side claps
 ///   a hard hit stopped   "Good stop!", "Well fielded!" from the stopper's neighbour
 ///   between balls        now and then the keeper or a close fielder: "Come on, boys!"
 ///
@@ -48,7 +49,7 @@ public class TeamTalk : MonoBehaviour
     private float lastLineAt = -100f;
 
     // This ball.
-    private bool struck, bowled, beatenClose, gathered, passedBat;
+    private bool struck, beatenClose, gathered, passedBat;
     private float hitAt, exitSpeed;
     private Vector3 gatherAt;
 
@@ -109,11 +110,9 @@ public class TeamTalk : MonoBehaviour
         eGameState st = main.gameState;
         if (st == eGameState.InGame_DeliverBall)
         {
-            struck = bowled = beatenClose = gathered = passedBat = false;
+            struck = beatenClose = gathered = passedBat = false;
             exitSpeed = 0f;
         }
-        else if (st == eGameState.InGame_Bowled)
-            bowled = true;
         else if (st == eGameState.InGame_SelectDelivery)
             Chatter();
     }
@@ -167,14 +166,14 @@ public class TeamTalk : MonoBehaviour
 
     private void OnScored(BallOutcome o)
     {
-        switch (o.Signal)
+        switch (o.Cheered)
         {
             case UmpireSignal.Out:
                 Wicket();
                 return;
             case UmpireSignal.Four:
             case UmpireSignal.Six:
-                Boundary(o.Signal == UmpireSignal.Six);
+                Boundary(o.Cheered == UmpireSignal.Six);
                 return;
             case UmpireSignal.None:
                 Runs(o.Label);
@@ -184,14 +183,24 @@ public class TeamTalk : MonoBehaviour
 
     private void Wicket()
     {
-        bool caught = struck && !bowled;
-        Vector3 at = caught ? ball.position : Bowler();
+        eHowOut how = WicketParty.HowNow();
+        WicketParty.Plan plan = WicketParty.For(how);
+        // Round whoever's it was: the catcher, the keeper, the fielder who threw it, or the bowler.
+        bool atBall = plan.star == WicketParty.Star.Catcher;
+        Vector3 at = plan.star == WicketParty.Star.Keeper && keeper != null ? keeper.root.position : atBall ? ball.position : Bowler();
         List<Speaker> near = Nearest(at, 3, null);
         for (int i = 0; i < near.Count && i < 3; i++)
-            Say(near[i], caught && i < 2 ? "catch" : "wicket", 0.15f + 0.45f * i + Random.Range(0f, 0.2f));
+        {
+            // The third just cheers, except for a run out: "What a ball!" is not it.
+            string line = i < 2 || how == eHowOut.RunOut ? plan.line : "wicket";
+            Say(near[i], WicketParty.Spoken(line, HasFor(near[i].voice)),
+                plan.wait + 0.15f + 0.45f * i + Random.Range(0f, 0.2f));
+        }
         foreach (Speaker s in Nearest(at, 6, null))
             Clap(s, Random.Range(4, 8), Random.Range(0.3f, 0.9f));
     }
+
+    private static System.Func<string, bool> HasFor(int voice) => g => GameSfx.Has($"{g}_v{voice}");
 
     private void Boundary(bool six)
     {

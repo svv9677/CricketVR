@@ -28,5 +28,9 @@
   "exit_why": "2026-12-19, the user: \"lets have mocap starc also go to idle instead of follow through\": into Idle over 0.25 s from 0.06 s after the release. His footage ends 0.43 s after the release still at a run and turning off the pitch; measured (FullActionMarks.Measure), leaving at the clip's end (0.9541) his body sat 28.7 degrees off his facing and swung 28.1 in the blend, at 0.9266 14.0, at 0.935 11.3, at 0.945 22.0 (a 0.4 s blend swung more at each)",
   "start_yaw_deg": 28.233,
   "release_hand_out": 0.037,
-  "stumps_hips_out": 0.500
+  "stumps_hips_out": 0.500,
+  "round_out": 0.646,
+  "round_turn_deg": -19.500,
+  "round_toe_forward": 10.957,
+  "round_toe_right": -6.247
 }

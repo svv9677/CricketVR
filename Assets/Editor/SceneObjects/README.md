@@ -16,6 +16,8 @@ The commands under **CricketVR > Scene Objects** made those objects once. You on
 | The Test-match look | `Systems > Test Look` and `Resources/TestLook/TestLookAssets` |
 | The umpire, the partner batter, the team-mates | `Prefabs/Scene/Umpire`, `Partner` and `Batting Side`, all placed in CricketVR. Partner is saved switched off and comes on in a career match. |
 | Appeals and the fielding side's kit | `Systems/Appeal` and `Systems/Fielding Kit` in CricketVR (`AppealBuilder`) |
+| The weather's rain and grey sky | `Systems/Weather` in CricketVR (`WeatherBuilder`) |
+| The commentator's voice and caption | `Systems/Commentary` in CricketVR (`CommentaryBuilder`) |
 | Running between the wickets | `Running` in CricketVR (`RunPlay` rules and throws, `RunView` camera and hint) and `Prefabs/Scene/Runner` |
 | Cards (next over, result, nets trial, career match) | `Resources/Prefabs/UI/*Card.prefab` |
 | Bat sounds and marks, the seamed ball | `Resources/Prefabs/Bat.prefab` and `Ball.prefab` |

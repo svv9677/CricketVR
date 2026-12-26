@@ -14,7 +14,8 @@ using UnityEngine.UI;
 ///   Bowling        bowler type, arm, speed, swing/drift, turn/seam, line, and in open nets the
 ///                  action, delivery and wicket (OpenNetsPanel), reset  (in a match only)
 ///   View & Comfort camera height, the view while running and its dark edges, recentre
-///   Audio          volumes 0-200%: master, bat and ball, crowd, stumps, fielders' calls
+///   Audio          volumes 0-200%: master, bat and ball, crowd, stumps, fielders' calls, commentary
+///                  and its captions
 ///   Developer      debug overlay, restart the scene
 ///
 /// Used by UIPrefabBuilder for a fresh build, and by Tools > CricketVR > Rebuild Settings Pages,
@@ -64,7 +65,7 @@ public static class SettingsPanelBuilder
         Category(home, "Batting", "Hand, controller, running, grip", c.OnPageBatting);
         matchOnly.Add(Category(home, "Bowling", "Bowler, action, delivery, arm, speed, swing, line", c.OnPageBowling).gameObject);
         Category(home, "View & Comfort", "Camera height, view while running, recentre", c.OnPageView);
-        Category(home, "Audio", "Master, bat, crowd, stumps, fielders", c.OnPageAudio);
+        Category(home, "Audio", "Master, bat, crowd, stumps, fielders, commentary", c.OnPageAudio);
         Category(home, "Developer", "Debug overlay, restart", c.OnPageDeveloper);
 
         Transform batting = Page(card, "batting", pages, names);
@@ -117,6 +118,8 @@ public static class SettingsPanelBuilder
         c.crowdVolume = UIControls.ValueSlider(audio, "Crowd", 0f, max, false, c.OnCrowdVolume, 1f);
         c.stumpsVolume = UIControls.ValueSlider(audio, "Stumps", 0f, max, false, c.OnStumpsVolume, 1f);
         c.fieldersVolume = UIControls.ValueSlider(audio, "Fielders' calls", 0f, max, false, c.OnFieldersVolume, 1f);
+        c.commentaryVolume = UIControls.ValueSlider(audio, "Commentary", 0f, max, false, c.OnCommentaryVolume, 1f);
+        c.captions = UIControls.Segmented(InlineField(audio, "Captions"), new[] { "Off", "On" }, c.OnCaptions);
 
         Transform developer = Page(card, "developer", pages, names);
         c.overlayToggle = UIControls.ToggleButton(developer, "Debug overlay", c.OnOverlay);

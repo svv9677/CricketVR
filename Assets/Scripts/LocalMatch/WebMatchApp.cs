@@ -50,6 +50,7 @@ namespace CricketVR.LocalMatch
         [SerializeField] private TextMeshProUGUI pitchLabel;
         [SerializeField] private TextMeshProUGUI crowdLabel;
         [SerializeField] private TextMeshProUGUI timeLabel;
+        [SerializeField] private TextMeshProUGUI weatherLabel;
         [SerializeField] private TextMeshProUGUI shieldLabel;
         [SerializeField] private TextMeshProUGUI timingDiffLabel;
         [SerializeField] private TextMeshProUGUI setupStatusLabel;
@@ -215,6 +216,7 @@ namespace CricketVR.LocalMatch
             UpdateAppeal();
             UpdateHowzat();
             UpdateThrow();
+            UpdateHighlights();
             // An older headset never says hello: look again once it has had the time to.
             if (peerConnected && headsetBuild == 0 && headsetSince > 0f && Time.unscaledTime - headsetSince > HelloWithin)
             {
@@ -396,8 +398,14 @@ namespace CricketVR.LocalMatch
         /// The players on the ground in the colours of the two sides.
         private void DressStage()
         {
-            if (liveStage != null && MatchSides.Of(config, topBar != null && topBar.activeSelf ? matchState : null, out SquadTeam batting, out SquadTeam bowling))
-                liveStage.Dress(batting, bowling, matchState != null ? matchState.bowlerName : null);
+            if (!ReelPlaying)
+                DressStage(topBar != null && topBar.activeSelf ? matchState : null);
+        }
+
+        private void DressStage(LocalMatchState state)
+        {
+            if (liveStage != null && MatchSides.Of(config, state, out SquadTeam batting, out SquadTeam bowling))
+                liveStage.Dress(batting, bowling, state != null ? state.bowlerName : matchState?.bowlerName);
         }
 
         /// Who can bowl, by the number the headset knows them by: his team's, or from before there were
@@ -441,6 +449,7 @@ namespace CricketVR.LocalMatch
         public void OnCyclePitch() { config.pitch = (config.pitch + 1) % 3; RefreshSetupLabels(); }
         public void OnCycleCrowd() { config.crowd = (config.crowd + 1) % 3; RefreshSetupLabels(); }
         public void OnCycleTimeOfDay() { config.timeOfDay = (config.timeOfDay + 1) % 3; RefreshSetupLabels(); }
+        public void OnCycleWeather() { config.weather = (config.weather + 1) % 3; RefreshSetupLabels(); }
         /// Nothing to change here: each batter has his own bat, chosen in the headset (FamilyProfiles).
         public void OnCycleShield() { }
         public void OnCycleTimingDiff() { config.timingDifficulty = (config.timingDifficulty + 1) % 3; RefreshSetupLabels(); }
@@ -889,6 +898,7 @@ namespace CricketVR.LocalMatch
                     ballInProgress = true;
                     ballLocked = false;
                     batterReady = false;
+                    ReelBallStarted();
                     if (ballResultBanner != null) ballResultBanner.SetActive(false);
                     if (appealBar != null) appealBar.SetActive(false);
                     ShowThrowChoice(-1);
@@ -904,6 +914,7 @@ namespace CricketVR.LocalMatch
                     ballLocked = false;
                     batterReady = false;
                     liveStage?.EndLiveBall();
+                    ReelBallDone(msg.ballResult);
                     if (msg.ballResult != null)
                     {
                         if (msg.ballResult.state != null)
@@ -964,6 +975,7 @@ namespace CricketVR.LocalMatch
                 (eBattingStyle)matchState.battingHand, BowlerRepertoire.BaseType(ActiveBowlerKind()));
 
             eLocalPhase phase = (eLocalPhase)matchState.phase;
+            if (phase != eLocalPhase.MatchOver) StopReel();
             if (phase == eLocalPhase.InningsBreak || phase == eLocalPhase.SuperOverBreak)
             {
                 ShowSwapOverlay(phase == eLocalPhase.SuperOverBreak);
@@ -1109,7 +1121,9 @@ namespace CricketVR.LocalMatch
             SetControlsVisible(false);
             if (swapOverlay != null) swapOverlay.SetActive(false);
             if (ballResultBanner != null) ballResultBanner.SetActive(false);
-            if (matchOverOverlay != null) matchOverOverlay.SetActive(true);
+            // Not over the highlights, should the headset send the state again while they play.
+            if (matchOverOverlay != null) matchOverOverlay.SetActive(!ReelPlaying);
+            RefreshHighlights();
 
             if (matchOverHeading != null)
                 matchOverHeading.text = matchState.isTie ? "MATCH TIED" : $"{matchState.winnerName.ToUpperInvariant()} WINS!";
@@ -1136,6 +1150,7 @@ namespace CricketVR.LocalMatch
             if (pitchLabel != null) pitchLabel.text = $"Pitch: {MatchSetup.Name((ePitch)config.pitch)}";
             if (crowdLabel != null) crowdLabel.text = $"Crowd: {(eCrowd)config.crowd}";
             if (timeLabel != null) timeLabel.text = $"Time: {(eTimeOfDay)config.timeOfDay}";
+            if (weatherLabel != null) weatherLabel.text = $"Weather: {PitchWear.Name((eWeather)config.weather)}";
             if (shieldLabel != null)
                 shieldLabel.text = "Bat: set in headset";
             if (timingDiffLabel != null) timingDiffLabel.text = $"Bowling Timing: {(eTimingDifficulty)config.timingDifficulty}";

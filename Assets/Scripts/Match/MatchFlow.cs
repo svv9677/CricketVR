@@ -59,6 +59,23 @@ public partial class MatchFlow : MonoBehaviour
     /// A career chase's target when rain revised it (0: the AI's runs + 1). Cleared by ClearOverrides.
     public static int TargetOverride;
 
+    /// How many legal balls have been bowled on this pitch in this match, whoever batted (PitchWear).
+    public static int BallsOnPitch
+    {
+        get
+        {
+            HUD hud = HUD.Instance;
+            int live = hud != null ? hud.Overs * 6 + hud.Balls : 0;
+            var local = CricketVR.LocalMatch.LocalMatchSession.Active ? CricketVR.LocalMatch.LocalMatchSession.Machine?.State : null;
+            if (local != null)
+                return live + (local.inningsNumber > 1 ? local.innings1.overs * 6 + local.innings1.balls : 0) +
+                       (local.inningsNumber > 2 ? local.innings2.overs * 6 + local.innings2.balls : 0);
+            if (instance != null && Test)
+                return live + instance.matchBalls;
+            return live + (AIFirst != null ? AIFirst.balls : 0);
+        }
+    }
+
     /// The status line again now (a career match's simulated balls change the score without a
     /// state change, so the line would wait for the next real ball). Does not check for the end.
     public static void RefreshStatus()

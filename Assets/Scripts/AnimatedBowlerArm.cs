@@ -65,6 +65,9 @@ public partial class AnimatedBowler
     /// This ball is a full-length action (MocapDelivery.FullMark): its own run-up, not steered.
     private bool fullAction;
     private int fullStateHash;
+    /// Round the wicket, how far a full action sets off turned (degrees, + to his right), how much of
+    /// it is left, and the release's place in the clip (MocapDelivery.Bend).
+    private float bendTurn, bent, bendRelease;
     private Transform rightHand, leftHand;
     private Vector3 handLocal;
 
@@ -114,9 +117,16 @@ public partial class AnimatedBowler
             // His clip's own run-up from a mark that puts its front toe on the crease, a little
             // wider or closer each ball (creaseJitter) like everyone else, never so close that his
             // hand goes across the middle stump (MocapDelivery.FullJitter).
-            float jitter = (left ? -1f : 1f) * MocapDelivery.FullJitter(full, creaseJitter, CreaseVary);
             float overstep = NoBalls.Overstep ? NoBalls.OverstepBy : 0f;
-            currentBowlerInfo = MocapDelivery.FullMark(baseBowlerInfo, left, full, overstep).ShiftedCopy(new Vector3(0f, 0f, jitter));
+            // Round the wicket he sets off turned, and runs out of it (Unbend); his hand is on the far
+            // side from the stumps, so the shift needs no room.
+            float jitter = RoundTheWicket ? creaseJitter : (left ? -1f : 1f) * MocapDelivery.FullJitter(full, creaseJitter, CreaseVary);
+            AFInfo mark = RoundTheWicket ? MocapDelivery.FullRoundMark(baseBowlerInfo, left, full, overstep)
+                                         : MocapDelivery.FullMark(baseBowlerInfo, left, full, overstep);
+            currentBowlerInfo = mark.ShiftedCopy(new Vector3(0f, 0f, jitter));
+            bendTurn = RoundTheWicket ? (left ? -full.roundTurn : full.roundTurn) : 0f;
+            bendRelease = full.releaseAt;
+            bent = bendTurn;
             roundCaptured = true;
             creaseShift = jitter;
         }
@@ -261,6 +271,8 @@ public partial class AnimatedBowler
         if (fullAction && !Fielding && animator.IsInTransition(0) &&
             animator.GetCurrentAnimatorStateInfo(0).shortNameHash == fullStateHash)
             turn = Quaternion.identity;
+        if (fullAction && ballInHand && !Fielding)
+            turn = Unbend() * turn;
         if (!ballInHand && !Fielding)
             KeepOffTheLine(ref step);
         if (!LeftArm || Fielding)
@@ -285,6 +297,25 @@ public partial class AnimatedBowler
         }
         transform.position += step;
         transform.rotation = MirrorTurn(turn) * transform.rotation;
+    }
+
+    /// This frame's part of a full action's turn back onto its captured run-up, round the wicket.
+    private Quaternion Unbend()
+    {
+        if (bendTurn == 0f)
+            return Quaternion.identity;
+        AnimatorStateInfo now = animator.GetCurrentAnimatorStateInfo(0);
+        if (now.shortNameHash != fullStateHash)
+        {
+            if (!animator.IsInTransition(0))
+                return Quaternion.identity;
+            now = animator.GetNextAnimatorStateInfo(0);
+            if (now.shortNameHash != fullStateHash)
+                return Quaternion.identity;
+        }
+        float was = bent;
+        bent = MocapDelivery.Bend(bendTurn, now.normalizedTime, bendRelease);
+        return Quaternion.Euler(0f, bent - was, 0f);
     }
 
     /// The line his ball goes down, flat, for its seam and spin (BowlerGrip): his facing, but a full

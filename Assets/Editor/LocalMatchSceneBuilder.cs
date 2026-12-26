@@ -520,6 +520,7 @@ public static class LocalMatchSceneBuilder
         Transform r3 = MakeHRow(setup.transform, "Row3", 52f, 10f);
         TextMeshProUGUI crowdLbl = MakeActionBtn(r3, "Crowd: Packed", BgBtn, app.OnCycleCrowd);
         TextMeshProUGUI timeLbl = MakeActionBtn(r3, "Time: Afternoon", BgBtn, app.OnCycleTimeOfDay);
+        TextMeshProUGUI weatherLbl = MakeActionBtn(r3, "Weather: Sunny", BgBtn, app.OnCycleWeather);
 
         Transform r4 = MakeHRow(setup.transform, "Row4", 52f, 10f);
         TextMeshProUGUI shieldLbl = MakeActionBtn(r4, "Bat Shield: Medium", BgBtn, app.OnCycleShield);
@@ -658,13 +659,17 @@ public static class LocalMatchSceneBuilder
         Button soDecline = MakeBoolBtn(soRow, "Accept Tie", BgBtn, app.OnSuperOverChoice, false, 52f, 18f);
 
         // 8. Match Over Overlay
-        GameObject overOverlay = MakePanel(root, "MatchOverOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(700f, 420f), Vector2.zero, BgCard);
+        GameObject overOverlay = MakePanel(root, "MatchOverOverlay", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(700f, vr ? 420f : 490f), Vector2.zero, BgCard);
         AddVLayout(overOverlay, 16f, 30);
         TextMeshProUGUI overHead = MakeLabel(overOverlay.transform, "MATCH OVER", 36f, FontStyles.Bold, new Color(0.13f, 0.77f, 0.37f), 48f, TextAlignmentOptions.Center);
         TextMeshProUGUI overBody = MakeLabel(overOverlay.transform, "", 22f, FontStyles.Normal, Color.white, 180f, TextAlignmentOptions.Center);
         Transform remRow = MakeHRow(overOverlay.transform, "RematchRow", 56f, 12f);
         MakeBoolBtn(remRow, "Play Again (Swap Sides)", AccentGreen, app.OnRematchClicked, true, 54f, 18f);
         MakeBoolBtn(remRow, "Play Again (Same Order)", AccentBlue, app.OnRematchClicked, false, 54f, 18f);
+
+        BuildCommentary(root, app, so);
+        if (!vr)
+            BuildHighlights(root, overOverlay.transform, app, so);
 
         SetArrayProp(so, "playersOnly", new[] { aiBowlBtn.gameObject, radarBtn, remRow.gameObject });
 
@@ -723,6 +728,7 @@ public static class LocalMatchSceneBuilder
         so.FindProperty("pitchLabel").objectReferenceValue = pitchLbl;
         so.FindProperty("crowdLabel").objectReferenceValue = crowdLbl;
         so.FindProperty("timeLabel").objectReferenceValue = timeLbl;
+        so.FindProperty("weatherLabel").objectReferenceValue = weatherLbl;
         so.FindProperty("shieldLabel").objectReferenceValue = shieldLbl;
         so.FindProperty("timingDiffLabel").objectReferenceValue = timingLbl;
         so.FindProperty("setupStatusLabel").objectReferenceValue = setupStatus;
@@ -762,6 +768,54 @@ public static class LocalMatchSceneBuilder
         so.FindProperty("matchOverHeading").objectReferenceValue = overHead;
         so.FindProperty("matchOverBody").objectReferenceValue = overBody;
         so.ApplyModifiedProperties();
+    }
+
+    /// What the commentator says, along the bottom between the ball's result and the bowler's controls.
+    private static void BuildCommentary(Transform root, WebMatchApp app, SerializedObject so)
+    {
+        GameObject bar = MakePanel(root, "CommentaryBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(800f, 60f), new Vector2(56f, 48f), BgDark);
+        AddVLayout(bar, 0f, 8);
+        TextMeshProUGUI words = MakeLabel(bar.transform, "", 21f, FontStyles.Italic, Color.white, 44f, TextAlignmentOptions.Center);
+        words.raycastTarget = false;
+        bar.GetComponent<Image>().raycastTarget = false;
+        bar.SetActive(false);
+        AudioSource voice = app.gameObject.AddComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.spatialBlend = 0f;
+        so.FindProperty("commentaryBar").objectReferenceValue = bar;
+        so.FindProperty("commentaryText").objectReferenceValue = words;
+        so.FindProperty("commentaryVoice").objectReferenceValue = voice;
+    }
+
+    /// The highlights: a row on the match-over card, and the caption over the picture while they play.
+    private static void BuildHighlights(Transform root, Transform overCard, WebMatchApp app, SerializedObject so)
+    {
+        Transform row = MakeHRow(overCard, "HighlightsRow", 56f, 12f);
+        Button play = MakeActionBtnObj(row, "Highlights", AccentAmber, app.OnPlayHighlights, 54f, 18f, out TextMeshProUGUI playLbl);
+        Button save = MakeActionBtnObj(row, "Save video", BgBtn, app.OnSaveHighlights, 54f, 18f, out _);
+        Button share = MakeActionBtnObj(row, "Share", BgBtn, app.OnShareHighlights, 54f, 18f, out _);
+
+        // The whole screen takes the click that stops it; only the caption shows.
+        GameObject screen = MakePanel(root, "ReelScreen", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0f));
+        Button stop = screen.AddComponent<Button>();
+        stop.transition = Selectable.Transition.None;
+        UnityEventTools.AddPersistentListener(stop.onClick, app.OnStopHighlights);
+        GameObject strip = MakePanel(screen.transform, "Caption", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(1000f, 126f), new Vector2(0f, 110f), BgDark);
+        strip.GetComponent<Image>().raycastTarget = false;
+        AddVLayout(strip, 2f, 12);
+        TextMeshProUGUI title = MakeLabel(strip.transform, "", 42f, FontStyles.Bold, new Color(0.96f, 0.80f, 0.25f), 54f, TextAlignmentOptions.Center);
+        TextMeshProUGUI caption = MakeLabel(strip.transform, "", 24f, FontStyles.Normal, Color.white, 36f, TextAlignmentOptions.Center);
+        title.raycastTarget = caption.raycastTarget = false;
+        screen.SetActive(false);
+
+        so.FindProperty("highlightsRow").objectReferenceValue = row.gameObject;
+        so.FindProperty("highlightsButton").objectReferenceValue = play;
+        so.FindProperty("highlightsLabel").objectReferenceValue = playLbl;
+        so.FindProperty("saveReelButton").objectReferenceValue = save;
+        so.FindProperty("shareReelButton").objectReferenceValue = share;
+        so.FindProperty("reelScreen").objectReferenceValue = screen;
+        so.FindProperty("reelTitle").objectReferenceValue = title;
+        so.FindProperty("reelCaption").objectReferenceValue = caption;
     }
 
     private static WebPitchMap BuildPitchMap(Transform parent)

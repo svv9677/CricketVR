@@ -62,11 +62,8 @@ public static class AudioMixerBuilder
     [MenuItem("Tools/CricketVR/Build Audio Mixer")]
     public static void Build()
     {
-        if (AssetDatabase.LoadAssetAtPath<AudioMixer>(MixerPath) != null)
-        {
-            Debug.Log("[AudioMixerBuilder] " + MixerPath + " already exists; delete it to rebuild.");
-            return;
-        }
+        // One that exists keeps what it has (Main.prefab points into it) and gains the channels it lacks.
+        var existing = AssetDatabase.LoadAssetAtPath<AudioMixer>(MixerPath);
         if (!AssetDatabase.IsValidFolder("Assets/Resources/Audio"))
             AssetDatabase.CreateFolder("Assets/Resources", "Audio");
 
@@ -77,11 +74,13 @@ public static class AudioMixerBuilder
         Type parameterType = editor.GetType("UnityEditor.Audio.ExposedAudioParameter");
         const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
 
-        object mixer = controllerType.GetMethod("CreateMixerControllerAtPath", Any).Invoke(null, new object[] { MixerPath });
+        object mixer = existing != null ? existing : controllerType.GetMethod("CreateMixerControllerAtPath", Any).Invoke(null, new object[] { MixerPath });
         object master = controllerType.GetProperty("masterGroup", Any).GetValue(mixer);
 
         foreach (GameAudio.Channel channel in Enum.GetValues(typeof(GameAudio.Channel)))
         {
+            if (existing != null && existing.GetFloat(GameAudio.Parameter(channel), out _))
+                continue;
             object group = channel == GameAudio.Channel.Master
                 ? master
                 : controllerType.GetMethod("CreateNewGroup", Any).Invoke(mixer, new object[] { channel.ToString(), false });

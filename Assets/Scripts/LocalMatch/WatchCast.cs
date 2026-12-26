@@ -310,7 +310,7 @@ namespace CricketVR.LocalMatch
                     seq = seq, runs = runs, isWicket = wicket, howOut = wicket ? hud.LastDismissal : "",
                     outcomeText = !string.IsNullOrEmpty(outcome.Label) ? outcome.Label : wicket ? "OUT" : runs == 0 ? "DOT" : runs.ToString(),
                     isFreeHitNext = NoBalls.NextIsFreeHit, speedKph = main.lastDelivery.SpeedKph,
-                    overComplete = hud.Overs > oversBefore, state = state,
+                    overComplete = hud.Overs > oversBefore, boundary = outcome.Boundary, say = Commentator.Said, state = state,
                 },
             });
             Remember();

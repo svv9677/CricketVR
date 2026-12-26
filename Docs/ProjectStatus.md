@@ -29,7 +29,7 @@ Run on 2026-12-21 in Unity 6000.3.24f1 with Android as the active platform, on R
 | Prefabs under `Assets/Resources` (29) | None with missing scripts |
 | Android setup: OpenXR loader, Meta Quest feature, Touch / Pro / Plus controllers, foveation | On |
 | Android SDK levels, backend | Min 32, target 34, IL2CPP, ARM64 |
-| EditMode tests (1,123 on 2026-12-23) | 1,120 passed, 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
+| EditMode tests (1,233 on 2026-12-25) | All but 3: 1 skipped, 2 failed: `MocapDeliveryTests.FullActionsAreWiredFromIdleAtTheirOwnSpeed` (Bhuvneshwar) and `FullActionSidecarsHoldWhatIsMeasured` (Starc). Both date from the bowling animation change in `987de415`; for Tarun to check |
 | LBW, stumping and leg byes (`DismissalPlayTest`, 9 balls) | Pass |
 | Appeals, close run outs and overthrows (`AppealPlayTest`, 4 balls) | Pass |
 | Running and run outs (`RunningPlayTest`, 7 balls; and a career match from both ends) | Pass |
@@ -108,7 +108,17 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [x] Fingers and seam positioned per delivery
 - [x] Four attack levels (Easy to Pro) with bowling plans that adapt to format and phase
 - [x] Bowler choice by captain, with over limits per format
-- [~] Round the wicket: full captured actions are not used, so bowlers fall back to an older action
+- [~] Round the wicket (2026-12-25, not yet tried in a headset): 20 of the 22 full actions are used; Lyon's and Kuldeep's
+  fall back to an older action
+
+### Weather, pitch wear and commentary (2026-12-25, not yet tried in a headset)
+- [~] **Weather** in Match Setup and on the laptop: sunny, overcast (more swing and seam) or a drizzle (swings, skids on,
+  spinners lose their grip). Career matches are always sunny
+- [~] **The pitch wears** with every ball of the match: lower, slower, more turn, less seam, uneven bounce. Hardly felt in
+  five overs; a lot by the end of a Test
+- [~] **Commentary** as captions over the stumps and on the laptop (Settings > Audio turns them off). No voice yet
+- [~] **Each way of getting out** has its own celebration, shouts and crowd reaction
+- [~] The crowd and the players answer a four or six off a no-ball (they were silent)
 
 ### Fielding
 - [x] Real field settings with fielding restrictions per format; field changes between balls
@@ -156,6 +166,8 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
   limits; each device says so when the other runs a different version
 - [~] Added 2026-12-23, more for the bowler: a report on each ball, Howzat (H) for an LBW, four saved fields, and
   bowlers who tire and gain or lose form
+- [~] **Highlights** (2026-12-25) on the laptop's match-over screen: wickets, sixes, fours and the last ball, up to 12, played
+  as a reel and saved or shared as a video (no sound). Not yet tried after a real match
 - [~] **Watching on a laptop** (2026-12-23): "Watch a match" on the laptop page, with the match's code, or with none to list
   what is being played on the home network. Works for a Local Match, and for a quick match when "Watch on a laptop" is
   on (ground step, or the pause card, which shows the code). Up to eight can watch, and they cannot affect the match.
@@ -192,7 +204,6 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 | Medium | Repo size: 1.3 GB of history, 714 MB in `Assets/Resources` | Slow clones. Everything in `Resources` ships in the APK, used or not |
 | Medium | No automatic checks on GitHub | Both failures reached `master` through a merge |
 | Low | `Animator.GotoState: State could not be found` during fielding | One warning in 4 balls, no visible effect, cause not traced |
-| Low | App version still 0.20.4.1, build code 1 | Raise it for each test build so feedback can be matched to a build |
 | Low | Stray files `oga.html`, `cloud.patch`; untracked `.pdb.meta` files; commented-out code | Clutter |
 
 **Fixed since the September documents:** boundary detection, catching and throwing, match endings and
@@ -220,8 +231,8 @@ Candidates for the roadmap discussion, in suggested order. Nothing here is agree
 
 ### Then: finish what is nearly done
 - [ ] Give the Quick Play fielding side a proper kit
-- [ ] Replace or hide the green stadium screens
-- [ ] Full bowling actions round the wicket
+- [x] Replace or hide the green stadium screens (2026-12-25)
+- [x] Full bowling actions round the wicket, 20 of 22 (2026-12-25)
 - [ ] Trace the animator warning
 
 ### Gameplay candidates

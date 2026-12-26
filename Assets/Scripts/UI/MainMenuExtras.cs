@@ -21,6 +21,9 @@ public class MainMenuExtras : MonoBehaviour
     [Tooltip("The button to the family's profiles, reading who is batting.")]
     [SerializeField] private TextMeshProUGUI batting;
 
+    [Tooltip("Which build this is (AppVersion), small in a corner.")]
+    [SerializeField] private TextMeshProUGUI version;
+
     private MenuScreen screen;
 
     private void Awake() => screen = GetComponent<MenuScreen>();
@@ -84,6 +87,8 @@ public class MainMenuExtras : MonoBehaviour
         RefreshSetup();
         if (batting != null)
             batting.text = $"Batting: {FamilyProfiles.Current.name}";
+        if (version != null)
+            version.text = $"v{Application.version}";
         MatchHistory.Record r = MatchHistory.Latest;
         if (lastMatch != null)
             lastMatch.text = r == null ? "<color=#98A2B3>No matches played yet</color>"
