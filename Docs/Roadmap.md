@@ -1,7 +1,8 @@
 # CricketVR: Full Backlog for Family Play
 
-**Drafted 2026-12-21, last updated 2026-12-25.** Steps 1 to 5 of the suggested order are built;
-step 5, the family extras, batch 7, more fun for the bowler, the teams and watching (H7, H9), all 2026-12-23, and the look and sound (I2, I4 to I8, J5), 2026-12-25, are still to be tried in a headset. The state of each item is in the Priority column; an empty one is waiting for a priority.
+**Drafted 2026-12-21, last updated 2026-12-25.** Every item picked so far is built, apart from settling the stashed
+XR settings (J4). Most of it still needs trying in a headset. The state of each item is in the Priority column; an empty one
+is waiting for a priority.
 
 **Goal:** two family members play each other in Local Match (one bats in the headset, one bowls from the
 laptop), with most of the real rules of cricket working.
@@ -13,23 +14,6 @@ laptop), with most of the real rules of cricket working.
 - **L**: several systems, several rounds of headset tuning
 
 **Needs** lists the items that must come first. Mark a priority (1, 2, 3 or "no") in the last column.
-
----
-
-## How it works today
-
-- **The ball stays live until the running is over** (added with running, 2026-12-22). Runs are the ones the
-  batters finish (`RunPlay.cs`, `RunningRules.cs`), not a stopwatch, and a throw can run either batter out.
-- **A wicket carries its reason** (added with LBW): how, who was out and who bowled (`Dismissals.cs`). New ways of
-  getting out need a reason of their own there.
-- **The ball now hits the batter's legs** (added with LBW). The headset does not track legs, so their position
-  is estimated from the head.
-- **Useful parts already exist:** the game predicts whether a ball would have hit the stumps (used by
-  career coaching), an animated batting partner runs in every mode, and replays have a ball trail.
-- **The laptop is told how the batter was out**, but not shown the partner or the umpire. New rules may need a
-  matching laptop change (C1), and nothing new on the laptop shows until its page is published again.
-- **Easy is easier than it was** (2026-12-22, not a roadmap item): the wide bat forgives timing, and the Easy quicks
-  bowl a third slower.
 
 ---
 
@@ -108,7 +92,7 @@ calibration is open, the game ignores every button except the ones that work the
 | ID | Item | Size | Needs | Priority |
 |---|---|---|---|---|
 | D1 | **Runs come from batters crossing**, not from a stopwatch | L | B1, B5 | Done |
-| D2 | **How the player runs** (see the decision below) | M to L | D1 | Done: call and watch, with the view drawn back |
+| D2 | **How the player runs** | M to L | D1 | Done: call and watch, with the view drawn back |
 | D3 | Calling: "Yes", "No", "Wait", by button or voice, and the partner calls too | M | D1 | Done by button (right trigger run, left trigger stop); no voice, and the partner does not call |
 | D4 | Turning for a second or third run; sending the partner back | M | D2 | Done |
 | D5 | Sliding or reaching the bat in to beat the throw | S | B4, D2 | Done, needs headset tuning: push a hand out near the crease to slide the bat in |
@@ -196,32 +180,9 @@ calibration is open, the game ignores every button except the ones that work the
 
 ---
 
-## A suggested order, as a starting point
+## What is left
 
-1. ~~**Prove two people can play:** A1 to A5, J4~~ Built
-2. ~~**First new wickets, no running needed:** B2, B3, B4, C1, C2, C4~~ Built
-3. ~~**Running and run outs:** B1, B5, D1, D2, D7, E1, E2, E3, C5~~ Built
-4. ~~**Finish the feel:** C3, E5, F1, I1, I3~~ Built
-5. ~~**Family extras:** H1, H2, H5~~ Built
-6. ~~**Rules and fielding:** F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10~~ Built 2026-12-23
-7. ~~**More for the bowler:** G1, G2, G3, G5, G6~~ Built 2026-12-23
-8. ~~**Teams and watching:** H7, H9~~ Built 2026-12-23
-9. ~~**Look and sound:** I2, I4, I5, I6, I7, I8, J5~~ Built 2026-12-25
-
-**Everything in this order is built, apart from settling the stashed XR settings (J4).** Most of it still needs trying in a
-headset. Not started and waiting for a priority: J1, J2, J3, J7, J8.
-
-Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4, H3, H4, H6, H8.
-
-Group 3 is the biggest and riskiest: it changes how every run is scored, so career and Quick Play are
-affected too. Groups 1 and 2 stand on their own if group 3 runs over.
-
-## Biggest decision: how should the headset player run? (D2)
-
-| Option | How it feels | Trade-off |
-|---|---|---|
-| **Call and watch (suggested first)** | Press to run or stop. The batters run as animated figures while you watch from your crease | No motion sickness, needs little space; less physical |
-| Pump your arms | You move down the pitch as you swing your arms | Most exciting; may cause motion sickness and needs clear space |
-| Run on the spot | Your head movement drives the run | Active; tiring and harder to detect reliably |
-
-"Call and watch" gives working run outs soonest. Arm pumping can be added later on the same rules.
+- **Try in a headset:** the items above marked as needing a headset check or tuning.
+- **To decide:** the stashed XR settings (J4).
+- **Waiting for a priority:** J1, J2, J3, J7, J8.
+- **Lowest, not planned:** A8, C9, C10, D8, E8, F2, F5, G4, H3, H4, H6, H8.
