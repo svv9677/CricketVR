@@ -10,6 +10,7 @@ close-mic boom), levelled to one loudness and peak, and written mono 16-bit at 2
 Run from the repo root with a Python 3.12 that has kokoro, misaki[en], soundfile, numpy, scipy and
 the spaCy model en_core_web_sm installed, and espeak-ng on the machine (brew install espeak-ng):
     ESPEAK_DATA_PATH=/opt/homebrew/share/espeak-ng-data <venv>/bin/python Tools/voices/build_voices.py
+Name groups after it to render only those ("... build_voices.py stumped runout").
 (without ESPEAK_DATA_PATH the bundled espeak loader looks for its data on its build machine and fails).
 Not auditioned by a person yet: listen in the headset and re-word or re-voice a line here if one is off.
 """
@@ -88,10 +89,11 @@ def finish(x):
 def main():
     from kokoro import KPipeline
     os.makedirs(OUT, exist_ok=True)
+    wanted = {g: LINES[g] for g in sys.argv[1:]} or LINES
     pipes = {}
     for v, (lang, voice) in enumerate(VOICES):
         pipe = pipes.setdefault(lang, KPipeline(lang_code=lang, repo_id="hexgrad/Kokoro-82M"))
-        for group, lines in LINES.items():
+        for group, lines in wanted.items():
             for n, text in enumerate(lines, 1):
                 path = f"{OUT}/{group}_v{v}_{n}.wav"
                 sf.write(path, finish(render(pipe, voice, text)), RATE_OUT, subtype="PCM_16")

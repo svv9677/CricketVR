@@ -116,7 +116,7 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
   spinners lose their grip). Career matches are always sunny
 - [~] **The pitch wears** with every ball of the match: lower, slower, more turn, less seam, uneven bounce. Hardly felt in
   five overs; a lot by the end of a Test
-- [~] **Commentary** as captions over the stumps and on the laptop (Settings > Audio turns them off). No voice yet
+- [~] **Commentary**, spoken and as captions over the stumps and on the laptop (Settings > Audio). Not yet heard in the headset
 - [~] **Each way of getting out** has its own celebration, shouts and crowd reaction
 - [~] The crowd and the players answer a four or six off a no-ball (they were silent)
 
@@ -187,7 +187,8 @@ have broken a Quest build, and it conflicted with Tarun's version. It is saved i
 - [x] Recorded and synthesised sound for bat, crowd, players and ground
 - [~] In Quick Play, bowler and fielders wear the base character's black outfit, not a team kit
 - [~] Green panels show in the stand behind the bowler; they look like unfinished stadium screens
-- [ ] Commentary; first-time tutorial
+- [x] Commentary (2026-12-25)
+- [ ] First-time tutorial
 
 ### Performance
 - [x] Targets 120 Hz, stepping down to 90 or 72 when it cannot keep up
@@ -240,7 +241,7 @@ Candidates for the roadmap discussion, in suggested order. Nothing here is agree
 - [x] Stumping, since the keeper already moves and gathers the ball
 - [x] Running between the wickets with run outs. The largest item; it changes how runs are scored
 - [ ] First-time tutorial
-- [ ] Commentary
+- [x] Commentary (2026-12-25)
 
 ### Housekeeping candidates
 - [ ] Run the compile check and tests automatically on each pull request

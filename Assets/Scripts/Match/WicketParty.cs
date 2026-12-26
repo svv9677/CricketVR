@@ -96,9 +96,9 @@ public static class WicketParty
         return inst == null ? Dismissals.Pending : How(Dismissals.Pending, inst.gameState, inst.currentFielderName);
     }
 
-    /// The words the voices have for a group: the clips for "stumped" and "runout" come with the next
-    /// voice render (Tools/voices/build_voices.py), and until then "stop" ("Nice work!", "Well
-    /// fielded!") says it rather than nothing.
+    /// The words the voices have for a group: should the clips for "stumped" and "runout" be missing
+    /// (Tools/voices/build_voices.py makes them), "stop" ("Nice work!", "Well fielded!") says it rather
+    /// than nothing.
     public static string Spoken(string line, System.Func<string, bool> has) =>
         has(line) ? line : line == "runout" || line == "stumped" ? "stop" : line;
 

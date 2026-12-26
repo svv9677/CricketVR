@@ -1,6 +1,7 @@
 # Players' voices: where they come from
 
-Built by `Tools/voices/build_voices.py` (2026-11-08); played by `TeamTalk` through `GameSfx`.
+Built by `Tools/voices/build_voices.py` (2026-11-08; the stumping and run out
+shouts 2026-12-25); played by `TeamTalk` through `GameSfx`.
 
 Every clip is spoken by **Kokoro-82M** (https://huggingface.co/hexgrad/Kokoro-82M), a text-to-speech
 model whose weights and voices are released under **Apache-2.0**: the audio it makes is ours to ship,

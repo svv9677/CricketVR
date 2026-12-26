@@ -175,9 +175,9 @@ calibration is open, the game ignores every button except the ones that work the
 | I1 | Quick Play fielders in a proper kit, not plain black | S | | Done: maroon |
 | I2 | Replace the green panels in the stand | S | | Done 2026-12-25: switched off; the seats and crowd behind them show |
 | I3 | Scoreboard and scorecard show the full dismissal, such as "lbw b Khan" or "run out (Smith)" | S | B2 | Done: run outs name the fielder's position, "run out (Mid-off)", as catches do |
-| I4 | Celebrations and crowd reaction for each new way of getting out | S | B2 | Done 2026-12-25, needs a headset check. Two new sets of shouts (stumped, run out) wait for a voice render; "Nice work!" stands in |
-| I5 | Commentary | L | B2 | Partly done 2026-12-25: 87 lines chosen by what happened, as captions in the headset and on the laptop. **No voice yet**: `Tools/voices/build_commentary.py` renders it once Kokoro is installed |
-| I6 | Match highlights at the end, sharable from the laptop | L | | Built 2026-12-25 and tried in a browser with a scripted match (played, and gave a working video); needs trying after a real match. Up to 12 balls, saved or shared as a video without sound; not in the headset |
+| I4 | Celebrations and crowd reaction for each new way of getting out | S | B2 | Done 2026-12-25, needs a headset check. Stumpings and run outs have shouts of their own |
+| I5 | Commentary | L | B2 | Done 2026-12-25, needs a listen in the headset: 87 lines chosen by what happened, spoken and as captions, in the headset and on the laptop. Volume and captions are in Settings, Audio |
+| I6 | Match highlights at the end, sharable from the laptop | L | | Done 2026-12-25, tried in a browser with a scripted match (played, and gave a working video); needs trying after a real match. Up to 12 balls, saved or shared as a video without sound; not in the headset |
 | I7 | Weather, and a pitch that wears through a match | M | | Done 2026-12-25, needs headset tuning: sunny, overcast or drizzle. Career is always sunny; the laptop's picture does not show the weather |
 | I8 | Full bowling actions round the wicket | M | | Done 2026-12-25 for 20 of the 22 actions, needs a headset check. Lyon's and Kuldeep's run-ups would have to turn too far, and keep the older action |
 
@@ -198,17 +198,20 @@ calibration is open, the game ignores every button except the ones that work the
 
 ## A suggested order, as a starting point
 
-1. **Prove two people can play:** A1 to A5, J4
-2. **First new wickets, no running needed:** B2, B3, B4, C1, C2, C4
-3. **Running and run outs:** B1, B5, D1, D2, D7, E1, E2, E3, C5
-4. **Finish the feel:** C3, E5, F1, I1, I3
-5. **Family extras:** H1, H2, H5
-6. **Rules and fielding** (done 2026-12-23, not yet tried in a headset): F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10
+1. ~~**Prove two people can play:** A1 to A5, J4~~ Built
+2. ~~**First new wickets, no running needed:** B2, B3, B4, C1, C2, C4~~ Built
+3. ~~**Running and run outs:** B1, B5, D1, D2, D7, E1, E2, E3, C5~~ Built
+4. ~~**Finish the feel:** C3, E5, F1, I1, I3~~ Built
+5. ~~**Family extras:** H1, H2, H5~~ Built
+6. ~~**Rules and fielding:** F6, F4, F3, A7, C6, C8, D5, D6, E4, E6, E7, E9, F7, E10~~ Built 2026-12-23
 7. ~~**More for the bowler:** G1, G2, G3, G5, G6~~ Built 2026-12-23
 8. ~~**Teams and watching:** H7, H9~~ Built 2026-12-23
-9. **Look and sound:** I2, I4, I6, I7, I8, J5 built 2026-12-25; I5 waits for its voice
+9. ~~**Look and sound:** I2, I4, I5, I6, I7, I8, J5~~ Built 2026-12-25
 
-Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4.
+**Everything in this order is built, apart from settling the stashed XR settings (J4).** Most of it still needs trying in a
+headset. Not started and waiting for a priority: J1, J2, J3, J7, J8.
+
+Lowest priority, not planned: A8, C9, C10, D8, E8, F2, F5, G4, H3, H4, H6, H8.
 
 Group 3 is the biggest and riskiest: it changes how every run is scored, so career and Quick Play are
 affected too. Groups 1 and 2 stand on their own if group 3 runs over.
